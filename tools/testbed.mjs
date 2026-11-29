@@ -32,6 +32,33 @@ import { PROGRAMS } from "../web/arail/software/route-setting.js";
 import { SLOT_FORMAT } from "../web/arail/software/slots.js";
 import { compare, report } from "../web/arail/software/testbed.js";
 
+/**
+ * A command line as its words: split at blanks, with what is in single or double quotes kept
+ * together, at the start of a word or inside it (`--config="my file.json"` is one word:
+ * `--config=my file.json`). Nothing else of a shell: no escapes, variables or patterns.
+ * @param {string} command
+ * @returns {string[]}
+ */
+export function wordsOf(command) {
+  const words = [];
+  let word = null, quote = null;
+  for (const ch of String(command)) {
+    if (quote) {
+      if (ch === quote) quote = null;
+      else word += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      word ??= "";
+    } else if (/\s/.test(ch)) {
+      if (word != null) words.push(word);
+      word = null;
+    } else word = (word ?? "") + ch;
+  }
+  if (quote) throw new Error(`A quote (${quote}) is not closed in: ${command}`);
+  if (word != null) words.push(word);
+  return words;
+}
+
 /** How many lines in a row a program outside may leave without an answer in time before it is taken as hung, and ended. */
 export const SILENCES_MAX = 20;
 
@@ -57,7 +84,7 @@ export class ExternalProgram {
     this.about = `A program outside ARail: ${command}`;
     this.source = command;
     this.command = command;
-    if (!String(command ?? "").trim()) throw new TypeError("A program outside needs the command that starts it");
+    if (!wordsOf(command ?? "").length) throw new TypeError("A program outside needs the command that starts it");
     if (!(timeout_ms > 0) || !Number.isFinite(timeout_ms)) throw new TypeError(`The time a program has to answer must be a number of milliseconds, more than 0 (not ${timeout_ms})`);
     this.timeout_ms = timeout_ms;
     this.trace = trace;
@@ -83,7 +110,7 @@ export class ExternalProgram {
     this.skip = 0;
     this.silences = 0;
     this._buffer = "";
-    const [cmd, ...args] = this.command.match(/"[^"]*"|'[^']*'|\S+/g).map((x) => x.replace(/^(["'])(.*)\1$/, "$2"));
+    const [cmd, ...args] = wordsOf(this.command);
     const child = (this.child = spawn(cmd, args, { cwd: this.cwd, stdio: ["pipe", "pipe", "pipe"] }));
     const over = (why) => {
       if (this.child !== child) return;
@@ -226,7 +253,11 @@ async function main(args) {
     return;
   }
   const external = opt("external", null), quiet = args.includes("--quiet"), trace = args.includes("--trace"), faults = args.includes("--faults");
-  if (external != null && !external.trim()) fail("--external needs the command that starts the program");
+  try {
+    if (external != null && !wordsOf(external).length) fail("--external needs the command that starts the program");
+  } catch (e) {
+    fail(`--external: ${e.message}`);
+  }
   const ids = opt("programs", external ? "timetable" : Object.keys(PROGRAMS).join(",")).split(",").map((x) => x.trim()).filter(Boolean);
   for (const id of ids) if (!PROGRAMS[id]) fail(`--programs: there is no program "${id}" (there are: ${Object.keys(PROGRAMS).join(", ")})`);
   const level = opt("level", "normal"), lead = Number(opt("lead", 60)), timeout_ms = Number(opt("timeout", 2000));

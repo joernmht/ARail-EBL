@@ -132,6 +132,10 @@ The interface `arail-slot/1` is three messages of plain JSON.
  "settings": {"lead_s": 60}}
 ```
 
+`settings` is what the program was started with. `lead_s` is the lead at that moment: in the
+mission the signaller decides it a little later, and the program is not told again. What counts
+is in every request, which is released with the lead that applies (`released`, `expected`).
+
 A station is **blocks** (where a train can stand: a platform track, a stretch of open line) and
 **routes**, each from one block into the next over its sections (the points between, and the
 block it leads into). Bf Neustadt has seven blocks and ten routes. Times are seconds of the shift.
@@ -213,8 +217,9 @@ to come (tc49 moves only trains that are placed). It is the rules, written again
 What makes the two differ is what each knows. On a morning with the intercity a little late, by
 the timetable the freight train waits in G3 for it, and the track is taken when the next train is
 due; first come, first served lets the freight train on at once, by the freest track, and if the
-intercity is close behind it crawls after it to the next loop. On 40 seeded mornings, by the delay
-added, first come was better on 25 and worse on 12. Neither knows of a connection.
+intercity is close behind it crawls after it to the next loop. On 40 seeded mornings in the test
+bed (nobody at the desk, no fault: `node tools/testbed.mjs --seeds 1-40`), by the delay added,
+first come was better on 25 and worse on 12. Neither knows of a connection.
 
 ## The test bed
 
@@ -228,7 +233,7 @@ node tools/testbed.mjs --external "python3 my.py" --seeds 7 --trace        # one
 | Option | Meaning |
 | --- | --- |
 | `--programs a,b` | ARail's programs to run (`timetable`, `first-come`); the first is the reference |
-| `--external "CMD"` | A program outside: started once per morning, told one line of JSON at a time on its standard input, answering each with one line on its standard output |
+| `--external "CMD"` | A program outside: started once per morning, told one line of JSON at a time on its standard input, answering each with one line on its standard output. The command is split at blanks; quotes keep words together (`--config="my file.json"`). It is not given to a shell: no variables, pipes or patterns |
 | `--name TEXT` | What the external program is called in the report |
 | `--seeds 1-20` | The mornings: a range, a list (`3,5,8`) or one |
 | `--level` | `training`, `normal` (default) or `hard`: which trains come late, and how far the forecasts may be off |

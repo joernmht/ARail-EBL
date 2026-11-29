@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { RouteSettingGame, RouteSettingPlayer } from "../../web/arail/game/route-setting.js";
 import { trial } from "../../web/arail/software/testbed.js";
-import { ExternalProgram, SILENCES_MAX, seedsOf } from "../../tools/testbed.mjs";
+import { ExternalProgram, SILENCES_MAX, seedsOf, wordsOf } from "../../tools/testbed.mjs";
 import { ROOT } from "./helpers.js";
 
 const TOOL = join(ROOT, "tools", "testbed.mjs"), TINY = join(ROOT, "examples", "testbed", "tiny_dispatcher.py");
@@ -33,6 +33,15 @@ test("seeds: a range, a list, one", () => {
   assert.throws(() => seedsOf("a few"));
   assert.throws(() => seedsOf("5-3"), /backwards/, "a range that names no seed is refused, not run as no morning");
   assert.throws(() => seedsOf("1,,3"));
+});
+
+test("a command line as its words: quotes keep words together, at the start of a word and inside it", () => {
+  assert.deepEqual(wordsOf("python3 my.py"), ["python3", "my.py"]);
+  assert.deepEqual(wordsOf(`"/usr/local/my node/node" 'my program.mjs'  --fast`), ["/usr/local/my node/node", "my program.mjs", "--fast"]);
+  assert.deepEqual(wordsOf(`python3 my.py --config="my file.json" --name='Tiny one' ""`), ["python3", "my.py", "--config=my file.json", "--name=Tiny one", ""]);
+  assert.deepEqual(wordsOf("  "), []);
+  assert.throws(() => wordsOf(`python3 "my.py`), /not closed/);
+  assert.throws(() => new ExternalProgram(`python3 "my.py`), /not closed/);
 });
 
 test("the example program in Python: every train through, no error, and the same morning twice", { skip: python ? false : "no Python on this computer" }, async () => {
@@ -201,7 +210,7 @@ test("the tool: ARail's programs side by side, a report and the numbers as files
     assert.equal(execFileSync(process.execPath, [TOOL, "--seeds", "2", "--programs", "first-come", "--quiet"], { encoding: "utf8" }), "");
     // with the level's fault, the computer's signaller is at the desk and every train gets through
     assert.match(execFileSync(process.execPath, [TOOL, "--seeds", "4", "--programs", "timetable", "--faults"], { encoding: "utf8" }), /through 9\/9/);
-    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--seeds", "5-3"], ["--lead"], ["--timeout", "2s"], ["--timeout", "0"], ["--external", " "], ["--settings", "{"]]) {
+    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--seeds", "5-3"], ["--lead"], ["--timeout", "2s"], ["--timeout", "0"], ["--external", " "], ["--external", "python3 'my.py"], ["--settings", "{"]]) {
       const res = spawnSync(process.execPath, [TOOL, ...bad], { encoding: "utf8" });
       assert.equal(res.status, 1, bad.join(" "));
       assert.ok(res.stderr.trim().length > 0);
