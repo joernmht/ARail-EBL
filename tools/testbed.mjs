@@ -57,6 +57,7 @@ export class ExternalProgram {
     this.about = `A program outside ARail: ${command}`;
     this.source = command;
     this.command = command;
+    if (!String(command ?? "").trim()) throw new TypeError("A program outside needs the command that starts it");
     if (!(timeout_ms > 0) || !Number.isFinite(timeout_ms)) throw new TypeError(`The time a program has to answer must be a number of milliseconds, more than 0 (not ${timeout_ms})`);
     this.timeout_ms = timeout_ms;
     this.trace = trace;
@@ -222,6 +223,7 @@ async function main(args) {
     return;
   }
   const external = opt("external", null), quiet = args.includes("--quiet"), trace = args.includes("--trace"), faults = args.includes("--faults");
+  if (external != null && !external.trim()) fail("--external needs the command that starts the program");
   const ids = opt("programs", external ? "timetable" : Object.keys(PROGRAMS).join(",")).split(",").map((x) => x.trim()).filter(Boolean);
   for (const id of ids) if (!PROGRAMS[id]) fail(`--programs: there is no program "${id}" (there are: ${Object.keys(PROGRAMS).join(", ")})`);
   const level = opt("level", "normal"), lead = Number(opt("lead", 60)), timeout_ms = Number(opt("timeout", 2000));

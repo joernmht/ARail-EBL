@@ -179,6 +179,8 @@ What a slot does with an answer (`Slot`, `checkReply`):
   silent for that cycle. The morning goes on.
 - The interlocking checks every route. A program can make trains late. It cannot make them
   collide.
+- Switched off at the desk, the program is not asked and not obeyed: a command it sent a moment
+  before is not taken, and an answer that comes later is dropped.
 
 ## The two programs for route setting
 

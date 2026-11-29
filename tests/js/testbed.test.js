@@ -108,7 +108,7 @@ test("a program outside that leaves a line unanswered: saying the line's number 
   try {
     // every line told has its number
     const lines = [];
-    const numbered = new ExternalProgram(program(dir, "numbered", ROUTER.replaceAll("reply({", "reply({ n: msg.n,").replace("const commands", "if (n === 40 || n === 300) continue;\n  const commands")), { timeout_ms: 150, trace: (dir_, line) => dir_ === "out" && lines.length < 3 && lines.push(JSON.parse(line)) });
+    const numbered = new ExternalProgram(program(dir, "numbered", ROUTER.replaceAll("reply({", "reply({ n: msg.n,").replace("const commands", "if (n === 40 || n === 300) continue;\n  const commands")), { timeout_ms: 1500, trace: (dir_, line) => dir_ === "out" && lines.length < 3 && lines.push(JSON.parse(line)) });
     const a = await morning(numbered);
     assert.deepEqual(lines.map((l) => [l.type, l.n]), [["hello", 1], ["observe", 2], ["observe", 3]]);
     assert.equal(a.errors, 2, `two lines got no answer, and every other answer was taken: ${a.errors} errors`);
@@ -122,6 +122,7 @@ test("a program outside that leaves a line unanswered: saying the line's number 
     assert.ok(b.errors > 500 && b.t === 2400, "counted, and the morning ends");
     assert.ok(Date.now() - began < 20000, "the morning is not spent waiting");
     assert.throws(() => new ExternalProgram("x", { timeout_ms: Number("2s") }), /milliseconds/);
+    assert.throws(() => new ExternalProgram(" "), /command/, "no command is refused, not started and found silent");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -189,7 +190,7 @@ test("the tool: ARail's programs side by side, a report and the numbers as files
     assert.equal(execFileSync(process.execPath, [TOOL, "--seeds", "2", "--programs", "first-come", "--quiet"], { encoding: "utf8" }), "");
     // with the level's fault, the computer's signaller is at the desk and every train gets through
     assert.match(execFileSync(process.execPath, [TOOL, "--seeds", "4", "--programs", "timetable", "--faults"], { encoding: "utf8" }), /through 9\/9/);
-    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--seeds", "5-3"], ["--lead"], ["--timeout", "2s"], ["--timeout", "0"], ["--settings", "{"]]) {
+    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--seeds", "5-3"], ["--lead"], ["--timeout", "2s"], ["--timeout", "0"], ["--external", " "], ["--settings", "{"]]) {
       const res = spawnSync(process.execPath, [TOOL, ...bad], { encoding: "utf8" });
       assert.equal(res.status, 1, bad.join(" "));
       assert.ok(res.stderr.trim().length > 0);

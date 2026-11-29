@@ -15,7 +15,7 @@ import {
   helloOf, play, testRun, validateMission,
 } from "../../web/arail/game/index.js";
 import { TRANSFER_SAME_S } from "../../web/arail/game/signaller.js";
-import { FAULTS, PROGRAMS } from "../../web/arail/software/index.js";
+import { FAULTS, PROGRAMS, makeFiller } from "../../web/arail/software/index.js";
 import { ROOT } from "./helpers.js";
 
 /** Play a game to its end with a player (`hands`: what it does before every step). */
@@ -220,6 +220,41 @@ test("a program that takes a route back: only one it asked for itself and no tra
   assert.ok(seen.some((x) => x.route === "F-G2" && x.cancel && /signaller/.test(x.reason)), "told that the route is the signaller's");
   assert.ok(seen.some((x) => x.route === "N1-T" && x.cancel && /no such route/i.test(x.reason)), "told that nothing stands there");
   assert.equal(g.account().withdrawn, 1);
+});
+
+test("a program switched off is not obeyed any more: not a command on its way to the interlocking, and not an answer that comes later", async () => {
+  // a program of the page: its first command is on its way (a second or so) when the signaller switches it off
+  const g = new RouteSettingGame({ seed: 3, people: false, fault: false });
+  while (g.slot.stats.commands === 0 && g.t < 300) g.step(0.5);
+  assert.deepEqual([g.slot.stats.commands > 0, g.trial.program], [true, 0], "sent, and not there yet");
+  assert.equal(g.act("switchProgram", "off").ok, true);
+  for (let i = 0; i < 20; i++) g.step(0.5);
+  assert.equal(g.trial.program, 0, "the interlocking does not take it");
+  assert.equal([...g.routes.values()].some((r) => r.by === "program"), false);
+  // a program that is elsewhere: its answer with a command comes after the switch
+  const inner = makeFiller("route-setting", "timetable");
+  let answer = null;
+  const later = {
+    id: "later", title: "Later", start: (h) => inner.start(h),
+    decide: (o) => new Promise((done) => {
+      const reply = inner.decide(o);
+      if (reply.commands.length && !answer) answer = () => done(reply);
+      else done(reply);
+    }),
+  };
+  const h = new RouteSettingGame({ seed: 3, filler: later, people: false, fault: false });
+  while (!answer && h.t < 300) {
+    h.step(0.5);
+    if (!answer) await h.sync();
+  }
+  assert.ok(answer, "it is asked, and has a route to ask for");
+  assert.equal(h.act("switchProgram", "off").ok, true);
+  answer();
+  for (let i = 0; i < 20; i++) {
+    await h.sync();
+    h.step(0.5);
+  }
+  assert.deepEqual([h.trial.program, h.slot.stats.commands], [0, 0], "its answer is nobody's any more");
 });
 
 test("a slow program and a silent one: routes come late or not at all, the desk shows it, and a restart of the route setting heals it", () => {

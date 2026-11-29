@@ -35,7 +35,7 @@ export const SLOTS = {
     title: "Automatic route setting",
     title_de: "Zuglenkung",
     about: "Asks the interlocking for the routes of the trains: which route, for which train, when. The interlocking checks each one and refuses what is not safe.",
-    told: ["trains", "requests", "routes", "occupied", "closed", "refused"],
+    told: ["trains", "requests", "routes", "occupied", "locked", "closed", "refused"],
     commands: { set: ["set"], cancel: ["cancel"] },
   },
 };

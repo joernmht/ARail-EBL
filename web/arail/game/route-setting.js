@@ -374,6 +374,8 @@ export class RouteSettingGame extends SignallerGame {
    * the next state of the routes.
    */
   _commanded(c) {
+    // (switched off at the desk, the route setting is not obeyed: not what it had sent a moment before either)
+    if (!this.auto) return;
     const id = c.set ?? c.cancel;
     if (c.cancel) {
       const r = this.routes.get(id);
@@ -466,8 +468,9 @@ export class RouteSettingGame extends SignallerGame {
     } else if (reply) this._answers.push({ reply, t: asked, ms: Date.now() - began });
   }
 
-  /** The program's answers that have come: its commands go to the interlocking. */
+  /** The program's answers that have come: its commands go to the interlocking. An answer that comes once the program is switched off is nobody's. */
   _obey() {
+    if (!this.auto) return void this._answers.splice(0);
     for (const a of this._answers.splice(0)) for (const c of this.slot.take(a.reply, { t: a.t, ms: a.ms })) this.it.send("route-setting", "route-command", c);
   }
 
