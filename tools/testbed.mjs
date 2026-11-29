@@ -159,7 +159,10 @@ export class ExternalProgram {
       if (i < 0) return;
       [w] = this.waiting.splice(i, 1);
     } else {
-      if (this.skip > 0) return void this.skip--;
+      if (this.skip > 0) {
+        this.trace?.("err", "(taken for the answer to a line that was given up, and dropped: say the line's n back to pair answers with lines)");
+        return void this.skip--;
+      }
       w = this.waiting.shift();
       if (!w) return;
     }

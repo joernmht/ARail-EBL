@@ -296,7 +296,7 @@ export class RouteSettingGame extends SignallerGame {
   _start() {
     const started = this.slot.start({ ...helloOf(this.trains), settings: { ...this.settings, lead_s: this.lead } });
     if (!started?.then) return;
-    const pending = (this._pending = { t: this.t, promise: Promise.resolve(started).catch(() => {}).then(() => {
+    const slot = this.slot, pending = (this._pending = { t: this.t, promise: Promise.resolve(started).catch((e) => slot._fault(pending.t, `start: ${e?.message ?? "failed"}`)).then(() => {
       if (this._pending === pending) this._pending = null;
     }) });
   }
@@ -369,8 +369,9 @@ export class RouteSettingGame extends SignallerGame {
 
   /**
    * The interlocking is asked by the program: for a route, which it checks, and sets or refuses; or
-   * to take one back, which it does only with a route the program asked for itself and no train is
-   * on or coming to (a route the signaller set is the signaller's). What it refuses, it says with
+   * to take one back, which it does only with a route the program in the slot asked for itself and
+   * no train is on or coming to (a route the signaller set is the signaller's, and one of the
+   * program that was in the slot before is not this one's). What it refuses, it says with
    * the next state of the routes.
    */
   _commanded(c) {
@@ -379,7 +380,8 @@ export class RouteSettingGame extends SignallerGame {
     const id = c.set ?? c.cancel;
     if (c.cancel) {
       const r = this.routes.get(id);
-      const why = !r ? "There is no such route." : r.by !== "program" ? "The route was set at the panel: only the signaller cancels it." : r.train ? `${r.train} is on this route.` : null;
+      const why = !r ? "There is no such route." : r.by !== "program" ? "The route was set at the panel: only the signaller cancels it."
+        : r.asker !== this.slot.filler ? "The route was asked for by the program that was in the slot before." : r.train ? `${r.train} is on this route.` : null;
       if (why) {
         this.trial.refused++;
         this._refused.push({ route: id, cancel: true, reason: why });
@@ -398,7 +400,7 @@ export class RouteSettingGame extends SignallerGame {
     }
     super.setRoute(id);
     const r = this.routes.get(id);
-    Object.assign(r, { by: "program", meant: String(c.request ?? "").split("/")[0] || null, expected: this._expected(String(c.request ?? "").split("/")[0]) });
+    Object.assign(r, { by: "program", asker: this.slot.filler, meant: String(c.request ?? "").split("/")[0] || null, expected: this._expected(String(c.request ?? "").split("/")[0]) });
     this.trial.program++;
   }
 

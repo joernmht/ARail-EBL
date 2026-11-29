@@ -162,7 +162,7 @@ block it leads into). Bf Neustadt has seven blocks and ten routes. Times are sec
 
 The commands: `{"set": "A-G3", "request": "GZ 47/thru"}` asks for a route (the request says which
 train it is meant for), `{"cancel": "A-G3"}` takes back a route the program asked for itself that
-no train is on or coming to. A route the signaller set at the panel is the signaller's: asked to
+no train is on or coming to (not one of the program that was in the slot before it). A route the signaller set at the panel is the signaller's: asked to
 take it back, the interlocking refuses, and says so in `refused`. A route taken back is in the log
 and counted (`withdrawn` in the morning's account), apart from the routes the signaller cancelled.
 ARail's two programs never take a route back.
@@ -180,7 +180,7 @@ What a slot does with an answer (`Slot`, `checkReply`):
 - A command the slot does not know, or a route the station does not have, is dropped and counted.
 - More than twelve commands in one answer are cut: a program that floods is not obeyed.
 - A program that throws, answers no JSON, answers too late or has ended is counted and treated as
-  silent for that cycle. The morning goes on.
+  silent for that cycle. The morning goes on. A start that fails is counted too.
 - The interlocking checks every route. A program can make trains late. It cannot make them
   collide.
 - Switched off at the desk, the program is not asked and not obeyed: a command it sent a moment

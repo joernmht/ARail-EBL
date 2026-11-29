@@ -220,6 +220,24 @@ test("a program that takes a route back: only one it asked for itself and no tra
   assert.ok(seen.some((x) => x.route === "F-G2" && x.cancel && /signaller/.test(x.reason)), "told that the route is the signaller's");
   assert.ok(seen.some((x) => x.route === "N1-T" && x.cancel && /no such route/i.test(x.reason)), "told that nothing stands there");
   assert.equal(g.account().withdrawn, 1);
+  // another program is put into the slot: a route its predecessor asked for is not its own to take back
+  while (!g.routes.has("A-G1") && g.t < 60) {
+    asked = false;
+    g.step(0.5);
+  }
+  assert.equal(g.routes.get("A-G1")?.by, "program");
+  const told = [];
+  g._fill({
+    id: "taker", title: "Another taker",
+    decide(o) {
+      told.push(...o.refused);
+      return { commands: o.routes.filter((r) => !r.train).map((r) => ({ cancel: r.id })) };
+    },
+  });
+  for (let i = 0; i < 16; i++) g.step(0.5);
+  assert.equal(g.routes.get("A-G1")?.by, "program", "it stands");
+  assert.equal(g.trial.withdrawn, 1, "nothing more was taken back");
+  assert.ok(told.some((x) => x.route === "A-G1" && x.cancel && /before/.test(x.reason)), "told that the route was the other program's");
 });
 
 test("a program switched off is not obeyed any more: not a command on its way to the interlocking, and not an answer that comes later", async () => {

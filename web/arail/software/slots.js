@@ -92,6 +92,14 @@ export function makeFiller(slot, id, settings = {}) {
  * @returns {{commands: object[], problems: string[]}}
  */
 export function checkReply(slot, reply, hello = {}) {
+  // (what was answered, to say what was wrong with it: an answer that cannot be written as JSON is named as that)
+  const shown = (c) => {
+    try {
+      return JSON.stringify(c)?.slice(0, 80);
+    } catch {
+      return "something that is no JSON";
+    }
+  };
   const def = SLOTS[slot], problems = [], commands = [];
   if (!def) return { commands, problems: [`No slot "${slot}"`] };
   const list = reply && typeof reply === "object" && Array.isArray(reply.commands) ? reply.commands : null;
@@ -99,7 +107,7 @@ export function checkReply(slot, reply, hello = {}) {
   const routes = hello.routes ? new Set(hello.routes.map((r) => r.id)) : null;
   for (const c of list.slice(0, COMMANDS_MAX)) {
     const kind = c && typeof c === "object" ? Object.keys(def.commands).find((k) => def.commands[k].every((f) => typeof c[f] === "string")) : null;
-    if (!kind) problems.push(`Not a command of this slot: ${JSON.stringify(c)?.slice(0, 80)}`);
+    if (!kind) problems.push(`Not a command of this slot: ${shown(c)}`);
     else if (routes && !routes.has(c[kind])) problems.push(`No such route: ${c[kind]}`);
     else commands.push({ [kind]: c[kind], ...(typeof c.request === "string" ? { request: c.request } : {}) });
   }

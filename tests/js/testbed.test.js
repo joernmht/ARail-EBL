@@ -123,13 +123,14 @@ test("a program outside that leaves a line unanswered: saying the line's number 
     assert.equal(a.errors, 2, `two lines got no answer, and every other answer was taken: ${a.errors} errors`);
     assert.deepEqual([a.through, a.stuck], [9, []]);
     // the same program without the numbers: its answers are one behind from the line it left out, nothing is taken any more, and it is ended
-    const began = Date.now();
-    const unnumbered = new ExternalProgram(program(dir, "unnumbered", ROUTER.replace("const commands", "if (n === 40) continue;\n  const commands")), { timeout_ms: 20 });
+    const began = Date.now(), said = new Set();
+    const unnumbered = new ExternalProgram(program(dir, "unnumbered", ROUTER.replace("const commands", "if (n === 40) continue;\n  const commands")), { timeout_ms: 20, trace: (dir_, line) => dir_ === "err" && said.add(line) });
     const g = new RouteSettingGame({ seed: 3, filler: unnumbered, people: false, fault: false });
     const b = await trial(g);
     assert.match(g.slot.faults.at(-1).text, new RegExp(`the program has ended \\(no answer to ${SILENCES_MAX} lines in a row\\)`));
     assert.ok(b.errors > 500 && b.t === 2400, "counted, and the morning ends");
     assert.ok(Date.now() - began < 20000, "the morning is not spent waiting");
+    assert.ok([...said].some((line) => /given up, and dropped: say the line's n back/.test(line)), "with --trace, an answer that is dropped is said, with what to do about it");
     // a character of several bytes that comes in two pieces is still that character
     const heard = [];
     const halves = new ExternalProgram(program(dir, "halves", `

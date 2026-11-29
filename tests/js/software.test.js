@@ -117,6 +117,11 @@ test("a slot: only the commands of its interface are taken; a program that throw
   const flood = checkReply("route-setting", { commands: Array.from({ length: COMMANDS_MAX + 5 }, () => ({ set: "A-G1" })) }, hello);
   assert.equal(flood.commands.length, COMMANDS_MAX);
   assert.equal(flood.problems.length, 1);
+  // an answer of a program of the page that cannot be written as JSON is a problem, not a crash
+  const loop = { open: "everything" };
+  loop.self = loop;
+  const odd = checkReply("route-setting", { commands: [loop, { count: 1n }, { set: "A-G1" }] }, hello);
+  assert.deepEqual([odd.commands, odd.problems.length], [[{ set: "A-G1" }], 2]);
 
   let asked = 0;
   const slot = new Slot("route-setting", { id: "moody", title: "Moody", decide: () => (++asked === 2 ? (() => { throw new Error("oops"); })() : { commands: [{ set: "A-G1" }, { nonsense: 1 }] }) });
@@ -334,6 +339,10 @@ test("the test bed: a program that answers later (elsewhere) is waited for, and 
       assert.deepEqual(set(b), set(a), `${id}, seed ${seed}: every route at the same second`);
     }
   }
+  // a program whose start fails later (a promise rejected) is counted, as one whose start throws is
+  const unready = new RouteSettingGame({ seed: 5, filler: { id: "unready", title: "Unready", start: () => Promise.reject(new Error("no licence")), decide: () => ({ commands: [] }) }, people: false, fault: false });
+  await unready.sync();
+  assert.deepEqual([unready.slot.stats.errors, unready.slot.faults[0].text], [1, "start: no licence"]);
   // a program that throws every second time and answers nonsense in between
   let n = 0;
   const broken = { id: "broken", title: "Broken", decide: () => (++n % 2 ? Promise.reject(new Error("crash")) : { commands: [{ launch: "rockets" }] }) };
