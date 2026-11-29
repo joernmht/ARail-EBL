@@ -28,6 +28,8 @@
  * anything. The interlocking is safe whatever a program asks for.
  * @module arail/game/route-setting
  */
+import { FieldLink } from "../software/field-link.js";
+import { FieldStation } from "../software/field.js";
 import { Landscape } from "../software/landscape.js";
 import { CYCLE_S, FAULTS, neustadtLandscape } from "../software/neustadt.js";
 import { PROGRAMS } from "../software/route-setting.js";
@@ -129,7 +131,10 @@ export function helloOf(trains) {
   return {
     station: STATION.name,
     blocks: Object.entries(STATION.sections).filter(([id]) => isBlock(id)).map(([id, s]) => ({ id, kind: s.track ? "track" : "line", name: s.track ?? s.label })),
-    routes: STATION.routes.map((r) => ({ id: r.id, signal: r.from, from: STATION.signals[r.from].section, to: r.sections.at(-1), sections: r.sections.slice() })),
+    routes: STATION.routes.map((r) => ({ id: r.id, signal: r.from, from: STATION.signals[r.from].section, to: r.sections.at(-1), sections: r.sections.slice(), points: { ...r.points } })),
+    // (the field, for a program that commands points and signals instead of asking for routes: software/field.js)
+    points: Object.entries(STATION.points).map(([id, p]) => ({ id, section: p.section })),
+    signals: Object.entries(STATION.signals).map(([id, s]) => ({ id, block: s.section, kind: s.kind })),
     timetable: trains.map((tr) => ({ train: tr.id, kind: tr.kind, dir: tr.dir, from: lineIn(tr.dir), to: lineOut(tr.dir), via: TRACKS[tr.plan], stops: tr.stops, enter: tr.enter, due: tr.due, yields: tr.kind === "GZ" })),
   };
 }
@@ -214,7 +219,8 @@ export class RouteSettingGame extends SignallerGame {
    *   `program`: the program that runs the whole morning (then it is not asked for); `filler`: a program from outside in
    *   its place; `lead`: the lead (then it is not asked for); `settings`: what the program is told as its settings;
    *   `fault`: no fault, or this one (else the level's, drawn by the seed); `people`: false for a morning nobody phones
-   *   in and nobody acts (a test run of a program: the test bed's)
+   *   in and nobody acts (a test run of a program: the test bed's); `field`: a program outside with a screen of its own
+   *   sets the routes, by the points and signals of the station (`{url, title}`: the relay it is behind, what it is called)
    */
   constructor(options = {}) {
     const level = LEVELS[options.level] ? options.level : "normal", lv = LEVELS[level];
@@ -230,12 +236,16 @@ export class RouteSettingGame extends SignallerGame {
     this.it.on("dispatching", (m) => this.it.send("dispatching", "forecast", { t: m.payload.t }));
     /** How early a route is released (s); whether it and the program are the player's to decide. */
     this.lead = Number.isFinite(options.lead) ? options.lead : LEAD.value;
-    this.fixed = { lead: Number.isFinite(options.lead), program: !!(options.program || options.filler) };
+    this.fixed = { lead: Number.isFinite(options.lead), program: !!(options.program || options.filler || options.field) };
     this.settings = options.settings ?? {};
     this.people = options.people !== false;
     /** The slot with the program in it; before anybody decides, ARail's own. */
     this.slot = null;
-    this._fill(options.filler ?? makeFiller("route-setting", options.program ?? "timetable", this.settings));
+    /** With a program outside that has a screen of its own: the field of the station it commands, and the line to the relay it is behind. */
+    this.field = options.field ? new FieldStation({ title: options.field.title ?? "A program with its own screen" }) : null;
+    this.link = this.field && options.field.url ? new FieldLink(this.field, options.field.url) : null;
+    this._fill(options.filler ?? this.field ?? makeFiller("route-setting", options.program ?? "timetable", this.settings));
+    this.link?.open();
     /** Whether the program is on; who switched it off ("you", or the person whose order it was); the trains taken out of it. */
     this.auto = true;
     this.offBy = null;
@@ -493,6 +503,7 @@ export class RouteSettingGame extends SignallerGame {
   }
 
   async leave() {
+    this.link?.close();
     await this.slot?.stop();
   }
 

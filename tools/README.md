@@ -2,7 +2,7 @@
 
 Python tools for [ARail-EBL](https://github.com/joernmht/ARail-EBL) (and eight Node.js scripts,
 [`ops-compare.mjs`](#comparing-operations-setups), [`mobility-learn.mjs`](#what-a-town-learns),
-[`hump.mjs`](#humping-trains), [`testbed.mjs`](#testing-software-on-the-simulated-railway), [`roles-md.mjs`](#the-role-catalogues-guide),
+[`hump.mjs`](#humping-trains), [`testbed.mjs`](#testing-software-on-the-simulated-railway), [`fieldbus.mjs`](#a-control-program-with-its-own-screen-on-the-simulated-railway), [`roles-md.mjs`](#the-role-catalogues-guide),
 [`changelog.mjs`](#the-changelog-fragments), [`fetch-fonts.mjs`](#updating-the-fonts) and [`video/render.mjs`](#videos)):
 
 | Command | What it does | Extra |
@@ -151,6 +151,27 @@ is ended. Options: `--programs a,b` (`timetable`, `first-come`), `--external
 "CMD"`, `--name TEXT`, `--seeds 1-20 | 3,5,8 | 7`, `--level training|normal|hard`, `--lead S` (60),
 `--settings JSON`, `--faults` (the level's software fault, with the computer's signaller at the
 desk), `--timeout MS` (2000, more than 0), `--report FILE`, `--json FILE`, `--trace`, `--quiet`.
+
+## A control program with its own screen on the simulated railway
+
+`fieldbus.mjs` (Node.js) makes ARail the railway of a control program that has a window of its own
+([Software inside the world](../docs/software.md#a-program-with-a-screen-of-its-own)). A morning of
+Bf Neustadt runs at the speed of a clock; the program commands its points and signals and is told
+which sections are occupied.
+
+```bash
+node tools/fieldbus.mjs --plan              # the addresses to build the program's panel from
+node tools/fieldbus.mjs --seed 3 --speed 2  # a morning: a DCC-EX command station at port 2560, the API at 2561
+node tools/fieldbus.mjs --relay             # no morning here: a relay for a mission played in a page
+curl localhost:2561/state                   # the API: /plan, /state, /events, POST /command
+```
+
+Options: `--seed N`, `--level training|normal|hard`, `--speed X` (1), `--faults`, `--dccex PORT`
+(2560; 0 for none), `--api PORT` (2561; 0 for none), `--host ADDRESS` (127.0.0.1: only this
+computer; anybody who reaches the ports can set the station's routes), `--name TEXT`,
+`--straight 0|1` (the state that means a point straight; 1), `--plan`, `--relay`, `--quiet`. The
+open control program it was built against, RailControl, is not part of ARail and has not been run
+against it yet.
 
 ## The role catalogue's guide
 

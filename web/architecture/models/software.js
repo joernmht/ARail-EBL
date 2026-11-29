@@ -148,4 +148,51 @@ export const SOFTWARE = [
       "By the delay added, a program is better than the reference on a morning when it added a quarter of a minute less, and worse when a quarter of a minute more.",
     ],
   },
+  {
+    id: "software-field", group: "software", title: "The field, for a program with a screen of its own",
+    summary: "A control program outside ARail commands the points and signals of a station and is told which sections are occupied: by a protocol it speaks already, or by ARail's API. It is neither imported nor imitated.",
+    description: "A control program with its own window does not wait to be asked: it expects a railway to talk to. The field gives every point, signal and section of the station an address (fieldPlan). FieldStation fills the route-setting slot in the program's place: the program's commands come in whenever it sends them, and with every cycle the station says what the sections report and turns a signal's clear into the route the points lie for. So the program reaches the interlocking through the slot like any other: checked, counted, refusable, late or lost when the route setting is slow or down. dccex is the text protocol of a DCC-EX command station as far as a control program uses it against a station. A page cannot open a program's ports: FieldLink joins the station of a mission's game to a relay beside the page (tools/fieldbus.mjs), which the program connects to.",
+    files: ["web/arail/software/field.js", "web/arail/software/field-link.js"],
+    classes: [
+      {
+        name: "FieldStation", file: "web/arail/software/field.js", kind: "class", role: "The field of a station as what fills the route-setting slot: a program outside commands its points and signals, and is told what its sections report.",
+        attributes: ["id: string — field", "title: string — what the program outside is called", "about: string", "source: string", "straight: number — the state that means a point straight (1)", "onEvent: function — told every event, or null", "plan: object — the addresses, from hello", "points: Map — the points as they lie, + or -", "signals: Map — the signals as they were commanded, stop or clear", "occupied: Set — the sections that reported occupied", "power: boolean — as the program says", "queue: object[] — what the program sent and the station has not looked at yet", "asked: Map — the route each signal's clear asked for, until it is gone again", "t: number", "stats: object — commands taken, refused here, commands for locomotives, events"],
+        operations: ["start(hello) — the plan is made, the field is as at the start", "_emit(event)", "command(c) — a command of the program: a point with a position, a signal with an aspect, an accessory by its address with a state, the power, a locomotive (counted); looked at with the next cycle", "routeFor(signal) — the route from a signal that the points lie for", "decide(o) — a cycle: say what the sections report and what was refused, look at the commands that came, answer the slot with the routes they ask for", "state() — the field as it is"],
+      },
+      {
+        name: "FieldLink", file: "web/arail/software/field-link.js", kind: "class", role: "A station's field joined to a relay outside the page: what the field says goes out as JSON, what a program commands comes back as a stream.",
+        attributes: ["station: FieldStation", "url: string — the relay", "fetch: function", "status: string — closed, connecting, connected or lost", "outbox: object[] — what the field said and the relay has not got yet", "stats: object — commands taken, sends that failed"],
+        operations: ["_post(path, body)", "_say(e) — the field said something: it goes out with what else was said in this moment", "open() — join the relay: tell it the plan, and listen for commands", "_join()", "_listen(reader)", "_lost() — tried again after RETRY_MS", "close()"],
+      },
+      {
+        name: "field", file: "web/arail/software/field.js", kind: "module", role: "The addresses of a station's field, the plan as a table, and the DCC-EX protocol as text.",
+        attributes: ["FIELD_FORMAT — arail-field/1", "ADDRESSES — points from 1, signals from 11, feedback pins from 1", "STATES — 1 is a point straight and a signal at clear", "dccex — PORT 2560; parse(text): the commands read, with the beginning of one that is not complete; feedback(pin, occupied), power(on), status(station): the station's messages written"],
+        operations: ["fieldPlan(hello, options) — the station as a program with its own screen addresses it", "planTable(plan) — the plan as a table to build the program's panel from"],
+      },
+    ],
+    relations: [{ from: "FieldLink", to: "FieldStation", kind: "depends", label: "says and commands" }, { from: "FieldStation", to: "field", kind: "depends", label: "fieldPlan" }],
+    activities: [{
+      id: "click", name: "A click in the program outside becomes a route (FieldStation.decide)",
+      nodes: [
+        ["s", "start"],
+        ["a1", "action", "The program sends its clicks: points, then a signal to clear", "FieldStation.command", "program"],
+        ["a2", "action", "A cycle: the sections' reports go out to the program", "FieldStation.decide", "field"],
+        ["d1", "decision", "A point: is it under a route or a train?"],
+        ["a3", "action", "Refused, and said as an event", "FieldStation.decide", "field"],
+        ["a4", "action", "The point lies as commanded", "FieldStation.decide", "field"],
+        ["d2", "decision", "A signal to clear: is there a route for the points as they lie?"],
+        ["a5", "action", "The slot is answered with that route, for the train before the signal", "FieldStation.routeFor", "field"],
+        ["a6", "action", "The interlocking checks it, as every program's", "FieldStation.decide", "slot"],
+        ["e", "end"],
+      ],
+      edges: [["s", "a1"], ["a1", "a2"], ["a2", "d1"], ["d1", "a3", "yes"], ["d1", "a4", "no"], ["a3", "d2"], ["a4", "d2"], ["d2", "a3", "no"], ["d2", "a5", "yes"], ["a5", "a6"], ["a6", "e"]],
+    }],
+    rules: [
+      "The points lie as they were last commanded and start straight. From every signal no two routes share a lie of the points, so the points decide the route.",
+      "A signal's clear asks for its route once; when that route is gone again (its train has run, or it was taken back) the next clear asks anew. A signal's stop takes the route back if no train is on it.",
+      "A command for a locomotive is counted, not obeyed: the trains of the station run by its signals.",
+      "The same command twice in a cycle is one: a program may send one click several times over (RailControl sends an accessory, a turnout and an output pin for each).",
+      "A relay that is not there costs nothing but the program: the field hears no command, and the game goes on; the line is tried again every 3 s (RETRY_MS in field-link.js).",
+    ],
+  },
 ];

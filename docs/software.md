@@ -32,6 +32,9 @@ test bed for software), #299 (software failure and the people at the screens).
   page, or a program outside the browser.
 - **What fills a slot reaches the railway only through it.** Its answers are checked, its errors
   and silences are counted, and the interlocking of the simulation still checks every route.
+- **A program with a screen of its own gets a railway to talk to.** It commands points and
+  signals and is told which sections are occupied, by a protocol it speaks already or by ARail's
+  API. It runs beside ARail: it is not imported, and not imitated.
 - **A test run is reproducible.** The same seed gives the same morning, however long a program
   takes to answer.
 - **It is a model for teaching.** Six systems stand for a railway's IT, three faults for all that
@@ -127,7 +130,8 @@ The interface `arail-slot/1` is three messages of plain JSON.
 ```json
 {"format": "arail-slot/1", "slot": "route-setting", "station": "Bf Neustadt",
  "blocks": [{"id": "aw", "kind": "line", "name": "from Bergheim"}, {"id": "g1", "kind": "track", "name": "G1"}],
- "routes": [{"id": "A-G1", "signal": "A", "from": "aw", "to": "g1", "sections": ["w1", "g1"]}],
+ "routes": [{"id": "A-G1", "signal": "A", "from": "aw", "to": "g1", "sections": ["w1", "g1"], "points": {"W1": "+"}}],
+ "points": [{"id": "W1", "section": "w1"}], "signals": [{"id": "A", "block": "aw", "kind": "entry"}],
  "timetable": [{"train": "GZ 47", "kind": "GZ", "dir": 1, "from": "aw", "to": "be", "via": "g3", "stops": false, "enter": 230, "due": 580, "yields": true}],
  "settings": {"lead_s": 60}}
 ```
@@ -330,6 +334,81 @@ registerFiller("route-setting", "mine", () => {
 
 `decide` may return a promise: the game then waits for the answer between its steps.
 
+## A program with a screen of its own
+
+A control program with its own window does not wait to be asked. It has a track diagram with
+points and signals to click, perhaps routes and a timetable of its own, and it expects a railway
+to talk to. ARail can be that railway. The program is not imported and not imitated: it runs
+beside ARail and is connected by a protocol it speaks already, or by ARail's API.
+
+**The field** (`field.js`). `fieldPlan` gives every point, signal and section of the station an
+address (`node tools/fieldbus.mjs --plan` prints them as a table to build the program's panel
+from). For Bf Neustadt: the points W1, W2, W3, W6, W5, W4 at the addresses 1 to 6, the signals A,
+N1, N2, N3, F, P2, P3 at 11 to 17, and thirteen feedback pins, 1 to 7 for the blocks (from
+Bergheim, to Bergheim, G1, G2, G3, from Talsee, to Talsee) and 8 to 13 for the sections of the
+points. State 1 is a point straight and a signal at clear, 0 a point diverging and a signal at stop.
+
+`FieldStation` is what fills the route-setting slot in the program's place:
+
+- The points lie as they were last commanded. They start straight.
+- A signal commanded to clear asks the interlocking for the route from that signal that the
+  points lie for, once, for the train before the signal (else the one the timetable released
+  first from there). The interlocking checks it as it checks every program's.
+- A signal commanded to stop takes that route back, if no train is on it.
+- A point under a route that stands, or under a train, is locked: its command is refused.
+- A command for a locomotive is counted, not obeyed. The trains of the station run by its signals.
+- With every cycle the program is told which sections became occupied or free, and what was
+  refused.
+
+Because the field is a program in the slot like any other, everything of the slot holds for it:
+its commands travel to the interlocking and take their time, a route setting that is slow or down
+makes the program's clicks late or lost, and switched off at the desk it is not obeyed.
+
+**Two ways in** (`tools/fieldbus.mjs`):
+
+```sh
+node tools/fieldbus.mjs --plan                    # the addresses
+node tools/fieldbus.mjs --seed 3                  # a morning at the speed of a clock, served on both ports
+node tools/fieldbus.mjs --relay                   # no morning here: the station is a mission's, in a page
+```
+
+1. **As a DCC-EX command station**, on TCP port 2560. Read: `<a address state>` and
+   `<T address state>` (a point or a signal), `<1>` and `<0>` (power), `<t …>` (a locomotive:
+   counted), `<s>` (what are you). Written: `<Q pin>` (a section is occupied), `<q pin>` (free),
+   `<p1>`, and to `<s>` a line that names ARail.
+2. **As an API**, `arail-field/1`, JSON over HTTP on port 2561:
+
+| | |
+| --- | --- |
+| `GET /plan` | The addresses: `points`, `signals`, `feedback`, `routes` |
+| `GET /state` | The points and signals as commanded, the sections occupied, the trains and routes of the morning, the last events |
+| `GET /events` | A stream (server-sent events): `feedback` (`pin`, `section`, `occupied`), `point`, `signal`, `refused` (`reason`), `ignored` |
+| `POST /command` | `{"point": "W1", "position": "-"}`, `{"signal": "A", "aspect": "clear"}`, or `{"accessory": 11, "state": 1}` |
+
+Both listen on this computer only (`--host` opens them; anybody who reaches them can set the
+station's routes).
+
+**In a mission.** A page cannot open such ports, so the tool can be a relay (`--relay`): the
+station stays in the page with the game, and joins the relay (`FieldLink`). A mission says so in
+its role: `"options": {"field": {"url": "http://localhost:2561", "title": "RailControl"}}`. The
+game then puts the field into the slot, asks nobody which of ARail's programs shall run, and names
+the program in its account. A relay that is not there costs nothing but the program: no route is
+set by it, and the signaller sets them by hand. No listed mission does this yet.
+
+**RailControl** is the program this was built against, by reading its source (GPL-3.0, commit
+`5350879`, 25 November 2026): its DCC-EX control sends one click as `<a n s><T n s><Z n s>` and
+understands `<Q pin>` and `<q pin>`. **It has not been run against ARail**: the session this was
+written in was not allowed to build or start it. The tests send what it sends, byte for byte, and
+a morning operated that way gets every train through. To try it: start `node tools/fieldbus.mjs`,
+start RailControl, add a control of the type "DCC-EX TCP" with the address `127.0.0.1`, and build
+the panel with the addresses of `--plan`. These steps are from its source and its menus, not from
+a run: tell us what does not fit.
+
+What is not there: the program is not told when a signal falls back to stop behind a train (a
+command station does not report an accessory; the station takes the next clear all the same); a
+program that wants to drive the locomotives itself has nothing to drive; and a morning with a
+program outside cannot be saved and played again from its record.
+
 ## Open source programs that could be tried
 
 Looked at on 29 November 2026. "Fit" is what it would take to put it into the route-setting slot.
@@ -342,6 +421,7 @@ A licence is given where its file was read; check the others before you use them
 | [OSRD](https://github.com/OpenRailAssociation/osrd) | not checked | Infrastructure design, capacity analysis, timetabling and simulation | Too large for a slot, and a planning tool, not a dispatcher |
 | [Flatland](https://github.com/flatland-association/flatland-rl) with its [baselines](https://github.com/flatland-association/flatland-baselines) | MIT | A grid world for train rescheduling with a deadlock-avoidance policy as a baseline; on PyPI | A world of its own with many dependencies: the station would have to be rebuilt as a grid, and its policy asked train by train |
 | [PyTrainSim](https://github.com/e11824496/PyTrainSim) | MIT | A discrete-event simulation of train runs and delay propagation | A simulator, not a dispatcher: nothing to put into the slot |
+| [RailControl](https://github.com/teddych/railcontrol) | GPL-3.0 | A control program for model railways with a screen of its own in the browser: a track diagram, switches, signals, routes and feedbacks, and trains run automatically between blocks | **ARail speaks what it speaks** (see [A program with a screen of its own](#a-program-with-a-screen-of-its-own)): its "DCC-EX TCP" control connects to `tools/fieldbus.mjs`. Its source was read for what it sends and understands; the program itself has not been run against ARail yet |
 
 Before a program goes into the repository or its tests: its licence into
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), and a program that is only run, not included,
@@ -369,8 +449,9 @@ the trains. See [Games](games.md#the-signaller-with-a-program-on-trial) and
   (#299) are not there.
 - **The landscape lives in a game.** The app's world sends an arrival straight to the display; it
   has no systems between (#297).
-- **A program outside reaches the test bed, not the browser.** The game waits for a program that
-  answers later (`sync`), but the play page has no way to connect one yet. The transport would be
-  the bridge's WebSocket ([Control-system interface](control-system-interface.md)).
+- **A program outside reaches a page only through the field.** A program with a screen of its
+  own is joined to a mission by the relay; a program for `arail-slot/1` (asked every cycle)
+  reaches the test bed only, not the page. No listed mission has a program outside yet, and
+  RailControl itself has not been run against ARail.
 - **Standard formats.** `arail-slot/1` is ARail's own. railML, SIRI and GTFS-Realtime at the slots
   (#298) are open.

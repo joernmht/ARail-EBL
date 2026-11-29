@@ -133,7 +133,7 @@ export const PACKAGES = [
   {
     id: "software", name: "software", group: "framework", path: "web/arail/software",
     summary: "Software inside the world: the railway's IT landscape as simulated systems (owner, purpose, data, users, condition) joined by interfaces whose messages take time and can be lost, late or stale; slots where a system's logic can be exchanged, with what they take of an answer; two programs for the route-setting slot (by the timetable; first come, first served, a port of the dispatching rules of tc49); the systems of Bf Neustadt's signal box; and the test bed that runs a program against the simulated railway on reproducible mornings. No world, no DOM.",
-    files: ["web/arail/software/index.js", "web/arail/software/landscape.js", "web/arail/software/slots.js", "web/arail/software/route-setting.js", "web/arail/software/neustadt.js", "web/arail/software/testbed.js"],
+    files: ["web/arail/software/index.js", "web/arail/software/landscape.js", "web/arail/software/slots.js", "web/arail/software/route-setting.js", "web/arail/software/neustadt.js", "web/arail/software/testbed.js", "web/arail/software/field.js", "web/arail/software/field-link.js"],
     uses: ["core-math"],
   },
   {
@@ -247,7 +247,7 @@ export const PACKAGES = [
   {
     id: "node-tools", name: "Node tools", group: "tools", path: "tools",
     summary: "The development server, fetching the fonts, comparing operations setups on the command line, humping trains on the command line, running a program in the route-setting slot against the simulated mornings (the test bed), working out ahead what a layout's town learns about its modes of transport, writing the role catalogue's guide.",
-    files: ["tools/serve.mjs", "tools/fetch-fonts.mjs", "tools/ops-compare.mjs", "tools/roles-md.mjs", "tools/changelog.mjs", "tools/game-places.mjs", "tools/hump.mjs", "tools/mobility-learn.mjs", "tools/testbed.mjs"],
+    files: ["tools/serve.mjs", "tools/fetch-fonts.mjs", "tools/ops-compare.mjs", "tools/roles-md.mjs", "tools/changelog.mjs", "tools/game-places.mjs", "tools/hump.mjs", "tools/mobility-learn.mjs", "tools/testbed.mjs", "tools/fieldbus.mjs"],
     uses: ["core-world", "core-math", "ops", "games", "hump", "api", "sims", "software"],
   },
 ];
