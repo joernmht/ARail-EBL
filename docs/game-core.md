@@ -115,7 +115,12 @@ What every game has, from the base class:
   corrected (`late-news`, `missing-news`, `needless-news`, `corrected`), a formal step
   (`charge`), a work that did not begin (`work-missed`), a possession that ran over (`overrun`),
   a person who says no (`refusal`), rest cut (`rest-cut`), a period missed (`overdue`), a fault,
-  a dangerous event and the storm;
+  a dangerous event and the storm. The game of the signaller with a program on trial reports the
+  signaller's own and the software's: a route meant for one train taken by another
+  (`wrong-train`), a route that stands for a train that has passed (`ghost-route`) or that is now
+  expected much later (`early-route`), a train on the panel without its number (`unnumbered`), a
+  program that does not answer (`program-silent`), a train behind a slower one (`followed`), a
+  promise not kept (`promise-broken`), and somebody who acts (`acted`);
 - **objectives** with weights and the **score** (0–100); a round is passed with 50 points and no
   danger to people;
 - **ports**: `give(flow, payload)` (only flows of `static gives`), `take(msg)` for what arrives,
@@ -502,6 +507,7 @@ the desks as requests, not to the layout.
 | `yard` (Before the cut-off) | Marshalling yard production manager (yard master) | shifts (minutes) | – | handling order (the pushing speed), train report (an outbound train and how late it leaves), delay notice (wagons left behind), incident report, performance report (yard) | the hump itself (ARail's hump simulation on the yard of the lab's table), the trains that come in, and the three people on the phone: the hump operator, the production dispatcher, the customer service agent |
 | `workshop` (A night in the hall) | Workshop manager (maintenance delivery) | shifts (minutes; a second is twelve of the night) | – | vehicle release (a unit released to service, with what was done and what stays open), incident report, performance report (workshop) | the units that come in with their orders, and the people on the phone: the fleet manager and the maintenance development engineer on call, the operator's vehicle dispatcher |
 | `works` (A week of works) | Maintenance district manager | shifts (hours; a second is three minutes of the week) | – | possession request (a possession registered or corrected), staff plan (the shifts outside the rota, to the works council for consent and to the people), work order, situation report (a fault and its restriction), press report (the notice of a night to the houses and the town), incident report (a dangerous event), application (to run on beyond a period), performance report (maintenance) | the week's works and faults, the five technicians, and the four people who are told: the possession planner, the works council's chair, the head of the town's public order office, the railway operations manager |
+| `route-setting` (On trial) | Signaller in an electronic interlocking | shifts (seconds) | dispatching order | delay notice, track closure, incident report (a software fault, with how long it went unseen), performance report (operations) | the signaller's morning itself (it extends the signaller's game), the six systems of the signal box with the program in the route-setting slot ([Software inside the world](software.md)), the fault of the morning, and the three people on the phone: the program's product owner, the train dispatcher, the station supervisor |
 | `transport-control` (Transportleitung) | Dispatcher in the undertaking's operations control | shifts (minutes) | delay notice, transport contract | connection request, passenger information, performance report (undertaking) | the morning's late trains, and the infrastructure manager, who keeps a hold asked for |
 | `asset-manager` (Budget Years) | Asset manager | turns (years) | budget, performance report (operations, maintenance) | staff plan, asset condition, performance report (infrastructure) | the year's money (the level's, cut after a missed target) and the operators (minutes per fault from the teams) |
 | `contract` (Malus Month) | Transport authority's contract manager | turns (months) | performance report (undertaking, operations) | transport contract, penalty, payment, performance report (contract) | the operator: its incident list by the usual rates, its finances and its learning |
@@ -540,10 +546,19 @@ Seated together:
 - Alone: `fault-night`, `budget-years`, `malus-month`, `night-session`, `last-wagon` (the
   yard master at the hump yard; its neighbours, the hump operator, the production dispatcher and
   the customer service agent, are the game's own until they have games), `short-notice` (the
-  maintenance district manager's week; who is told is the game's own until they have games) and
+  maintenance district manager's week; who is told is the game's own until they have games),
+  `on-trial` (the signaller in an electronic interlocking with a route-setting program on trial;
+  the three people who count are the game's own until they have games) and
   `fit-to-run` (the
   workshop manager in the hall of Betriebswerk Neustadt; the other three ECM functions and the
   operator's dispatcher are the game's own until they have games).
+
+A game can extend another: the electronic interlocking's signaller's (`route-setting`) is a
+signaller's game (`class RouteSettingGame extends SignallerGame`) with the software of its signal
+box in it, so everything a page or a board can do with the signaller's game it can do with this
+one. Its decisions can be another program's: what fills its route-setting slot is a module of the
+page or a program outside, and a game waits for a program that answers later (`sync`, `holding`),
+as the lab's seat waits for the lab.
 
 A role can have two games: the train dispatcher has its own (`dispatcher`) and the lab's seat
 (`lab`), the same role with the lab as its world (`gamesOfRole`; `gameOfRole` gives the first).

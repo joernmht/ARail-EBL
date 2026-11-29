@@ -1,8 +1,8 @@
 # arail-tools
 
-Python tools for [ARail-EBL](https://github.com/joernmht/ARail-EBL) (and seven Node.js scripts,
+Python tools for [ARail-EBL](https://github.com/joernmht/ARail-EBL) (and eight Node.js scripts,
 [`ops-compare.mjs`](#comparing-operations-setups), [`mobility-learn.mjs`](#what-a-town-learns),
-[`hump.mjs`](#humping-trains), [`roles-md.mjs`](#the-role-catalogues-guide),
+[`hump.mjs`](#humping-trains), [`testbed.mjs`](#testing-software-on-the-simulated-railway), [`roles-md.mjs`](#the-role-catalogues-guide),
 [`changelog.mjs`](#the-changelog-fragments), [`fetch-fonts.mjs`](#updating-the-fonts) and [`video/render.mjs`](#videos)):
 
 | Command | What it does | Extra |
@@ -131,6 +131,24 @@ node tools/hump.mjs --svg run.svg                      # the diagrams of hump de
 Options: `--tracks N` (8), `--wagons N` (30), `--trains N` (1), `--seed N` (1), `--push M/S` (1.2),
 `--season summer|winter`, `--design speed|target`, `--estimate-sd N/KN` (0.4), `--pull-below M` (pull
 full tracks out as trains), `--quiet`, `--json FILE`, `--svg FILE`.
+
+## Testing software on the simulated railway
+
+`testbed.mjs` (Node.js) runs a program in the route-setting slot against the seeded mornings of
+Bf Neustadt and compares it with ARail's own programs ([Software inside the world](../docs/software.md#the-test-bed)):
+
+```bash
+node tools/testbed.mjs                                 # ARail's two programs on 20 mornings
+node tools/testbed.mjs --external "python3 examples/testbed/tiny_dispatcher.py" --name "Tiny dispatcher" --seeds 1-20
+node tools/testbed.mjs --programs first-come --settings '{"locking":"full-route"}' --report run.md --json run.json
+node tools/testbed.mjs --external "python3 my.py" --seeds 7 --trace   # one morning, every line told and answered
+```
+
+A program outside is started once per morning and speaks `arail-slot/1` over its standard input and
+output, a line of JSON each way. Options: `--programs a,b` (`timetable`, `first-come`), `--external
+"CMD"`, `--name TEXT`, `--seeds 1-20 | 3,5,8 | 7`, `--level training|normal|hard`, `--lead S` (60),
+`--settings JSON`, `--faults` (the level's software fault, with the computer's signaller at the
+desk), `--timeout MS` (2000), `--report FILE`, `--json FILE`, `--trace`, `--quiet`.
 
 ## The role catalogue's guide
 

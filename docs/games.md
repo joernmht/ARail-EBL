@@ -164,7 +164,8 @@ of its district for a morning (the mission `neustadt-morning`), the train dispat
 signaller, between three undertakings (`whose-minutes`), the yard master at the hump yard west
 of the station (`last-wagon`, alone so far), the workshop manager in the hall of Betriebswerk
 Neustadt (`fit-to-run`, alone so far), the maintenance district manager for a week of works
-(`short-notice`, alone so far), and with the undertaking's
+(`short-notice`, alone so far), the signaller in an electronic interlocking with a route-setting
+program on trial (`on-trial`, alone so far), and with the undertaking's
 operations control, the asset manager, the transport authority's contract manager and the budget
 committee's rapporteur for three budget years (`neustadt-years`): the budget is the district's
 money, the district's plan is the dispatcher's teams and the signal's chance to fail, the contract
@@ -677,6 +678,46 @@ A new game adds its place to `GAME_PLACES` and who asks in it to `GAME_CAST`; a 
 `tests/js/game-places.test.js`, `game-cast.test.js`, `game-glossary.test.js` and
 `game-progress.test.js` check that none is missing and that every picture exists.
 
+### The signaller with a program on trial
+
+*On trial* (`game/play/?mission=on-trial`) is the same morning at the same station from the desk
+of an electronic interlocking, with automatic route setting (Zuglenkung) on trial: a program asks
+the interlocking for every route, and the signaller supervises it. The game
+(`web/arail/game/route-setting.js`) is a signaller's game with the software of the signal box in
+it ([Software inside the world](software.md)): six systems from the timetable system to the
+passenger information, joined by interfaces whose messages take a second or two. The program is
+one of them, and never sees the railway: it is told where the trains are by the train describer
+and what is due by the timetable system.
+
+- **A number first**: how early a train's route is released, 20 to 200 s before the train is
+  expected. Too late, and a train that comes earlier than announced brakes at the distant signal;
+  too early, and the route of a train that then comes late holds its track and its points.
+- **A choice when the intercity is announced late**: which of two programs takes the morning. By
+  the timetable, the freight train waits in G3 for the intercity, however late it comes. First
+  come, first served lets it go on at once, and the intercity may crawl behind it to the next
+  loop. Neither knows of a connection, and neither takes a route back.
+- **Then the signaller's own timing**: tap a train to take it out of the program (its routes are
+  then set by hand, at its signals), tap a signal to set or cancel a route, tap the route
+  setting's box to switch the program off, to change it, or to have it restarted.
+- **One fault a morning**, by the seed: the train describer goes stale (the numbers on the panel
+  stop stepping on, and the system looks as if it ran), or the program is slow, or silent. None
+  ends by itself. With stale numbers the program asks again for the route of a train that has
+  passed: it stands for no train until it is cancelled or the next train runs on it.
+- **Three people** count what comes of it: V. Eisvogel, the program's product owner (hands off: a
+  trial run by hand says nothing), R. Dohle, the train dispatcher (minutes), K. Ammer, the station
+  supervisor on platform 2 (connections, platforms). Below their marks they phone; what is
+  promised to one, another pays; at the end of their patience the trial is written off, the
+  program is ordered off, or a letter goes to the station manager.
+
+**On the table** the game is drawn as the signaller's is (the trains, the signals, the routes on
+the rails), and with it what the software knows: a ring under every train, Türkis and thin while
+the program sets its routes, orange and full once it is taken out of the program, red and pulsing
+while the train describer does not have it where it is. Then the panel shows a number where no
+train is, and the table shows the train. The six systems are six lamps in front of the station
+building, in the colour of each system's condition; a stale system's lamp is green. Code:
+`web/game/auto.js` (`AutoBoard`); tests in `tests/js/game-route-setting.test.js`,
+`tests/js/software.test.js` and `tests/e2e/route-setting.spec.js`.
+
 ## What a mission needs
 
 A mission is worth playing when two people decide differently in it and both have reasons.
@@ -684,8 +725,8 @@ A mission is worth playing when two people decide differently in it and both hav
 (a clear educational aim, unclear decisions, results that are not certain, roles that react and
 ask for compromise, decisions that are one of a few choices and decisions that are a number, a
 part that is played and not answered, and the layout's world in it), shows how *Whose minutes?*,
-*The last wagon*, *Fit to run* and *Short notice* meet each point, and lists the steps from the
-idea to the pull request.
+*The last wagon*, *Fit to run*, *Short notice* and *On trial* meet each point, and lists the steps
+from the idea to the pull request.
 
 ## Where the games are
 
@@ -713,6 +754,10 @@ idea to the pull request.
   The train dispatcher has its first form (*Whose minutes?*); what it lacks of the catalogue's
   game: the time-distance diagram of the whole line, diversions, the delay codes of the
   performance regime, and the undertakings' control rooms as seats for people.
+  The signaller in an electronic interlocking has its first form (*On trial*); what it lacks of
+  the catalogue's game: an area of several stations, possessions with their closures, auxiliary
+  commands with command release, the workload meter, and the display on the platform showing what
+  the passenger information believes.
   The yard master, the first role of the freight family, has its first form too (*The last
   wagon*); what it lacks of the catalogue's game: twenty tracks and their allocation, the staff of
   the shift, a broken retarder, and its neighbours as seats (the hump operator, the production

@@ -27,6 +27,7 @@ import { OPERATIONS } from "./models/operations.js";
 import { PAGES } from "./models/pages.js";
 import { PLAN } from "./models/plan.js";
 import { RAIL } from "./models/rail.js";
+import { SOFTWARE } from "./models/software.js";
 import { STREETS } from "./models/streets.js";
 import { TERMINAL } from "./models/terminal.js";
 import { TOOLS } from "./models/tools.js";
@@ -125,9 +126,15 @@ export const PACKAGES = [
   },
   {
     id: "games", name: "game", group: "framework", path: "web/arail/game",
-    summary: "The role games, apart from the framework (their own entry, game/index.js; no framework package imports them): the game core (a role at work: clock, resources, decisions, moves, rules, objectives, score, ports), the flows between roles, sessions and missions (the big game: roles wired by their flows, in turns and shifts; what led to what, read from the flows), the role catalogue's checks, the career mode's model (qualifications and ways into the roles as a graph of possibilities), and the role games. One of them, the yard master's, runs the hump simulation as its world (arail/hump: the simulation, the yard and the wagons; not the object on the table).",
-    files: ["web/arail/game/index.js", "web/arail/game/core.js", "web/arail/game/flows.js", "web/arail/game/session.js", "web/arail/game/chain.js", "web/arail/game/mission.js", "web/arail/game/games.js", "web/arail/game/roles.js", "web/arail/game/career.js", "web/arail/game/signaller.js", "web/arail/game/german.js", "web/arail/game/maintenance.js", "web/arail/game/lab.js", "web/arail/game/transport-control.js", "web/arail/game/dispatcher.js", "web/arail/game/yard.js", "web/arail/game/workshop.js", "web/arail/game/works.js", "web/arail/game/asset-manager.js", "web/arail/game/contract-manager.js", "web/arail/game/budget.js"],
-    uses: ["core-math", "hump"],
+    summary: "The role games, apart from the framework (their own entry, game/index.js; no framework package imports them): the game core (a role at work: clock, resources, decisions, moves, rules, objectives, score, ports), the flows between roles, sessions and missions (the big game: roles wired by their flows, in turns and shifts; what led to what, read from the flows), the role catalogue's checks, the career mode's model (qualifications and ways into the roles as a graph of possibilities), and the role games. One of them, the yard master's, runs the hump simulation as its world (arail/hump: the simulation, the yard and the wagons; not the object on the table); another, the electronic interlocking's signaller's, has the software of arail/software in it (the landscape of the signal box, the route-setting slot and its programs).",
+    files: ["web/arail/game/index.js", "web/arail/game/core.js", "web/arail/game/flows.js", "web/arail/game/session.js", "web/arail/game/chain.js", "web/arail/game/mission.js", "web/arail/game/games.js", "web/arail/game/roles.js", "web/arail/game/career.js", "web/arail/game/signaller.js", "web/arail/game/german.js", "web/arail/game/maintenance.js", "web/arail/game/lab.js", "web/arail/game/transport-control.js", "web/arail/game/dispatcher.js", "web/arail/game/route-setting.js", "web/arail/game/yard.js", "web/arail/game/workshop.js", "web/arail/game/works.js", "web/arail/game/asset-manager.js", "web/arail/game/contract-manager.js", "web/arail/game/budget.js"],
+    uses: ["core-math", "hump", "software"],
+  },
+  {
+    id: "software", name: "software", group: "framework", path: "web/arail/software",
+    summary: "Software inside the world: the railway's IT landscape as simulated systems (owner, purpose, data, users, condition) joined by interfaces whose messages take time and can be lost, late or stale; slots where a system's logic can be exchanged, with what they take of an answer; two programs for the route-setting slot (by the timetable; first come, first served, a port of the dispatching rules of tc49); the systems of Bf Neustadt's signal box; and the test bed that runs a program against the simulated railway on reproducible mornings. No world, no DOM.",
+    files: ["web/arail/software/index.js", "web/arail/software/landscape.js", "web/arail/software/slots.js", "web/arail/software/route-setting.js", "web/arail/software/neustadt.js", "web/arail/software/testbed.js"],
+    uses: ["core-math"],
   },
   {
     id: "rail", name: "rail", group: "framework", path: "web/arail/rail",
@@ -174,7 +181,7 @@ export const PACKAGES = [
   {
     id: "game", name: "game", group: "pages", path: "web/game",
     summary: "The game page: a title screen (the lab's photos full screen, drifting from one to the next, and the main menu), then the app's shell with the games and exercises as its cases (infrastructure asset management, rail operations, journeys, the full terminal); beside it the pages of the role games, each with its scene (the game in a line or two, and a photo of the place on the layout where the role works): the signaller's panel, German mode (an endless game in the signal box, by a timetable that gets denser, or at the container terminal), the play page of the big game (missions, seats, turns and shifts; a shift on the table itself, the signaller's trains, the maintenance dispatcher's vans, the trains of the undertaking's operations control, and what a slow role's turn decides about: on the photo of the real table, on a photo of the lab or through the camera), the role catalogue, the career planner, and the logbook (the stars, the rank, the badges and the railway terms a player has collected, and a sheet per mission played).",
-    files: ["web/game/main.js", "web/game/title.js", "web/game/places.js", "web/game/scene.js", "web/game/short.js", "web/game/cast.js", "web/game/progress.js", "web/game/glossary.js", "web/game/sound.js", "web/game/shots.js", "web/game/live.js", "web/game/table.js", "web/game/district.js", "web/game/control.js", "web/game/dispatch.js", "web/game/yard.js", "web/game/workshop.js", "web/game/works.js", "web/game/turn.js", "web/game/infra.js", "web/game/operations.js", "web/game/journeys.js", "web/game/signaller/signaller.js", "web/game/german/german.js", "web/game/play/play.js", "web/game/windows.js", "web/game/logbook/logbook.js", "web/game/roles/roles.js", "web/game/career/career.js"],
+    files: ["web/game/main.js", "web/game/title.js", "web/game/places.js", "web/game/scene.js", "web/game/short.js", "web/game/cast.js", "web/game/progress.js", "web/game/glossary.js", "web/game/sound.js", "web/game/shots.js", "web/game/live.js", "web/game/table.js", "web/game/district.js", "web/game/control.js", "web/game/dispatch.js", "web/game/auto.js", "web/game/yard.js", "web/game/workshop.js", "web/game/works.js", "web/game/turn.js", "web/game/infra.js", "web/game/operations.js", "web/game/journeys.js", "web/game/signaller/signaller.js", "web/game/german/german.js", "web/game/play/play.js", "web/game/windows.js", "web/game/logbook/logbook.js", "web/game/roles/roles.js", "web/game/career/career.js"],
     uses: ["app", "api", "games"], links: [["vendor", "script tags"]],
   },
   {
@@ -204,7 +211,7 @@ export const PACKAGES = [
   {
     id: "architecture", name: "architecture", group: "pages", path: "web/architecture",
     summary: "This page: the architecture as data, drawn as UML.",
-    files: ["web/architecture/model.js", "web/architecture/uml.js", "web/architecture/architecture.js", "web/architecture/models/tracking.js", "web/architecture/models/world.js", "web/architecture/models/transport.js", "web/architecture/models/streets.js", "web/architecture/models/disruptions.js", "web/architecture/models/terminal.js", "web/architecture/models/operations.js", "web/architecture/models/infra.js", "web/architecture/models/journeys.js", "web/architecture/models/market.js", "web/architecture/models/games.js", "web/architecture/models/rail.js", "web/architecture/models/hump.js", "web/architecture/models/control.js", "web/architecture/models/tools.js", "web/architecture/models/pages.js", "web/architecture/models/plan.js"],
+    files: ["web/architecture/model.js", "web/architecture/uml.js", "web/architecture/architecture.js", "web/architecture/models/tracking.js", "web/architecture/models/world.js", "web/architecture/models/transport.js", "web/architecture/models/streets.js", "web/architecture/models/disruptions.js", "web/architecture/models/terminal.js", "web/architecture/models/operations.js", "web/architecture/models/infra.js", "web/architecture/models/journeys.js", "web/architecture/models/market.js", "web/architecture/models/games.js", "web/architecture/models/rail.js", "web/architecture/models/software.js", "web/architecture/models/hump.js", "web/architecture/models/control.js", "web/architecture/models/tools.js", "web/architecture/models/pages.js", "web/architecture/models/plan.js"],
     uses: ["app", "vendor"],
   },
   {
@@ -239,9 +246,9 @@ export const PACKAGES = [
   },
   {
     id: "node-tools", name: "Node tools", group: "tools", path: "tools",
-    summary: "The development server, fetching the fonts, comparing operations setups on the command line, humping trains on the command line, working out ahead what a layout's town learns about its modes of transport, writing the role catalogue's guide.",
-    files: ["tools/serve.mjs", "tools/fetch-fonts.mjs", "tools/ops-compare.mjs", "tools/roles-md.mjs", "tools/changelog.mjs", "tools/game-places.mjs", "tools/hump.mjs", "tools/mobility-learn.mjs"],
-    uses: ["core-world", "core-math", "ops", "games", "hump", "api", "sims"],
+    summary: "The development server, fetching the fonts, comparing operations setups on the command line, humping trains on the command line, running a program in the route-setting slot against the simulated mornings (the test bed), working out ahead what a layout's town learns about its modes of transport, writing the role catalogue's guide.",
+    files: ["tools/serve.mjs", "tools/fetch-fonts.mjs", "tools/ops-compare.mjs", "tools/roles-md.mjs", "tools/changelog.mjs", "tools/game-places.mjs", "tools/hump.mjs", "tools/mobility-learn.mjs", "tools/testbed.mjs"],
+    uses: ["core-world", "core-math", "ops", "games", "hump", "api", "sims", "software"],
   },
 ];
 
@@ -278,6 +285,8 @@ export const DATA_FLOW = {
     { id: "photos", kind: "store", no: "D6", label: "Photo map of the lab" },
     { id: "plan", kind: "process", no: "P15", label: "Draw a plan sheet", files: ["web/plan/plan.js", "web/arail/plan/infra.js", "web/arail/plan/drawing.js", "web/arail/plan/dxf.js"] },
     { id: "twin", kind: "external", label: "EBL digital twin (ebl_twin)" },
+    { id: "testbed", kind: "process", no: "P17", label: "Test bed: a program in the route-setting slot", files: ["tools/testbed.mjs", "web/arail/software/testbed.js", "web/arail/software/slots.js", "web/arail/game/route-setting.js"] },
+    { id: "program", kind: "external", label: "A program outside (a dispatcher to test)" },
     { id: "learn", kind: "process", no: "P16", label: "Work out what the town learns (mobility-learn)", files: ["tools/mobility-learn.mjs", "web/arail/sims/learning.js", "web/arail/core/modes.js"] },
   ],
   flows: [
@@ -323,6 +332,9 @@ export const DATA_FLOW = {
     { from: "plan", to: "people", label: "plan sheet: print, SVG, DXF, rail-infra data" },
     { from: "layouts", to: "learn", label: "layout JSON: streets, lines, buildings, simulations" },
     { from: "learn", to: "layouts", label: "experience: how long trips take against their plan, by mode and hour" },
+    { from: "testbed", to: "program", label: "arail-slot/1: hello, then every observation (one line of JSON each)" },
+    { from: "program", to: "testbed", label: "commands: the routes it asks for" },
+    { from: "testbed", to: "people", label: "the comparison: delay added, connections, refusals, errors, by seed" },
   ],
 };
 
@@ -342,13 +354,14 @@ export const MODEL_GROUPS = [
   { id: "rail", name: "Railway systems and trains", intro: "What the track sections are equipped with, where a system changes, and the vehicles and consists of the trains." },
   { id: "hump", name: "Hump yard", intro: "Trains broken up and formed again over a hump: the yard, the physics of the cuts, switches and retarders (#236); on the table the object hump-yard, Bf Neustadt's module Hump yard (#237)." },
   { id: "games", name: "Role games", intro: "Each role of the railway system as a game of its own (docs/roles.md, docs/games.md): the role catalogue, the game core the games share, and the first of them, the signaller." },
+  { id: "software", name: "Software inside the world", intro: "The railway's IT landscape as simulated systems, the slots where a system's logic can be exchanged, the programs for route setting, and ARail as a test bed for software (#297, #298, #299). The game that plays in it is among the role games: the signaller in an electronic interlocking." },
   { id: "control", name: "The control system" },
   { id: "plans", name: "Plans and data exchange", intro: "The infrastructure as data in the exchange format rail-infra/1, shared with the EBL's digital twin, and as plan sheets: drawings at a scale with a title block, SVG and DXF." },
   { id: "pages", name: "The app and the pages" },
   { id: "tools", name: "Tools" },
 ];
 
-export const MODELS = [...WORLD, ...TRACKING, ...TRANSPORT, ...STREETS, ...MARKET, ...DISRUPTIONS, ...TERMINAL, ...OPERATIONS, ...INFRA, ...JOURNEYS, ...RAIL, ...HUMP, ...GAMES, ...CONTROL, ...PLAN, ...PAGES, ...TOOLS];
+export const MODELS = [...WORLD, ...TRACKING, ...TRANSPORT, ...STREETS, ...MARKET, ...DISRUPTIONS, ...TERMINAL, ...OPERATIONS, ...INFRA, ...JOURNEYS, ...RAIL, ...HUMP, ...GAMES, ...SOFTWARE, ...CONTROL, ...PLAN, ...PAGES, ...TOOLS];
 
 /* ================================================================ events */
 

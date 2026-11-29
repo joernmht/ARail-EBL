@@ -44,8 +44,10 @@ export const EXIT_LEAD_S = 20;
 export const DECIDE_S = { lead: 100, program: 110, call: 75 };
 /** A late train is announced this long before its planned time (s); the program question is asked when the intercity is. */
 export const ANNOUNCE_S = 120;
-/** A train with passengers that stands at a signal this long is somebody's complaint (s); a route for a train expected this much later is an early route (s). */
-export const STOOD_S = 60, EARLY_S = 120;
+/** A train with passengers that stands at a signal this long is somebody's complaint (s). */
+export const STOOD_S = 60;
+/** A route for a train that is now expected this much later is an early route (s). */
+export const EARLY_S = 120;
 /** A promise of a clear run is kept when the train gets no more than this (min). */
 export const PROMISE_MIN = 1;
 /** The longest hands-off time that can be promised (min). */
@@ -54,10 +56,14 @@ export const HANDS_OFF_MAX_MIN = 10;
 export const DELAY_NONE_MIN = 2.5;
 /** A system out of order this long without a restart leaves nothing of that part of the trial's objective (s). */
 export const UNSEEN_NONE_S = 300;
-/** The computer's signaller sees that a system is out of order after this long (s), and that a route stands for no train after this long (s). */
-export const NOTICE_S = 45, GHOST_S = 20;
+/** The computer's signaller sees that a system is out of order after this long (s). */
+export const NOTICE_S = 45;
+/** The computer's signaller sees that a route stands for no train after this long (s). */
+export const GHOST_S = 20;
 /** A train whose number is missing on the panel this long is worth a word (s). */
 export const LOST_S = 20;
+/** A train that has stood at a signal this long may be helped by hand whatever was promised (s). */
+export const HELP_S = 15;
 /** A game whose program is elsewhere waits for its answer when it is this far behind (s). */
 export const LAG_S = 4;
 
@@ -132,12 +138,15 @@ export function helloOf(trains) {
  * The computer's signaller with a program on trial, by the book: the reference program, the lead
  * as it stands, an explanation on the phone and no promise; hands off while the systems run; a
  * system that is out of order is restarted once it is seen, and until it runs again the routes are
- * set by hand as the timetable has them; a route that stands for a train that has passed is cancelled.
+ * set by hand as the timetable has them; a route that stands for a train that has passed is cancelled;
+ * a train it finds taken out of the program is given back.
  */
 export class RouteSettingPlayer extends Player {
   constructor() {
     super();
     this.pilot = new SignallerAutopilot();
+    /** Whether it keeps the trains that are taken out of the program (one who holds a train by hand does). */
+    this.keeps = false;
   }
 
   /** @param {RouteSettingGame} g */
@@ -154,6 +163,8 @@ export class RouteSettingPlayer extends Player {
     for (const r of [...g.routes.values()]) if (r.ghost && !r.train && g.t - r.since >= GHOST_S) g.act("cancelRoute", r.id);
     // while a system does not run, or the program is off by somebody's order: the routes by hand, as planned
     if (sick.length || !g.auto) this.pilot.think(g);
+    // (a train it finds taken out of the program, by whoever sat here before, is given back)
+    else if (!this.keeps) for (const id of [...g.manual]) g.act("handBack", id);
   }
 }
 
@@ -282,6 +293,13 @@ export class RouteSettingGame extends SignallerGame {
   irregular(kind, key, data = {}) {
     if (kind === "wrong-track" && !this.trains.find((tr) => tr.id === data.train)?.stops) return null;
     return super.irregular(kind, key, data);
+  }
+
+  /** A dispatcher's order: kept as the signaller's game keeps it; the minutes of a wait that was ordered are not the dispatcher's complaint. */
+  take(msg) {
+    super.take(msg);
+    const p = msg.payload ?? {}, tr = msg.flow === "dispatching-order" && p.hold && Number(p.minutes ?? 3) > 0 ? this.trains.find((x) => x.id === p.hold) : null;
+    if (tr) tr.ordered = true;
   }
 
   /** The patience of one of the three (0 to 100). */
@@ -446,9 +464,11 @@ export class RouteSettingGame extends SignallerGame {
   setRoute(routeId) {
     const res = super.setRoute(routeId);
     if (res.ok) {
-      this.routes.get(routeId).by = "hand";
+      const r = this.routes.get(routeId);
+      r.by = "hand";
       this.trial.hand++;
-      this._hands(MOOD.hand, `a route set by hand (${routeId})`);
+      // (the train it is for: the one that stands at its signal, or comes to it)
+      this._hands(MOOD.hand, `a route set by hand (${routeId})`, this.trains.find((tr) => tr.state !== "gone" && tr.state !== "coming" && this.nextSignal(tr) === r.def.from) ?? null);
     }
     return res;
   }
@@ -478,7 +498,7 @@ export class RouteSettingGame extends SignallerGame {
     this.manual.add(tr.id);
     this.trial.taken++;
     this.log(`${clockOf(this.t)} ${tr.id} is taken out of the program: its routes are set by hand.`, "request");
-    this._hands(MOOD.take, `${tr.id} taken out of the program`);
+    this._hands(MOOD.take, `${tr.id} taken out of the program`, tr);
     return { ok: true };
   }
 
@@ -541,24 +561,24 @@ export class RouteSettingGame extends SignallerGame {
     return { ok: true };
   }
 
-  /** Something done by hand: while every system runs, the product owner counts it, and a promise of hands off is broken by it. */
-  _hands(by, what) {
+  /**
+   * Something done by hand: while every system runs, the product owner counts it, and a promise of
+   * hands off is broken by it, unless it helps a train that stands at a signal.
+   * @param {number} by what it costs the product owner's patience
+   * @param {string} what in words, for the log
+   * @param {object | null} [train] the train it is done for
+   */
+  _hands(by, what, train = null) {
     if (this.sick().length || (this.offBy && this.offBy !== "you")) return;
-    // a train that stands for want of a route may be helped
     this._mood("owner", by);
     const p = this.promises.find((x) => x.to === "owner" && x.kept == null && this.t < x.until);
-    if (p && !this._standing()) {
+    if (p && !(train?.heldSince != null && this.t - train.heldSince >= HELP_S)) {
       p.kept = false;
       this._mood("owner", MOOD.broken);
       this.violate("promise", `${clockOf(this.t)} Hands off was promised to ${PEOPLE.owner.name} until ${hm(p.until)}: ${what}.`, 2);
       this.irregular("promise-broken", `promise:owner:${p.until}`, { who: PEOPLE.owner.name });
     }
     this._calls("owner");
-  }
-
-  /** Whether a train stands at a signal for want of a route now. */
-  _standing() {
-    return this.trains.some((tr) => tr.heldSince != null && this.t - tr.heldSince >= 15);
   }
 
   /* ---------------------------------------------------------------- the decisions */
@@ -625,7 +645,7 @@ export class RouteSettingGame extends SignallerGame {
     if (id === "owner") {
       this.ask({
         ...about, title: `${who.name}, the program's product owner, is on the phone: “${this.trial.hand + this.trial.taken} times by hand already. What shall I learn from a trial you run yourself?” How long do you promise hands off?`,
-        text: `Patience of ${who.name}: ${this.patience(id)} of 100. A promise helps now, the more the longer it is, and binds you: until it is over you touch no route and no train, unless a train stands for want of a route or a system is out of order. `
+        text: `Patience of ${who.name}: ${this.patience(id)} of 100. A promise helps now, the more the longer it is, and binds you: until it is over you touch no route and no train, unless it is a train that stands at a signal, or a system is out of order. `
           + `An explanation is taken where the program did get something wrong this morning (${this.erred ? `it did, ${this.erred} times` : "so far it did not"}), mostly. Below ${MOOD.act.owner} the trial is written off as not evaluable.`,
         scale: { min: 0, max: HANDS_OFF_MAX_MIN, step: 1, unit: "min", value: 3, label: "Hands off for" },
         options: [{ id: "explain", label: "Explain what the program got wrong" }],
@@ -804,7 +824,7 @@ export class RouteSettingGame extends SignallerGame {
       this.irregular("followed", `followed:${tr.id}`, { train: tr.id, slow, min: mins(knock) });
     }
     if (added < 0.5) this._mood("dispatcher", MOOD.on_time);
-    else {
+    else if (!tr.ordered) {
       this.last.dispatcher = tr.id;
       this._mood("dispatcher", -added * MOOD.minute[tr.kind]);
     }
@@ -926,8 +946,12 @@ export class RouteSettingGame extends SignallerGame {
       figures: [
         { label: "Trains through", value: `${a.through} of ${a.trains}` },
         { label: "Delay added", value: a.added_min, unit: "min", tone: a.added_min / a.trains > 1.5 ? "bad" : a.added_min >= 1 ? "warn" : "ok" },
-        { label: "Program", value: !this.auto ? "off" : this.slot.filler.title, tone: !this.auto ? "warn" : "ok", asset: "system-route-setting" },
         ...Object.entries(PEOPLE).map(([id, who]) => ({ label: who.short, value: a.patience[id], tone: tone(a.patience[id], id) })),
+        // every system's condition, on its box in the panel (a stale system says that it runs)
+        ...[...this.it.systems.values()].map((s) => {
+          const off = s.id === "route-setting" && !this.auto;
+          return { label: s.id === "route-setting" ? `${s.name} (${this.slot.filler.title})` : s.name, value: s.until != null && s.condition === "down" ? "restarting" : off ? "switched off" : word[s.condition], tone: s.condition === "down" ? "bad" : s.condition === "slow" || off ? "warn" : "ok", asset: `system-${s.id}` };
+        }),
       ],
       tables: [
         trains,

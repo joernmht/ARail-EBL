@@ -9848,7 +9848,9 @@
      "control system"
     ],
     "bigGame": "Shares the interlocking model of the signaller game, scaled up to an area. Takes the timetable, dispatching orders, possessions with their Betra, and faults. Gives delays to the RU simulator and the performance regime, and actual possession times to construction: lost possession time costs the site manager money. Incidents go to career mode.",
-    "effort": "medium"
+    "effort": "medium",
+    "page": "play/?mission=on-trial",
+    "first": "A first form is playable as the mission On trial: 08:00 to 08:40 at Bf Neustadt on the lab's table, with automatic route setting on trial. A program sets the routes (one of two: by the timetable, or first come, first served, after the dispatcher of tc49), fed by the train describer and the timetable system; the player decides how early a route is released and which program runs, takes trains out of the program, cancels routes that stand for no train, and has a system restarted when the software fails (stale train numbers, a slow program, a silent one). The program's product owner, the train dispatcher and the station supervisor count what comes of it, phone, and ask for promises. With one station instead of an area, without possessions, auxiliary commands and the workload meter."
    }
   },
   {
