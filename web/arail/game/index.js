@@ -25,6 +25,10 @@ export { BudgetGame, BudgetPlayer, LEVELS as BUDGET_LEVELS, LINES as BUDGET_LINE
 export { CLASSES as CONTRACT_CLASSES, ContractGame, ContractPlayer, LEVELS as CONTRACT_LEVELS, consequence, ruleFor } from "./contract-manager.js";
 export { LEVELS as TRANSPORT_CONTROL_LEVELS, TransportControlGame, TransportControlPlayer } from "./transport-control.js";
 export { DispatcherGame, DispatcherPlayer, GOODWILL, HOURS, LEVELS as DISPATCHER_LEVELS, UNDERTAKINGS, WAIT_MAX_MIN, WAIT_RULE_MIN, behind } from "./dispatcher.js";
+export {
+  ANNOUNCE_S, DECIDE_S as ROUTE_SETTING_DECIDE_S, EARLY_S, EXIT_LEAD_S, GHOST_S, HANDS_OFF_MAX_MIN, LEAD, LEVELS as ROUTE_SETTING_LEVELS, MOOD as ROUTE_SETTING_MOOD, NOTICE_S, PEOPLE as ROUTE_SETTING_PEOPLE, RouteSettingGame,
+  RouteSettingPlayer, STOOD_S, helloOf,
+} from "./route-setting.js";
 export { CHUNK_S, EblApi, LAG_S, LATE_MIN, LabGame, LabPlayer } from "./lab.js";
 export { DIAGNOSE_S, DISTRICT, DRIVE, EXPOSED_MIN, FAULTS, LEVELS as MAINTENANCE_LEVELS, MaintenanceGame, MaintenancePlayer, ON_CALL, RESTORE_MIN, TRADES, driveTime, likely } from "./maintenance.js";
 export {

@@ -1,0 +1,200 @@
+{
+ "format": "arail-mission/1",
+ "id": "on-trial",
+ "title": "On trial",
+ "hook": "A program sets your routes this morning. It never tires, and it never looks out of the window.",
+ "place": "signal-box",
+ "text": "08:00 to 08:40 at the panel of Bf Neustadt's electronic interlocking, on the lab's table. Automatic route setting is on trial: a program asks the interlocking for every route, and you supervise it. The program is one of six systems; what the trains do reaches it as messages from the train describer and the timetable system, each a second or two old, and each system can fail. You decide how early the program gets a train's route, and, when the intercity is announced late, which of two programs takes the morning: one that keeps the plan's order, one that serves whoever comes first. From then on you act when you see fit, on the table: take a train out of the program and set its routes by hand, cancel a route that stands for a train that does not come, have a system restarted. Neither program knows of a connection, and neither takes a route back. Three people count what comes of it: the program's product owner wants hands off, the train dispatcher wants the trains on time, the station supervisor wants the connections kept and the trains at their platforms. What you promise one of them, another pays. What you practise: supervising an automation: telling what a route-setting program decides from (the timetable, the train numbers, its own rule) from what it cannot know (a connection, a train that is not where the train describer says); deciding when to take a train out of it and when to leave it alone; seeing a software fault on the panel and on the table; and working on by hand while a system is restarted.",
+ "mode": "solo",
+ "seed": 1,
+ "roles": [
+  {
+   "role": "signaller-electronic",
+   "game": "route-setting",
+   "seat": "human",
+   "level": "normal"
+  }
+ ],
+ "rounds": 1,
+ "phases": [
+  {
+   "id": "shift",
+   "kind": "shift",
+   "title": "The trial morning",
+   "roles": [
+    "signaller-electronic"
+   ],
+   "length": 2400,
+   "clock": "08:00"
+  }
+ ],
+ "story": [
+  {
+   "phase": "shift",
+   "at": 2,
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "Morning. Route setting is on trial today: a program asks the interlocking for every route, and you watch it. The panel shows what the software believes. The table shows the trains."
+  },
+  {
+   "phase": "shift",
+   "at": 24,
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "The boxes under the tracks are the systems, from the timetable to the platform display. What one knows reaches the next a second or two later. Each of them can fail, and not each one says so."
+  },
+  {
+   "phase": "shift",
+   "at": 75,
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "Tap a train to take it out of the program: then its routes are yours. Tap a signal to set or cancel a route by hand. V. Eisvogel of IT counts every time: a trial run by hand tells her nothing."
+  },
+  {
+   "phase": "shift",
+   "at": 150,
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "Three numbers at the top, three people. IT wants hands off. The dispatcher wants the trains on time. K. Ammer on platform 2 wants the connections. You will not please all three."
+  },
+  {
+   "phase": "shift",
+   "at": 330,
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "Neither program knows that people change from RB 33 to RB 34. If RB 33 is late, RB 34 leaves at its time and they stand there. Unless you take RB 34 out and hold it yourself."
+  },
+  {
+   "phase": "shift",
+   "at": 560,
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "Look at the table now and then, not only at the panel. The train numbers on the panel are what the train describer says. If it stops following, the panel goes on looking fine."
+  },
+  {
+   "phase": "shift",
+   "on": "held-at-entry",
+   "who": {
+    "name": "R. Dohle",
+    "role": "Train dispatcher, on the line",
+    "portrait": "headset"
+   },
+   "say": "{train} is standing at signal {signal}. Is your program asleep? Set its route into {track} by hand, or find out why it does not."
+  },
+  {
+   "phase": "shift",
+   "on": "unnumbered",
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "A section is occupied on {track}, and no train number steps on with it. The train describer has lost a train. What it does not know, the program does not know either."
+  },
+  {
+   "phase": "shift",
+   "on": "program-silent",
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "The program has been silent for {s} s. Trains will stand. Set their routes by hand, and have the route setting restarted at its box."
+  },
+  {
+   "phase": "shift",
+   "on": "ghost-route",
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "The route {route} stands for {train}, and {train} has gone through. The program never takes a route back. Cancel it at its signal before the next train runs on it."
+  },
+  {
+   "phase": "shift",
+   "on": "wrong-train",
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "{train} runs on the route {route}, which was set for {meant}. A route is for whoever comes to its signal first. That is what a wrong train number does."
+  },
+  {
+   "phase": "shift",
+   "on": "early-route",
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "The route {route} was set for {train}, and now {train} is announced {min} min later. It holds its track until then. Cancel it at its signal, or leave it?"
+  },
+  {
+   "phase": "shift",
+   "on": "connection-missed",
+   "who": {
+    "name": "K. Ammer",
+    "role": "Station supervisor, on platform 2",
+    "portrait": "uniform"
+   },
+   "say": "{train} has left, and the people off {feeder} are standing on my platform for half an hour. Does your program know what a connection is?"
+  },
+  {
+   "phase": "shift",
+   "on": "wrong-track",
+   "who": {
+    "name": "K. Ammer",
+    "role": "Station supervisor, on platform 2",
+    "portrait": "uniform"
+   },
+   "say": "{train} is coming in on {track}. My display says {plan}. I am sending them across the station."
+  },
+  {
+   "phase": "shift",
+   "on": "followed",
+   "who": {
+    "name": "R. Dohle",
+    "role": "Train dispatcher, on the line",
+    "portrait": "headset"
+   },
+   "say": "{train} is crawling behind {slow} to the next loop, {min} min so far. Who let the freight train out in front of it?"
+  },
+  {
+   "phase": "shift",
+   "on": "acted",
+   "who": {
+    "name": "M. Drossel",
+    "role": "Signaller, at the desk beside you",
+    "portrait": "uniform"
+   },
+   "say": "{who} {what}. That is how it ends when one of the three pays for the other two all morning."
+  }
+ ],
+ "debrief": [
+  "Where did the program get it wrong this morning? Follow one wrong or late route back through the boxes: was it the program, or what it was told?",
+  "When did you take a train out of the program, and who paid for it: the dispatcher, the people on the platform, or the trial?",
+  "How early did you let the routes be released? Which train showed you that it was too early, or too late?",
+  "How long was the system out of order before you saw it, and what told you: the panel, the table, or somebody on the phone?",
+  "After this one morning: would you let the program run alone tomorrow? What would you want to have seen first?"
+ ]
+}

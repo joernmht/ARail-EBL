@@ -3,8 +3,9 @@
 The games are developed mission by mission: find a mission that is weak and fix it, or make up a
 new one. This guide says what every mission must have, shows it on *Whose minutes?* (the train
 dispatcher between three undertakings), *The last wagon* (the yard master at the hump), *Fit
-to run* (the workshop manager in the hall) and *Short notice* (the maintenance district manager's
-week), and lists the steps from the idea to the pull request.
+to run* (the workshop manager in the hall), *Short notice* (the maintenance district manager's
+week) and *On trial* (the signaller with a route-setting program on trial), and lists the steps
+from the idea to the pull request.
 The engine is described in [The game core](game-core.md), how the games look in
 [Games](games.md#how-a-game-looks).
 
@@ -14,6 +15,7 @@ The engine is described in [The game core](game-core.md), how the games look in
 - [A second example](#a-second-example-the-last-wagon): *The last wagon*, the yard master at the hump
 - [A third example](#a-third-example-fit-to-run): *Fit to run*, the workshop manager in the hall
 - [A fourth example](#a-fourth-example-short-notice): *Short notice*, the maintenance district manager's week
+- [A fifth example](#a-fifth-example-on-trial): *On trial*, the signaller with a route-setting program on trial
 - [From the idea to the pull request](#from-the-idea-to-the-pull-request)
 - [What a mission must not be](#what-a-mission-must-not-be)
 
@@ -166,6 +168,41 @@ and none of them is the fallback.
 
 Code: `web/arail/game/works.js`, `web/game/works.js`, `web/game/missions/short-notice.json`;
 tests in `tests/js/game-works.test.js` and `tests/e2e/works.spec.js`.
+
+## A fifth example: On trial
+
+The player is the signaller in an electronic interlocking (Fahrdienstleiter/in im ESTW) at Bf
+Neustadt, 08:00 to 08:40, with automatic route setting on trial: the first mission whose subject
+is software. A program asks the interlocking for every route; it is one of six systems of the
+signal box and knows the railway only by what the others tell it, a second or two late. What it
+teaches is supervision: when to let an automation work, and when to take a train out of it.
+Guide: [Software inside the world](software.md).
+
+| Point | In the mission |
+| --- | --- |
+| Aim | Supervising an automation: telling what a route-setting program decides from (the timetable, the train numbers, its own rule) from what it cannot know (a connection, a train that is not where the train describer says); deciding when to take a train out of it and when to leave it alone; seeing a software fault on the panel and on the table; working on by hand while a system is restarted |
+| Unclear decisions | Which program for a morning with a late intercity: the one that keeps the plan's order (the freight train stands in G3 for it, however late it comes, and the next train wants G3) or the one that serves whoever comes first (the freight train goes on at once, and an intercity close behind crawls after it)? Take the connecting train out of the program and hold it for its late feeder (a trial run by hand says nothing) or leave it (the changers stand on the platform)? A system looks wrong: have it restarted (a minute or two with every route by hand) or work round it? |
+| Results not certain | How late the three late trains really come, against forecasts that may be off by minutes; which system fails, when, and how long its restart takes (told only when it is asked for); whether a route set for one train is taken by another; whether an explanation is taken |
+| Roles that react | The program's product owner (every hand on a route while the systems run), the train dispatcher (minutes, a train left standing), the station supervisor on the platform (connections, platforms), each with a patience of 0 to 100 and a mark of their own to phone. What one is promised, another pays: a clear run or a connection kept needs a hand on a train, which the product owner counts; hands off leaves the connection to the program, which knows of none. At the end of their patience the trial is written off, the program is ordered off, a letter goes to the station manager. The lowest patience counts 60 % of that objective |
+| One of a few | The program, when the intercity is announced late; on the phone to the dispatcher and to the station supervisor: promise their next train, explain that the program set the routes, or say sorry |
+| A number | "A route is released … s before its train is expected" (20 to 200 in tens: too late and a train that comes earlier than announced brakes or stands; too early and the route of a train that comes later holds its track and its points, and the program never takes a route back) and, on the phone to the product owner, "Hands off for … min" (0 to 10: the longer the more it helps now, and the longer it binds; beside the number: explain what the program got wrong) |
+| Played | Tap a train, on the table or in the panel: out of the program, or back. Tap a signal: a route by hand, or one cancelled. Tap the route setting's box or its lamp: off, on, another program, a restart. The fault comes at a time nobody tells: a train that stands, a number that does not step on, a route that stands for a train long gone. Who looks only at the panel sees it late |
+| The world | The signaller's trains run on the lab's table by the routes the program asks for; a ring under each says whose it is, and turns red and pulses while the train describer has lost it (the panel then has its number where the train is not). Six lamps in front of the station building are the systems; a stale system's lamp stays green. The freight train stands in G3 or runs through G1; the connecting train leaves on time or stands with its doors open until the feeder is in: two different pictures, and two different mornings |
+
+What it added to the engine, for the next mission to use: a package beside the games
+(`web/arail/software/`: systems, interfaces and conditions; a slot with its interface; a test
+bed), a game that extends another one (the signaller's, with everything it has) instead of
+running it beside itself, and a game whose decisions can be another program's (a module of the
+page, or a program outside behind `tools/testbed.mjs`). The play page learned nothing new.
+
+What it does not do, on purpose: it does not say which fault has come. The mission's story names
+what the desk shows (a train without its number, a silent program, a route for a train that has
+passed), each once; the cause is the player's to find. And nothing a program asks for is a danger
+to people: the interlocking stands between, so the mission has no option that leaves a rule.
+
+Code: `web/arail/game/route-setting.js`, `web/arail/software/`, `web/game/auto.js`,
+`web/game/missions/on-trial.json`; tests in `tests/js/game-route-setting.test.js`,
+`tests/js/software.test.js`, `tests/js/testbed.test.js` and `tests/e2e/route-setting.spec.js`.
 
 ## From the idea to the pull request
 

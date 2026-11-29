@@ -10,6 +10,7 @@ import { DispatcherGame } from "./dispatcher.js";
 import { LabGame } from "./lab.js";
 import { MaintenanceGame } from "./maintenance.js";
 import { normalizeMission } from "./mission.js";
+import { RouteSettingGame } from "./route-setting.js";
 import { Session } from "./session.js";
 import { SignallerGame } from "./signaller.js";
 import { TransportControlGame } from "./transport-control.js";
@@ -22,6 +23,7 @@ export const GAMES = new Map([
   SignallerGame,
   MaintenanceGame,
   DispatcherGame,
+  RouteSettingGame,
   LabGame,
   TransportControlGame,
   YardGame,

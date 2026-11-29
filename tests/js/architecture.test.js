@@ -130,9 +130,13 @@ test("packages: the framework never imports the role games (pages, tools and tes
     assert.ok(!(p.uses || []).includes("games"), `package ${p.id} must not use the role games`);
   }
   // (and the yard master's game the hump's simulation, which runs on its own: no world, no DOM)
-  assert.deepEqual(games.uses, ["core-math", "hump"], "the games need only the framework's math, and one of them the hump's simulation");
+  assert.deepEqual(games.uses, ["core-math", "hump", "software"], "the games need only the framework's math, one of them the hump's simulation, and one the software inside the world");
   const yard = readFileSync(join(ROOT, "web", "arail", "game", "yard.js"), "utf8"), fromHump = [...yard.matchAll(/from "\.\.\/hump\/([a-z]+)\.js"/g)].map((m) => m[1]).sort();
   assert.deepEqual(fromHump, ["cuts", "simulation", "yard"], "of the hump: the simulation, the yard and the wagons, not the object on the table");
+  // (and the electronic interlocking's signaller's game the software of its signal box, which needs no world and no DOM either)
+  const software = PACKAGES.find((p) => p.id === "software");
+  assert.deepEqual(software.uses, ["core-math"], "the software inside the world needs only the framework's math");
+  for (const f of games.files.filter((x) => !x.endsWith("/route-setting.js"))) assert.ok(!/from "\.\.\/software\//.test(readFileSync(join(ROOT, f), "utf8")), `${f}: only the route-setting game imports the software`);
 });
 
 test("models: every source file is described by a model; the models' files and groups exist", () => {

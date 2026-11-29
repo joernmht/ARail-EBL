@@ -48,6 +48,7 @@ export const GAME_CAST = {
   lab: { name: "J. Reiher", role: "Signaller in the lab", portrait: "uniform", self: "headset" },
   "transport-control": { name: "A. Schwalbe", role: "Driver, on the radio", portrait: "uniform", self: "headset" },
   dispatcher: { name: "R. Dohle", role: "Senior dispatcher, at the next desk", portrait: "headset", self: "headset" },
+  "route-setting": { name: "M. Drossel", role: "Signaller, at the desk beside you", portrait: "uniform", self: "uniform" },
   yard: { name: "S. Pirol", role: "Hump operator, on the radio", portrait: "uniform", self: "hivis" },
   workshop: { name: "C. Gimpel", role: "Foreman of the night, in the hall", portrait: "hivis", self: "hivis" },
   works: { name: "L. Zaunkönig", role: "Work planner of the district", portrait: "hivis", self: "office" },
