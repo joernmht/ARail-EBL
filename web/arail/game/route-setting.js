@@ -646,8 +646,9 @@ export class RouteSettingGame extends SignallerGame {
     if (id === "owner") {
       this.ask({
         ...about, title: `${who.name}, the program's product owner, is on the phone: “${this.trial.hand + this.trial.taken} times by hand already. What shall I learn from a trial you run yourself?” How long do you promise hands off?`,
-        text: `Patience of ${who.name}: ${this.patience(id)} of 100. A promise helps now, the more the longer it is, and binds you: until it is over you touch no route and no train, unless it is a train that stands at a signal, or a system is out of order. `
-          + `An explanation is taken where the program did get something wrong this morning (${this.erred ? `it did, ${this.erred} times` : "so far it did not"}), mostly. Below ${MOOD.act.owner} the trial is written off as not evaluable.`,
+        // (the first sentence is what the page shows before More: no initial in it, which would end it)
+        text: `The product owner's patience is at ${this.patience(id)} of 100; below ${MOOD.act.owner} the trial is written off as not evaluable. A promise helps now, the more the longer it is, and binds you: until it is over you touch no route and no train, unless it is a train that stands at a signal, or a system is out of order. `
+          + `An explanation is taken where the program did get something wrong this morning (${this.erred ? `it did, ${this.erred} times` : "so far it did not"}), mostly.`,
         scale: { min: 0, max: HANDS_OFF_MAX_MIN, step: 1, unit: "min", value: 3, label: "Hands off for" },
         options: [{ id: "explain", label: "Explain what the program got wrong" }],
         fallback: 0,
@@ -668,9 +669,9 @@ export class RouteSettingGame extends SignallerGame {
     const next = this.trains.find((x) => x.state === "coming" && x.enter > this.t + 30 && (id === "dispatcher" || x.stops) && !this.promises.some((y) => y.train === x.id));
     this.ask({
       ...about, title: `${who.name}, ${who.role.toLowerCase()}, is on the phone: “${says}”`,
-      text: `Patience of ${who.name}: ${this.patience(id)} of 100. ${who.name} wants ${who.wants}. `
+      text: `The ${id === "dispatcher" ? "dispatcher" : "station supervisor"}'s patience is at ${this.patience(id)} of 100; below ${MOOD.act[id]} ${id === "dispatcher" ? "the program is ordered off" : "it goes to the station manager in writing"}. What is wanted there: ${who.wants}. `
         + `A promise helps now, and binds you: ${next ? (id === "dispatcher" ? `${next.id} must get through with no more than ${PROMISE_MIN} min added` : `${next.id} must stop at ${next.plan}, and its connection must hold`) : "there is no later train to promise for"}. To keep it you may have to take that train yourself, which ${PEOPLE.owner.name} counts. `
-        + `That the program set the routes is an explanation, and it is taken about every other time. Below ${MOOD.act[id]} ${id === "dispatcher" ? "the dispatcher orders the program off" : "it goes to the station manager in writing"}.`,
+        + "That the program set the routes is an explanation, and it is taken about every other time.",
       options: [
         ...(next ? [{ id: "promise", label: id === "dispatcher" ? `Promise ${next.id} a clear run` : `Promise ${next.id} at its platform, with its connection` }] : []),
         { id: "explain", label: "Explain: it is the trial, the program set the routes" },
