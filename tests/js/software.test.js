@@ -307,6 +307,11 @@ test("the test bed: a morning with a program in the slot gives its numbers; the 
   assert.match(text, /^# Test bed: By the timetable against First come, first served/);
   assert.match(text, /\| Delay added \(min\), mean \| [\d.]+ \| [\d.]+ \|/);
   assert.match(text, /First come, first served was better than By the timetable on \d+ mornings, worse on \d+/);
+  // the mornings are named as they were: a run by its ends, a list as itself, one as one
+  assert.match(text, /^6 mornings \(seeds 1 to 6\), the same for each program\.$/m);
+  const rows = (ids) => ({ seeds: ids, programs: res.programs.map((p) => ({ ...p, rows: p.rows.filter((r) => ids.includes(r.seed)) })) });
+  assert.match(report(rows([1, 3, 6])), /^3 mornings \(seeds 1, 3, 6\), the same for each program\.$/m);
+  assert.match(report(rows([4])), /^1 morning \(seed 4\), the same for each program\.$/m);
 });
 
 test("the test bed: a program that answers later (elsewhere) is waited for, and plays the same morning; one that fails is counted and the morning ends", async () => {

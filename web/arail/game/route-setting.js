@@ -285,8 +285,20 @@ export class RouteSettingGame extends SignallerGame {
   _fill(filler) {
     this.slot?.stop();
     this.slot = new Slot("route-setting", filler);
+    this._start();
+  }
+
+  /**
+   * Tell the program in the slot what does not change: when it is put in, and again after a restart
+   * of the route setting. A program that is elsewhere takes its time to start: until it has, it is
+   * not asked, and whoever steps the game waits for it (`sync`).
+   */
+  _start() {
     const started = this.slot.start({ ...helloOf(this.trains), settings: { ...this.settings, lead_s: this.lead } });
-    if (started?.then) this._pending = { t: this.t, promise: Promise.resolve(started).catch(() => {}).then(() => (this._pending = null)) };
+    if (!started?.then) return;
+    const pending = (this._pending = { t: this.t, promise: Promise.resolve(started).catch(() => {}).then(() => {
+      if (this._pending === pending) this._pending = null;
+    }) });
   }
 
   /** A train that passes through on another track than planned is nobody's irregularity: no passenger waits for it. */
@@ -432,10 +444,12 @@ export class RouteSettingGame extends SignallerGame {
     if (!this.auto || program.condition === "down" || this._pending) return;
     const asked = this.t, began = Date.now(), reply = this.slot.ask(this.observation());
     if (reply?.then) {
-      this._pending = { t: asked, promise: Promise.resolve(reply).catch((e) => ({ error: e?.message ?? "no answer" })).then((r) => {
+      const pending = (this._pending = { t: asked, promise: Promise.resolve(reply).catch((e) => ({ error: e?.message ?? "no answer" })).then((r) => {
+        // (an answer to a program that was restarted meanwhile is nobody's any more)
+        if (this._pending !== pending) return;
         this._answers.push({ reply: r, t: asked, ms: Date.now() - began });
         this._pending = null;
-      }) };
+      }) });
     } else if (reply) this._answers.push({ reply, t: asked, ms: Date.now() - began });
   }
 
@@ -538,7 +552,7 @@ export class RouteSettingGame extends SignallerGame {
     const s = mine ? f.restart_s : Math.round(FAULTS[system === "describer" ? "numbers-stale" : "program-down"].restart_s[0] + this.rng("restart", system, sys.restarts).next() * 60);
     const healthy = sys.condition === "running";
     this.it.restart(system, s);
-    if (system === "route-setting") this.slot.start({ ...helloOf(this.trains), settings: { ...this.settings, lead_s: this.lead } });
+    if (system === "route-setting") this._start();
     this.log(`${clockOf(this.t)} ${sys.name} is restarted${healthy ? ", though nothing was wrong with it" : ""}: IT says about ${mins(s)} min.`, "fault");
     if (mine) {
       f.seen = this.t;

@@ -24,6 +24,7 @@
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { LEVELS, RouteSettingGame, RouteSettingPlayer } from "../web/arail/game/route-setting.js";
 import { PROGRAMS } from "../web/arail/software/route-setting.js";
@@ -214,4 +215,4 @@ async function main(args) {
   if (json) writeFileSync(resolve(json), `${JSON.stringify(result, null, 1)}\n`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) await main(process.argv.slice(2));
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));

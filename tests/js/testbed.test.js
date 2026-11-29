@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { RouteSettingGame } from "../../web/arail/game/route-setting.js";
+import { RouteSettingGame, RouteSettingPlayer } from "../../web/arail/game/route-setting.js";
 import { trial } from "../../web/arail/software/testbed.js";
 import { ExternalProgram, seedsOf } from "../../tools/testbed.mjs";
 import { ROOT } from "./helpers.js";
@@ -81,6 +81,71 @@ test("a program outside that answers late is waited for: it sets its routes, and
     const a = await morning(new ExternalProgram(slow, { timeout_ms: 1000 }));
     assert.ok(a.routes_program >= 16 && a.errors === 0, `${a.routes_program} routes, ${a.errors} errors`);
     assert.ok(a.answer_ms >= 1, "its time to answer is measured");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** A program for the slot that sets routes: for every request the first route towards where its train must get to, if it is free. */
+const ROUTER = `
+  if (msg.type === "hello") { globalThis.hello = msg; reply({ ready: true }); continue; }
+  if (msg.type !== "observe") break;
+  const commands = [], taken = new Set(msg.routes.filter((x) => !x.passed).map((x) => x.from)), busy = new Set([...msg.occupied, ...msg.locked]);
+  for (const q of msg.requests) {
+    const at = msg.trains.find((t) => t.id === q.train)?.at ?? q.from;
+    const r = globalThis.hello.routes.find((x) => x.from === at && (q.to.includes(x.to) || x.to === q.via));
+    if (!r || taken.has(r.from) || r.sections.some((s) => busy.has(s))) continue;
+    taken.add(r.from);
+    for (const s of r.sections) busy.add(s);
+    commands.push({ set: r.id, request: q.id });
+  }
+  reply({ commands });`;
+
+test("a program outside and a fault: after the route setting is restarted the program is started again, and one program serves morning after morning", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "arail-testbed-"));
+  try {
+    const outside = new ExternalProgram(program(dir, "router", ROUTER), { timeout_ms: 1000 }), book = new RouteSettingPlayer();
+    const starts = [];
+    const start = outside.start.bind(outside);
+    outside.start = async (hello) => {
+      await start(hello);
+      starts.push(outside.child.pid);
+    };
+    const run = async (seed) => {
+      const g = new RouteSettingGame({ seed, filler: outside, people: false, fault: { kind: "program-down", at: 600 } });
+      const a = await trial(g, { hands: (x) => book.hands(x) });
+      return { a, g, after: g.trains.filter((tr) => tr.enter > 900 && tr.routes.some((r) => r.by === "program")).map((tr) => tr.id) };
+    };
+    const one = await run(3);
+    assert.equal(one.g.fault.seen != null && one.g.it.system("route-setting").restarts === 1, true, "the computer's signaller had it restarted");
+    assert.equal(starts.length, 2, "started for the morning, and again after the restart");
+    assert.equal(one.a.errors, 0, `after the restart it answers again: ${JSON.stringify(one.g.slot.faults.slice(0, 3))}`);
+    assert.ok(one.after.length >= 3, `the later trains run on routes the program asked for: ${one.after}`);
+    assert.deepEqual([one.a.through, one.a.stuck], [9, []]);
+    // the same program on the next morning: one process at a time, each ended before the next is started
+    const two = await run(4);
+    assert.equal(starts.length, 4);
+    assert.equal(new Set(starts).size, 4, "four processes, one after the other");
+    assert.equal(two.a.errors, 0);
+    assert.deepEqual([two.a.through, two.a.stuck], [9, []]);
+    assert.equal(outside.child, null, "left, the last process is ended");
+    assert.deepEqual([outside.waiting.length, outside.skip], [0, 0], "no answer is left waiting, and none is owed");
+    // the same morning again is the same morning
+    const again = await run(3);
+    for (const k of ["added_min", "kept", "routes_program", "routes_hand", "refused", "score"]) assert.equal(again.a[k], one.a[k], k);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the tool runs from a folder with a space in its name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "arail test bed "));
+  try {
+    cpSync(join(ROOT, "tools", "testbed.mjs"), join(dir, "tools", "testbed.mjs"), { recursive: true });
+    cpSync(join(ROOT, "web", "arail"), join(dir, "web", "arail"), { recursive: true });
+    const out = execFileSync(process.execPath, [join(dir, "tools", "testbed.mjs"), "--seeds", "2", "--programs", "timetable"], { encoding: "utf8" });
+    assert.match(out, /timetable +seed +2 +through 9\/9/);
+    assert.match(out, /^1 morning \(seed 2\), the same for each program\.$/m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

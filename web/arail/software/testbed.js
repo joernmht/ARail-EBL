@@ -79,7 +79,9 @@ export async function compare({ programs, seeds, tick = 0.5, hands = null, onTri
 export function report(result) {
   const { programs, seeds } = result, lines = [];
   lines.push(`# Test bed: ${programs.map((p) => p.title).join(" against ")}`, "");
-  lines.push(`${seeds.length} mornings (seeds ${seeds[0]} to ${seeds.at(-1)}), the same for each program.`, "");
+  // a run of seeds is said as its ends, a list as itself
+  const run = seeds.every((x, i) => i === 0 || x === seeds[i - 1] + 1), named = seeds.length === 1 ? `seed ${seeds[0]}` : run ? `seeds ${seeds[0]} to ${seeds.at(-1)}` : `seeds ${seeds.join(", ")}`;
+  lines.push(`${seeds.length === 1 ? "1 morning" : `${seeds.length} mornings`} (${named}), the same for each program.`, "");
   lines.push(`| | ${programs.map((p) => p.title).join(" | ")} |`, `| --- | ${programs.map(() => "---:").join(" | ")} |`);
   for (const m of METRICS) lines.push(`| ${m.label}${m.unit ? ` (${m.unit})` : ""}, mean | ${programs.map((p) => p.mean[m.key]).join(" | ")} |`);
   lines.push(`| Mornings with a train that did not get through | ${programs.map((p) => p.stuck).join(" | ")} |`, "");
