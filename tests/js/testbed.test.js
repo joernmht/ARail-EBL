@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { RouteSettingGame, RouteSettingPlayer } from "../../web/arail/game/route-setting.js";
 import { trial } from "../../web/arail/software/testbed.js";
-import { ExternalProgram, seedsOf } from "../../tools/testbed.mjs";
+import { ExternalProgram, SILENCES_MAX, seedsOf } from "../../tools/testbed.mjs";
 import { ROOT } from "./helpers.js";
 
 const TOOL = join(ROOT, "tools", "testbed.mjs"), TINY = join(ROOT, "examples", "testbed", "tiny_dispatcher.py");
@@ -31,6 +31,8 @@ test("seeds: a range, a list, one", () => {
   assert.deepEqual(seedsOf("3,5,8-9"), [3, 5, 8, 9]);
   assert.deepEqual(seedsOf("7"), [7]);
   assert.throws(() => seedsOf("a few"));
+  assert.throws(() => seedsOf("5-3"), /backwards/, "a range that names no seed is refused, not run as no morning");
+  assert.throws(() => seedsOf("1,,3"));
 });
 
 test("the example program in Python: every train through, no error, and the same morning twice", { skip: python ? false : "no Python on this computer" }, async () => {
@@ -101,6 +103,30 @@ const ROUTER = `
   }
   reply({ commands });`;
 
+test("a program outside that leaves a line unanswered: saying the line's number back keeps its answers paired; without it the program is ended, not waited for all morning", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "arail-testbed-"));
+  try {
+    // every line told has its number
+    const lines = [];
+    const numbered = new ExternalProgram(program(dir, "numbered", ROUTER.replaceAll("reply({", "reply({ n: msg.n,").replace("const commands", "if (n === 40 || n === 300) continue;\n  const commands")), { timeout_ms: 150, trace: (dir_, line) => dir_ === "out" && lines.length < 3 && lines.push(JSON.parse(line)) });
+    const a = await morning(numbered);
+    assert.deepEqual(lines.map((l) => [l.type, l.n]), [["hello", 1], ["observe", 2], ["observe", 3]]);
+    assert.equal(a.errors, 2, `two lines got no answer, and every other answer was taken: ${a.errors} errors`);
+    assert.deepEqual([a.through, a.stuck], [9, []]);
+    // the same program without the numbers: its answers are one behind from the line it left out, nothing is taken any more, and it is ended
+    const began = Date.now();
+    const unnumbered = new ExternalProgram(program(dir, "unnumbered", ROUTER.replace("const commands", "if (n === 40) continue;\n  const commands")), { timeout_ms: 20 });
+    const g = new RouteSettingGame({ seed: 3, filler: unnumbered, people: false, fault: false });
+    const b = await trial(g);
+    assert.match(g.slot.faults.at(-1).text, new RegExp(`the program has ended \\(no answer to ${SILENCES_MAX} lines in a row\\)`));
+    assert.ok(b.errors > 500 && b.t === 2400, "counted, and the morning ends");
+    assert.ok(Date.now() - began < 20000, "the morning is not spent waiting");
+    assert.throws(() => new ExternalProgram("x", { timeout_ms: Number("2s") }), /milliseconds/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a program outside and a fault: after the route setting is restarted the program is started again, and one program serves morning after morning", async () => {
   const dir = mkdtempSync(join(tmpdir(), "arail-testbed-"));
   try {
@@ -163,7 +189,7 @@ test("the tool: ARail's programs side by side, a report and the numbers as files
     assert.equal(execFileSync(process.execPath, [TOOL, "--seeds", "2", "--programs", "first-come", "--quiet"], { encoding: "utf8" }), "");
     // with the level's fault, the computer's signaller is at the desk and every train gets through
     assert.match(execFileSync(process.execPath, [TOOL, "--seeds", "4", "--programs", "timetable", "--faults"], { encoding: "utf8" }), /through 9\/9/);
-    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--lead"], ["--settings", "{"]]) {
+    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--seeds", "5-3"], ["--lead"], ["--timeout", "2s"], ["--timeout", "0"], ["--settings", "{"]]) {
       const res = spawnSync(process.execPath, [TOOL, ...bad], { encoding: "utf8" });
       assert.equal(res.status, 1, bad.join(" "));
       assert.ok(res.stderr.trim().length > 0);

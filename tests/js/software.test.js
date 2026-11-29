@@ -322,6 +322,18 @@ test("the test bed: a program that answers later (elsewhere) is waited for, and 
   const here = await trial(new RouteSettingGame({ seed: 5, program: "first-come", people: false, fault: false }));
   const there = await trial(new RouteSettingGame({ seed: 5, filler: later(firstComeProgram), people: false, fault: false }));
   for (const k of ["through", "added_min", "kept", "routes_program", "refused", "t", "score"]) assert.equal(there[k], here[k], k);
+  // where a program runs makes no difference: its commands go out at the time of the step that asked, so every train leaves when it does with the program in the page
+  for (const [id, make] of [["timetable", timetableProgram], ["first-come", firstComeProgram]]) {
+    for (const seed of [1, 2, 3, 4]) {
+      const a = new RouteSettingGame({ seed, program: id, people: false, fault: false }), b = new RouteSettingGame({ seed, filler: later(make), people: false, fault: false });
+      await trial(a);
+      await trial(b);
+      const times = (g) => g.trains.map((tr) => [tr.id, tr.left, tr.track]);
+      assert.deepEqual(times(b), times(a), `${id}, seed ${seed}`);
+      const set = (g) => g.logs.filter((l) => l.kind === "route").map((l) => l.text);
+      assert.deepEqual(set(b), set(a), `${id}, seed ${seed}: every route at the same second`);
+    }
+  }
   // a program that throws every second time and answers nonsense in between
   let n = 0;
   const broken = { id: "broken", title: "Broken", decide: () => (++n % 2 ? Promise.reject(new Error("crash")) : { commands: [{ launch: "rockets" }] }) };

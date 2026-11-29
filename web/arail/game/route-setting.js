@@ -245,8 +245,8 @@ export class RouteSettingGame extends SignallerGame {
     this._answers = [];
     /** What the interlocking refused since it last said so. */
     this._refused = [];
-    /** Counts of the trial: routes the program set and the signaller set, commands refused, routes cancelled, seconds the program was off. */
-    this.trial = { program: 0, hand: 0, refused: 0, cancelled: 0, off_s: 0, unseen_s: 0, taken: 0 };
+    /** Counts of the trial: routes the program set and the signaller set, commands refused, routes the signaller cancelled and routes the program took back, seconds the program was off. */
+    this.trial = { program: 0, hand: 0, refused: 0, cancelled: 0, withdrawn: 0, off_s: 0, unseen_s: 0, taken: 0 };
     /** The fault of the morning: `{kind, system, at, started, seen, restart_s}`, or null. */
     this.fault = this._drawFault(options.fault, lv);
     for (const id of Object.keys(PEOPLE)) this.resource(`patience-${id}`, `${PEOPLE[id].short}: patience`, MOOD.start);
@@ -367,12 +367,25 @@ export class RouteSettingGame extends SignallerGame {
     else if (m.kind === "requests") this.knows.requests = m.payload.requests;
   }
 
-  /** The interlocking is asked for a route by the program: it checks it, and sets it or refuses. */
+  /**
+   * The interlocking is asked by the program: for a route, which it checks, and sets or refuses; or
+   * to take one back, which it does only with a route the program asked for itself and no train is
+   * on or coming to (a route the signaller set is the signaller's). What it refuses, it says with
+   * the next state of the routes.
+   */
   _commanded(c) {
     const id = c.set ?? c.cancel;
     if (c.cancel) {
       const r = this.routes.get(id);
-      if (r && !r.train) this._release(r);
+      const why = !r ? "There is no such route." : r.by !== "program" ? "The route was set at the panel: only the signaller cancels it." : r.train ? `${r.train} is on this route.` : null;
+      if (why) {
+        this.trial.refused++;
+        this._refused.push({ route: id, cancel: true, reason: why });
+        return;
+      }
+      this._release(r);
+      this.trial.withdrawn++;
+      this.log(`${clockOf(this.t)} Route ${r.def.from} → ${r.def.to} taken back by the program.`, "route");
       return;
     }
     const why = this.blocked(id);
@@ -458,9 +471,15 @@ export class RouteSettingGame extends SignallerGame {
     for (const a of this._answers.splice(0)) for (const c of this.slot.take(a.reply, { t: a.t, ms: a.ms })) this.it.send("route-setting", "route-command", c);
   }
 
-  /** A program that is elsewhere is asked between the steps: a page waits for its answer here (Session.sync). */
+  /**
+   * A program that is elsewhere is asked between the steps: whoever steps the game waits for its
+   * answer here (Session.sync, the test bed's trial), and its commands go out at the time of the step
+   * that asked, as those of a program of this page do: where a program runs makes no difference to
+   * the morning.
+   */
   async sync() {
     await this._pending?.promise;
+    this._obey();
   }
 
   /** The clock waits for a program that is elsewhere and has not answered. */
@@ -487,7 +506,7 @@ export class RouteSettingGame extends SignallerGame {
     return res;
   }
 
-  /** A route cancelled at the panel (the program never takes one back). */
+  /** A route cancelled at the panel (ARail's programs never take one back; one that does is counted apart: `trial.withdrawn`). */
   cancelRoute(routeId) {
     const r = this.routes.get(routeId), res = super.cancelRoute(routeId);
     if (res.ok) {
@@ -905,7 +924,7 @@ export class RouteSettingGame extends SignallerGame {
       trains: this.trains.length, through: this.trains.filter((tr) => tr.state === "gone").length, added_min: round(added),
       connections: cons.length, kept: cons.filter((c) => c.kept).length, across: moved.filter((tr) => PLATFORM[tr.track] !== PLATFORM[tr.plan]).length, moved: moved.length,
       program: this.slot.filler.id, lead_s: this.lead, routes_program: this.trial.program, routes_hand: this.trial.hand, share: routes ? round(this.trial.program / routes) : 1,
-      refused: this.trial.refused, cancelled: this.trial.cancelled, taken: this.trial.taken, off_s: Math.round(this.trial.off_s), unseen_s: Math.round(this.trial.unseen_s), erred: this.erred,
+      refused: this.trial.refused, cancelled: this.trial.cancelled, withdrawn: this.trial.withdrawn, taken: this.trial.taken, off_s: Math.round(this.trial.off_s), unseen_s: Math.round(this.trial.unseen_s), erred: this.erred,
       fault: this.fault?.started != null ? this.fault.kind : null, slot: { ...this.slot.stats },
       patience, lowest: Math.min(...Object.values(patience)), promises: this.promises.length, broken: this.promises.filter((p) => p.kept === false).length,
     };

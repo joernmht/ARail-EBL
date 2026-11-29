@@ -145,10 +145,12 @@ node tools/testbed.mjs --external "python3 my.py" --seeds 7 --trace   # one morn
 ```
 
 A program outside is started once per morning and speaks `arail-slot/1` over its standard input and
-output, a line of JSON each way. Options: `--programs a,b` (`timetable`, `first-come`), `--external
+output, a line of JSON each way. Every line told has a number `n`: an answer that says it back is
+paired by it, one without by the order. A program that answers none of 20 lines in a row in time
+is ended. Options: `--programs a,b` (`timetable`, `first-come`), `--external
 "CMD"`, `--name TEXT`, `--seeds 1-20 | 3,5,8 | 7`, `--level training|normal|hard`, `--lead S` (60),
 `--settings JSON`, `--faults` (the level's software fault, with the computer's signaller at the
-desk), `--timeout MS` (2000), `--report FILE`, `--json FILE`, `--trace`, `--quiet`.
+desk), `--timeout MS` (2000, more than 0), `--report FILE`, `--json FILE`, `--trace`, `--quiet`.
 
 ## The role catalogue's guide
 

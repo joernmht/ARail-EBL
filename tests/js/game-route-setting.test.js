@@ -191,6 +191,37 @@ test("a route that stands for a train that has passed is the program's mistake: 
   assert.ok(ghosts >= 2, `${ghosts} mornings with a route for a train that had passed`);
 });
 
+test("a program that takes a route back: only one it asked for itself and no train is on; it is logged and counted, and what is refused it is told", () => {
+  // asks for A-G1 once, and from then on takes back whatever stands
+  const seen = [];
+  let asked = false;
+  const taker = {
+    id: "taker", title: "Taker",
+    decide(o) {
+      seen.push(...o.refused);
+      const commands = o.routes.map((r) => ({ cancel: r.id }));
+      if (!asked && o.t >= 4) {
+        asked = true;
+        commands.push({ set: "A-G1", request: "RB 31/in" });
+      }
+      return { commands: [...commands, { cancel: "N1-T" }] };
+    },
+  };
+  const g = new RouteSettingGame({ seed: 3, filler: taker, people: false, fault: false });
+  // the signaller sets a route at the panel: the program's cancel does not take it
+  assert.equal(g.act("setRoute", "F-G2").ok, true);
+  while (g.t < 20) g.step(0.5);
+  assert.equal(g.routes.get("F-G2")?.by, "hand", "the route set at the panel stands");
+  assert.equal(g.routes.has("A-G1"), false, "its own route, with no train on it, is taken back");
+  assert.equal(g.trial.withdrawn, 1);
+  assert.equal(g.trial.cancelled, 0, "the signaller cancelled nothing");
+  assert.ok(g.logs.some((l) => l.kind === "route" && /Route A → G1 taken back by the program\.$/.test(l.text)), "it is in the log");
+  assert.ok(g.trial.refused >= 2);
+  assert.ok(seen.some((x) => x.route === "F-G2" && x.cancel && /signaller/.test(x.reason)), "told that the route is the signaller's");
+  assert.ok(seen.some((x) => x.route === "N1-T" && x.cancel && /no such route/i.test(x.reason)), "told that nothing stands there");
+  assert.equal(g.account().withdrawn, 1);
+});
+
 test("a slow program and a silent one: routes come late or not at all, the desk shows it, and a restart of the route setting heals it", () => {
   for (const kind of ["program-slow", "program-down"]) {
     const g = new RouteSettingGame({ seed: 4, fault: { kind, at: 800 }, lead: 60, program: "timetable" });

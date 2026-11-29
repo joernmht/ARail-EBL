@@ -154,10 +154,14 @@ block it leads into). Bf Neustadt has seven blocks and ten routes. Times are sec
 | `routes[]` | The routes that stand: `from` (the block they leave), `state` (`setting`, `locked`), `train` (the train that runs on it), `passed` (that train has passed its signal: the next route from that signal can be asked for) |
 | `occupied`, `locked` | The sections with a train on them, and the sections locked by a route |
 | `closed` | The tracks closed by the signaller |
-| `refused[]` | What the interlocking refused since the last time: `route`, `reason` |
+| `refused[]` | What the interlocking refused since the last time: `route`, `reason`, and `cancel: true` where it was asked to take the route back |
 
 The commands: `{"set": "A-G3", "request": "GZ 47/thru"}` asks for a route (the request says which
-train it is meant for), `{"cancel": "A-G3"}` takes back a route no train runs on.
+train it is meant for), `{"cancel": "A-G3"}` takes back a route the program asked for itself that
+no train is on or coming to. A route the signaller set at the panel is the signaller's: asked to
+take it back, the interlocking refuses, and says so in `refused`. A route taken back is in the log
+and counted (`withdrawn` in the morning's account), apart from the routes the signaller cancelled.
+ARail's two programs never take a route back.
 
 **`bye`**: the run is over.
 
@@ -229,7 +233,7 @@ node tools/testbed.mjs --external "python3 my.py" --seeds 7 --trace        # one
 | `--lead S` | How early a route is released (default 60 s) |
 | `--settings JSON` | Given to the program in `hello` |
 | `--faults` | The level's software fault happens too, and the computer's signaller restarts the system and sets the routes by hand meanwhile. Without it nobody is at the desk and no system fails |
-| `--timeout MS` | How long an external program may take to answer (default 2000) |
+| `--timeout MS` | How long an external program may take to answer (default 2000). One that answers none of 20 lines in a row is ended, and counted as silent from then on |
 | `--report FILE`, `--json FILE` | The comparison as Markdown; every morning's numbers |
 | `--trace`, `--quiet` | Every line told and answered; nothing but the files |
 
@@ -253,7 +257,9 @@ the station and behind slower trains beyond it, connections kept, trains at anot
 planned, routes the program set, commands the interlocking refused, routes that were taken by
 another train than they were meant for or stood too early, the program's errors and silences, and
 its time to answer. The time to answer is measured on the computer's clock and is no part of the
-simulation: the simulation waits for the answer.
+simulation: the simulation waits for the answer, and the commands go out at the time of the cycle
+that asked. A program outside with the rules of one in the page plays the same morning, to the
+second.
 
 From code, the same:
 
@@ -283,13 +289,21 @@ for line in sys.stdin:
         reply = {"commands": decide(hello, msg)}
     else:  # bye
         break
+    reply["n"] = msg["n"]
     sys.stdout.write(json.dumps(reply) + "\n")
     sys.stdout.flush()
 ```
 
-Every message has a `type` (`hello`, `observe`, `bye`) besides the fields above. Answer every
-`hello` and every `observe` with exactly one line, and flush it. What you write to standard error
-is shown with `--trace`.
+Every message has a `type` (`hello`, `observe`, `bye`) besides the fields above, and every `hello`
+and `observe` a number `n`. Answer each with exactly one line, say its `n` back, and flush it. What
+you write to standard error is shown with `--trace`.
+
+With its `n`, an answer is the answer to that line whatever came between: one that comes after its
+time is dropped, and a line you leave unanswered costs that cycle and no more. Without it, answers
+are paired with the lines by their order. A program that then leaves one line out (an exception
+caught, a `continue`) has every later answer taken for the line before and dropped. A program that
+answers none of 20 lines in a row in time is ended, so that a morning is not spent waiting for it:
+the report counts its silences, and `--trace` shows what was told and what came back.
 
 **As a module**, in JavaScript, for the test bed and for the game in the browser:
 

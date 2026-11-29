@@ -63,6 +63,9 @@ def main():
             reply = {"commands": decide(hello, msg, sent)}
         else:
             break
+        # every line has a number: said back, the answer is known for that line's
+        if "n" in msg:
+            reply["n"] = msg["n"]
         sys.stdout.write(json.dumps(reply) + "\n")
         sys.stdout.flush()
 

@@ -9,13 +9,14 @@
 //
 // Options: --programs a,b (ARail's programs: timetable, first-come; default both), --external CMD (a
 // program outside: it is started once per morning, told `hello` and every `observe` as one line of JSON
-// on its standard input, and answers each with one line on its standard output; see docs/software.md),
+// on its standard input, and answers each with one line on its standard output; every line told has a
+// number `n`, and an answer that says it back is paired by it; see docs/software.md),
 // --name TEXT (what the external program is called in the report), --seeds 1-20 | 3,5,8 | 7 (the
 // mornings), --level training|normal|hard (which trains come late; default normal), --lead S (how
 // early a route is released, default 60), --settings JSON (given to the program in `hello`),
 // --faults (the level's software fault happens too, and the computer's signaller restarts the
 // system: without it nobody is at the desk and no system fails), --timeout MS (how long an external
-// program may take to answer, default 2000), --report FILE (the comparison as Markdown), --json FILE
+// program may take to answer, default 2000; one that answers none of 20 lines in a row is ended), --report FILE (the comparison as Markdown), --json FILE
 // (every morning's numbers), --trace (print every line told and answered; one seed), --quiet.
 //
 // What runs outside reaches ARail only through the slot: an answer that is no command of the slot is
@@ -31,10 +32,19 @@ import { PROGRAMS } from "../web/arail/software/route-setting.js";
 import { SLOT_FORMAT } from "../web/arail/software/slots.js";
 import { compare, report } from "../web/arail/software/testbed.js";
 
+/** How many lines in a row a program outside may leave without an answer in time before it is taken as hung, and ended. */
+export const SILENCES_MAX = 20;
+
 /**
  * A program outside the browser, as what fills a slot: started as a process, told one line of JSON
  * at a time, answering each with one line. A line it does not answer in time, a line that is no
  * JSON, and a process that has ended are answered here in its place, with an error the slot counts.
+ *
+ * Every line told has a number `n`. An answer that says it back (`{"n": 7, "commands": [...]}`) is
+ * the answer to that line, whatever came between: a program may then leave a line unanswered. An
+ * answer without it is paired by the order: it is the answer to the oldest line still owed one, so
+ * such a program must answer every line. A program that answers none of `SILENCES_MAX` lines in a
+ * row in time is ended: a morning is not spent waiting for it.
  */
 export class ExternalProgram {
   /**
@@ -47,13 +57,19 @@ export class ExternalProgram {
     this.about = `A program outside ARail: ${command}`;
     this.source = command;
     this.command = command;
+    if (!(timeout_ms > 0) || !Number.isFinite(timeout_ms)) throw new TypeError(`The time a program has to answer must be a number of milliseconds, more than 0 (not ${timeout_ms})`);
     this.timeout_ms = timeout_ms;
     this.trace = trace;
     this.cwd = cwd;
     this.child = null;
-    /** The lines waiting for their answer, oldest first: `{n, done, timer}`; answers still to come for lines given up; why the process ended. */
+    /**
+     * The lines waiting for their answer, oldest first: `{n, done, timer}`; the answers still owed
+     * for lines given up, by a program that does not say `n` back; the lines in a row that got no
+     * answer in time; why the process ended.
+     */
     this.waiting = [];
     this.skip = 0;
+    this.silences = 0;
     this.ended = null;
     this._n = 0;
     this._buffer = "";
@@ -64,15 +80,17 @@ export class ExternalProgram {
     await this.stop();
     this.ended = null;
     this.skip = 0;
+    this.silences = 0;
     this._buffer = "";
     const [cmd, ...args] = this.command.match(/"[^"]*"|'[^']*'|\S+/g).map((x) => x.replace(/^(["'])(.*)\1$/, "$2"));
     const child = (this.child = spawn(cmd, args, { cwd: this.cwd, stdio: ["pipe", "pipe", "pipe"] }));
     const over = (why) => {
       if (this.child !== child) return;
-      this.ended = why;
+      // (ended here for its silence: that is why, not the signal that ended it)
+      this.ended ??= why;
       for (const w of this.waiting.splice(0)) {
         clearTimeout(w.timer);
-        w.done({ error: `the program has ended (${why})` });
+        w.done({ error: `the program has ended (${this.ended})` });
       }
     };
     child.on("error", (e) => over(e.message));
@@ -90,37 +108,56 @@ export class ExternalProgram {
     await this._tell({ type: "hello", ...hello });
   }
 
-  /** A line from the program: the answer to the oldest line that waits (or to one given up: dropped). */
+  /**
+   * A line from the program. With the `n` of a line told: the answer to that line (to one given up:
+   * dropped). Without: the answer to the oldest line that is owed one, given up or waiting.
+   */
   _answered(line) {
     this.trace?.("in", line);
-    if (this.skip > 0) return void this.skip--;
-    const w = this.waiting.shift();
-    if (!w) return;
-    clearTimeout(w.timer);
+    let reply;
     try {
-      w.done(JSON.parse(line));
+      reply = JSON.parse(line);
     } catch {
-      w.done({ error: `not JSON: ${line.slice(0, 60)}` });
+      reply = { error: `not JSON: ${line.slice(0, 60)}` };
     }
+    let w;
+    if (Number.isInteger(reply?.n)) {
+      // (it says which line it answers: nothing is owed by the order)
+      this.skip = 0;
+      const i = this.waiting.findIndex((x) => x.n === reply.n);
+      if (i < 0) return;
+      [w] = this.waiting.splice(i, 1);
+    } else {
+      if (this.skip > 0) return void this.skip--;
+      w = this.waiting.shift();
+      if (!w) return;
+    }
+    clearTimeout(w.timer);
+    this.silences = 0;
+    w.done(reply);
   }
 
-  /** Tell the program a line and wait for its answer, at most the time it has. */
+  /** Tell the program a line, with its number, and wait for its answer, at most the time it has. */
   _tell(message) {
     if (this.ended || !this.child) return Promise.resolve({ error: `the program has ended (${this.ended ?? "not started"})` });
     return new Promise((done) => {
-      const w = { n: ++this._n, done, timer: null };
+      const w = { n: ++this._n, done, timer: null }, child = this.child;
       w.timer = setTimeout(() => {
         const i = this.waiting.indexOf(w);
         if (i < 0) return;
         this.waiting.splice(i, 1);
-        // (its answer may still come: it is then dropped)
+        // (its answer may still come: it is then dropped, by its number, or as the next line that comes)
         this.skip++;
         done({ error: `no answer within ${this.timeout_ms} ms` });
+        if (++this.silences >= SILENCES_MAX && this.child === child) {
+          this.ended = `no answer to ${SILENCES_MAX} lines in a row`;
+          child.kill();
+        }
       }, this.timeout_ms);
       this.waiting.push(w);
-      const line = JSON.stringify(message);
+      const { type, ...rest } = message, line = JSON.stringify({ type, n: w.n, ...rest });
       this.trace?.("out", line);
-      this.child.stdin.write(`${line}\n`);
+      child.stdin.write(`${line}\n`);
     });
   }
 
@@ -162,6 +199,7 @@ export function seedsOf(text) {
   for (const part of String(text).split(",")) {
     const m = part.trim().match(/^(\d+)(?:-(\d+))?$/);
     if (!m) throw new Error(`--seeds: "${part}" is no seed or range of seeds`);
+    if (Number(m[2] ?? m[1]) < Number(m[1])) throw new Error(`--seeds: "${part}" runs backwards`);
     for (let s = Number(m[1]); s <= Number(m[2] ?? m[1]); s++) out.push(s);
   }
   return out;
@@ -189,6 +227,7 @@ async function main(args) {
   const level = opt("level", "normal"), lead = Number(opt("lead", 60)), timeout_ms = Number(opt("timeout", 2000));
   if (!LEVELS[level]) fail(`--level must be one of ${Object.keys(LEVELS).join(", ")}`);
   if (!(lead >= 0)) fail("--lead must be a number of seconds, 0 or more");
+  if (!(timeout_ms > 0)) fail("--timeout must be a number of milliseconds, more than 0");
   let seeds, settings;
   try {
     seeds = seedsOf(opt("seeds", trace ? "1" : "1-20"));

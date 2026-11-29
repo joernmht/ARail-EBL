@@ -125,7 +125,7 @@ export const SOFTWARE = [
     classes: [{
       name: "testbed", file: "web/arail/software/testbed.js", kind: "module", role: "One morning with a program in the slot, the same mornings with several programs, and the comparison as text.",
       attributes: ["METRICS — what is compared: trains through, delay added, connections kept, trains at the other platform, routes set by the program, commands refused, routes taken by another train or set too early, errors and silences, time to answer"],
-      operations: ["trial(world, options) — step the world to its end, waiting for a program that is elsewhere; its account, with the program's errors and its mean time to answer", "compare(spec) — the same seeds with each program: every morning's row, the means, the mornings with a train that did not get through", "report(result) — the comparison as Markdown"],
+      operations: ["trial(world, options) — step the world to its end, waiting after every step for a program that is elsewhere (its commands then go out at the time of that step); its account, with the program's errors and its mean time to answer", "compare(spec) — the same seeds with each program: every morning's row, the means, the mornings with a train that did not get through", "report(result) — the comparison as Markdown"],
     }],
     relations: [],
     activities: [{
