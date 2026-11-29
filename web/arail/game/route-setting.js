@@ -596,7 +596,8 @@ export class RouteSettingGame extends SignallerGame {
     this.ask({
       id: "lead", title: "How early shall the program get a train's route? The timetable system releases it so many seconds before the train is expected.",
       text: "Too late, and a train that comes earlier than announced brakes at the distant signal or stands at the entry signal. Too early, and the route of a train that then comes late holds its track and its points while other trains wait. "
-        + `A late train is announced ${mins(ANNOUNCE_S)} min before its planned time, and how late is a forecast that may be off. The program never takes a route back; you can cancel one at its signal.`,
+        + `A late train is announced ${mins(ANNOUNCE_S)} min before its planned time, and how late is a forecast that may be off. The program knows a train only by what the train describer says, and its time only by the timetable system. `
+        + "Automatic route setting never takes a route back; you can cancel one at its signal.",
       scale: { min: LEAD.min, max: LEAD.max, step: LEAD.step, unit: "s", value: LEAD.value, label: "A route is released" },
       within: DECIDE_S.lead, fallback: LEAD.value,
       then: (n) => {
@@ -856,7 +857,8 @@ export class RouteSettingGame extends SignallerGame {
 
   /** What the desk shows of a software fault: a train on the panel without its number, a program that does not answer. */
   _signs() {
-    const lost = this.lost();
+    // (a system that somebody has restarted is seen: while it comes up again, nothing more is said of it)
+    const describer = this.it.system("describer"), lost = describer.until != null ? new Set() : this.lost();
     this._lost ??= new Map();
     for (const id of [...this._lost.keys()]) if (!lost.has(id)) this._lost.delete(id);
     for (const w of this._whereabouts()) {
@@ -865,7 +867,7 @@ export class RouteSettingGame extends SignallerGame {
       if (this.t - this._lost.get(w.id) >= LOST_S) this.irregular("unnumbered", `unnumbered:${this.it.system("describer").restarts}`, { track: STATION.sections[w.at].track ?? STATION.sections[w.at].label });
     }
     const program = this.it.system("route-setting"), waiting = this.it.queue.filter((m) => m.kind === "route-command" && this.t - m.sent >= 15).length;
-    if (this.auto && (program.condition === "down" || waiting)) this.irregular("program-silent", `silent:${program.restarts}`, { s: String(Math.round(this.t - program.since)) });
+    if (this.auto && program.until == null && (program.condition === "down" || waiting)) this.irregular("program-silent", `silent:${program.restarts}`, { s: String(Math.round(this.t - program.since)) });
   }
 
   /* ---------------------------------------------------------------- the account */
