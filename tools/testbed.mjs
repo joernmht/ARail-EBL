@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+// ARail as a test bed: run a program in the route-setting slot against the simulated mornings of Bf
+// Neustadt, without the app, and compare it with ARail's own programs (docs/software.md).
+//
+//   node tools/testbed.mjs                                  # ARail's two programs on 20 mornings
+//   node tools/testbed.mjs --external "python3 examples/testbed/tiny_dispatcher.py" --seeds 1-30
+//   node tools/testbed.mjs --programs first-come --settings '{"locking":"full-route"}' --report run.md
+//   node tools/testbed.mjs --external "python3 my.py" --seeds 7 --trace           # one morning, what was told and answered
+//
+// Options: --programs a,b (ARail's programs: timetable, first-come; default both), --external CMD (a
+// program outside: it is started once per morning, told `hello` and every `observe` as one line of JSON
+// on its standard input, and answers each with one line on its standard output; see docs/software.md),
+// --name TEXT (what the external program is called in the report), --seeds 1-20 | 3,5,8 | 7 (the
+// mornings), --level training|normal|hard (which trains come late; default normal), --lead S (how
+// early a route is released, default 60), --settings JSON (given to the program in `hello`),
+// --faults (the level's software fault happens too, and the computer's signaller restarts the
+// system: without it nobody is at the desk and no system fails), --timeout MS (how long an external
+// program may take to answer, default 2000), --report FILE (the comparison as Markdown), --json FILE
+// (every morning's numbers), --trace (print every line told and answered; one seed), --quiet.
+//
+// What runs outside reaches ARail only through the slot: an answer that is no command of the slot is
+// dropped and counted, a program that is silent, slow or gone is counted and treated as silent, and
+// the interlocking of the simulation checks every route it is asked for.
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { LEVELS, RouteSettingGame, RouteSettingPlayer } from "../web/arail/game/route-setting.js";
+import { PROGRAMS } from "../web/arail/software/route-setting.js";
+import { SLOT_FORMAT } from "../web/arail/software/slots.js";
+import { compare, report } from "../web/arail/software/testbed.js";
+
+/**
+ * A program outside the browser, as what fills a slot: started as a process, told one line of JSON
+ * at a time, answering each with one line. A line it does not answer in time, a line that is no
+ * JSON, and a process that has ended are answered here in its place, with an error the slot counts.
+ */
+export class ExternalProgram {
+  /**
+   * @param {string} command the command line that starts it ("python3 my_dispatcher.py")
+   * @param {{title?: string, timeout_ms?: number, trace?: ((dir: "in" | "out" | "err", line: string) => void) | null, cwd?: string}} [options]
+   */
+  constructor(command, { title = command, timeout_ms = 2000, trace = null, cwd = process.cwd() } = {}) {
+    this.id = "external";
+    this.title = title;
+    this.about = `A program outside ARail: ${command}`;
+    this.source = command;
+    this.command = command;
+    this.timeout_ms = timeout_ms;
+    this.trace = trace;
+    this.cwd = cwd;
+    this.child = null;
+    /** The lines waiting for their answer, oldest first: `{n, done, timer}`; answers still to come for lines given up; why the process ended. */
+    this.waiting = [];
+    this.skip = 0;
+    this.ended = null;
+    this._n = 0;
+    this._buffer = "";
+  }
+
+  /** Start the process and tell it what does not change; its first line back is its greeting. */
+  async start(hello) {
+    await this.stop();
+    this.ended = null;
+    this.skip = 0;
+    this._buffer = "";
+    const [cmd, ...args] = this.command.match(/"[^"]*"|'[^']*'|\S+/g).map((x) => x.replace(/^(["'])(.*)\1$/, "$2"));
+    const child = (this.child = spawn(cmd, args, { cwd: this.cwd, stdio: ["pipe", "pipe", "pipe"] }));
+    const over = (why) => {
+      if (this.child !== child) return;
+      this.ended = why;
+      for (const w of this.waiting.splice(0)) {
+        clearTimeout(w.timer);
+        w.done({ error: `the program has ended (${why})` });
+      }
+    };
+    child.on("error", (e) => over(e.message));
+    child.on("exit", (code, signal) => over(signal ?? `exit ${code}`));
+    child.stdin.on("error", () => {});
+    child.stderr.on("data", (d) => this.trace?.("err", String(d).trimEnd()));
+    child.stdout.on("data", (d) => {
+      this._buffer += d;
+      for (let i = this._buffer.indexOf("\n"); i >= 0; i = this._buffer.indexOf("\n")) {
+        const line = this._buffer.slice(0, i).trim();
+        this._buffer = this._buffer.slice(i + 1);
+        if (line) this._answered(line);
+      }
+    });
+    await this._tell({ type: "hello", ...hello });
+  }
+
+  /** A line from the program: the answer to the oldest line that waits (or to one given up: dropped). */
+  _answered(line) {
+    this.trace?.("in", line);
+    if (this.skip > 0) return void this.skip--;
+    const w = this.waiting.shift();
+    if (!w) return;
+    clearTimeout(w.timer);
+    try {
+      w.done(JSON.parse(line));
+    } catch {
+      w.done({ error: `not JSON: ${line.slice(0, 60)}` });
+    }
+  }
+
+  /** Tell the program a line and wait for its answer, at most the time it has. */
+  _tell(message) {
+    if (this.ended || !this.child) return Promise.resolve({ error: `the program has ended (${this.ended ?? "not started"})` });
+    return new Promise((done) => {
+      const w = { n: ++this._n, done, timer: null };
+      w.timer = setTimeout(() => {
+        const i = this.waiting.indexOf(w);
+        if (i < 0) return;
+        this.waiting.splice(i, 1);
+        // (its answer may still come: it is then dropped)
+        this.skip++;
+        done({ error: `no answer within ${this.timeout_ms} ms` });
+      }, this.timeout_ms);
+      this.waiting.push(w);
+      const line = JSON.stringify(message);
+      this.trace?.("out", line);
+      this.child.stdin.write(`${line}\n`);
+    });
+  }
+
+  decide(observation) {
+    return this._tell({ type: "observe", ...observation });
+  }
+
+  /** The run is over: the program is told, and its process ended. */
+  async stop() {
+    const child = this.child;
+    if (!child) return;
+    this.child = null;
+    for (const w of this.waiting.splice(0)) {
+      clearTimeout(w.timer);
+      w.done({ error: "the run is over" });
+    }
+    if (child.exitCode == null && !child.killed) {
+      try {
+        child.stdin.write(`${JSON.stringify({ type: "bye" })}\n`);
+        child.stdin.end();
+      } catch { /* it has gone already */ }
+      await new Promise((done) => {
+        const t = setTimeout(() => {
+          child.kill();
+          done();
+        }, 500);
+        child.on("exit", () => {
+          clearTimeout(t);
+          done();
+        });
+      });
+    }
+  }
+}
+
+/** The seeds an option names: "1-20", "3,5,8", "7". */
+export function seedsOf(text) {
+  const out = [];
+  for (const part of String(text).split(",")) {
+    const m = part.trim().match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) throw new Error(`--seeds: "${part}" is no seed or range of seeds`);
+    for (let s = Number(m[1]); s <= Number(m[2] ?? m[1]); s++) out.push(s);
+  }
+  return out;
+}
+
+async function main(args) {
+  const fail = (message) => {
+    console.error(message);
+    process.exit(1);
+  };
+  const opt = (name, fallback) => {
+    const i = args.indexOf(`--${name}`);
+    if (i < 0) return fallback;
+    const v = args[i + 1];
+    if (v == null || v.startsWith("--")) fail(`--${name} needs a value`);
+    return v;
+  };
+  if (args.includes("--help")) {
+    console.log('Usage: node tools/testbed.mjs [--programs timetable,first-come] [--external "CMD"] [--name TEXT] [--seeds 1-20] [--level normal] [--lead 60] [--settings JSON] [--faults] [--timeout 2000] [--report FILE] [--json FILE] [--trace] [--quiet]');
+    return;
+  }
+  const external = opt("external", null), quiet = args.includes("--quiet"), trace = args.includes("--trace"), faults = args.includes("--faults");
+  const ids = opt("programs", external ? "timetable" : Object.keys(PROGRAMS).join(",")).split(",").map((x) => x.trim()).filter(Boolean);
+  for (const id of ids) if (!PROGRAMS[id]) fail(`--programs: there is no program "${id}" (there are: ${Object.keys(PROGRAMS).join(", ")})`);
+  const level = opt("level", "normal"), lead = Number(opt("lead", 60)), timeout_ms = Number(opt("timeout", 2000));
+  if (!LEVELS[level]) fail(`--level must be one of ${Object.keys(LEVELS).join(", ")}`);
+  if (!(lead >= 0)) fail("--lead must be a number of seconds, 0 or more");
+  let seeds, settings;
+  try {
+    seeds = seedsOf(opt("seeds", trace ? "1" : "1-20"));
+    settings = JSON.parse(opt("settings", "{}"));
+  } catch (e) {
+    fail(e.message);
+  }
+  const world = (extra) => (seed) => new RouteSettingGame({ seed, level, lead, settings, people: false, ...(faults ? {} : { fault: false }), ...extra });
+  const programs = ids.map((id) => ({ id, title: PROGRAMS[id], world: world({ program: id }) }));
+  if (external) {
+    const title = opt("name", external);
+    const say = trace ? (dir, line) => console.log(`${dir === "out" ? "→" : dir === "in" ? "←" : "!"} ${line}`) : null;
+    programs.push({ id: "external", title, world: world({ filler: new ExternalProgram(external, { title, timeout_ms, trace: say }) }) });
+  }
+  const book = new RouteSettingPlayer();
+  const result = await compare({
+    programs, seeds, hands: faults ? (g) => book.hands(g) : null,
+    onTrial: quiet ? null : (r) => console.log(`${String(r.program).padEnd(10)} seed ${String(r.seed).padStart(3)}  through ${r.through}/${r.trains}  added ${String(r.added_min).padStart(5)} min  connections ${r.kept}/${r.connections}  refused ${r.refused}  errors ${r.errors}${r.stuck.length ? `  stuck: ${r.stuck.join(", ")}` : ""}`),
+  });
+  const text = report(result);
+  if (!quiet) console.log(`\n${text}`);
+  const file = opt("report", null), json = opt("json", null);
+  if (file) writeFileSync(resolve(file), `${text}\n\nFormat of the slot: ${SLOT_FORMAT}. Level ${level}, a route released ${lead} s before its train is expected${faults ? ", with the level's software fault and the computer's signaller at the desk" : ", no fault, nobody at the desk"}.\n`);
+  if (json) writeFileSync(resolve(json), `${JSON.stringify(result, null, 1)}\n`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) await main(process.argv.slice(2));

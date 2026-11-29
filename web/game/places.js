@@ -168,6 +168,7 @@ export const GAME_PLACES = {
   lab: "lab",
   "transport-control": "trains",
   dispatcher: "station",
+  "route-setting": "signal-box",
   yard: "yard",
   workshop: "workshop",
   works: "district",

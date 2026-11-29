@@ -24,6 +24,7 @@ import { Camera, FlyCamera, PlaneTracker, View, createWorld, orthoOf, rgba, toRa
 import { ControlBoard } from "./control.js";
 import { DispatchBoard } from "./dispatch.js";
 import { DistrictBoard } from "./district.js";
+import { AutoBoard } from "./auto.js";
 import { between, seenFrom } from "./shots.js";
 import { TableBoard } from "./table.js";
 import { TurnBoard } from "./turn.js";
@@ -39,7 +40,7 @@ import { YardBoard } from "./yard.js";
  * TABLE_VIEW.layers), `area` (where the camera may look, instead of TABLE_VIEW.area) and `parts`
  * (what the parts of its picture are called).
  */
-export const BOARDS = { signaller: TableBoard, maintenance: DistrictBoard, "transport-control": ControlBoard, dispatcher: DispatchBoard, yard: YardBoard, workshop: WorkshopBoard, works: WorksBoard, "asset-manager": TurnBoard, contract: TurnBoard, budget: TurnBoard };
+export const BOARDS = { signaller: TableBoard, maintenance: DistrictBoard, "transport-control": ControlBoard, dispatcher: DispatchBoard, "route-setting": AutoBoard, yard: YardBoard, workshop: WorkshopBoard, works: WorksBoard, "asset-manager": TurnBoard, contract: TurnBoard, budget: TurnBoard };
 
 /** Where the pages keep whether the backdrop is live. */
 export const LIVE_KEY = "arail.game.live";
