@@ -121,6 +121,17 @@ test("a program outside that leaves a line unanswered: saying the line's number 
     assert.match(g.slot.faults.at(-1).text, new RegExp(`the program has ended \\(no answer to ${SILENCES_MAX} lines in a row\\)`));
     assert.ok(b.errors > 500 && b.t === 2400, "counted, and the morning ends");
     assert.ok(Date.now() - began < 20000, "the morning is not spent waiting");
+    // a character of several bytes that comes in two pieces is still that character
+    const heard = [];
+    const halves = new ExternalProgram(program(dir, "halves", `
+      if (msg.type !== "hello") break;
+      const bytes = Buffer.from(JSON.stringify({ commands: [], name: "Grünfink" }) + "\\n"), cut = bytes.indexOf(0xc3) + 1;
+      process.stdout.write(bytes.subarray(0, cut));
+      await new Promise((done) => setTimeout(done, 30));
+      process.stdout.write(bytes.subarray(cut));`), { timeout_ms: 1500, trace: (dir_, line) => dir_ === "in" && heard.push(line) });
+    await halves.start({ routes: [] });
+    await halves.stop();
+    assert.deepEqual(heard.map((l) => JSON.parse(l).name), ["Grünfink"]);
     assert.throws(() => new ExternalProgram("x", { timeout_ms: Number("2s") }), /milliseconds/);
     assert.throws(() => new ExternalProgram(" "), /command/, "no command is refused, not started and found silent");
   } finally {

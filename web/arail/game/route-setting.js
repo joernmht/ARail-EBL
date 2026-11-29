@@ -574,7 +574,11 @@ export class RouteSettingGame extends SignallerGame {
     const s = mine ? f.restart_s : Math.round(FAULTS[system === "describer" ? "numbers-stale" : "program-down"].restart_s[0] + this.rng("restart", system, sys.restarts).next() * 60);
     const healthy = sys.condition === "running";
     this.it.restart(system, s);
-    if (system === "route-setting") this._start();
+    if (system === "route-setting") {
+      // (what it was told before is gone with it: it is asked again with what reaches it once it is up)
+      Object.assign(this.knows, { numbers: null, state: null, requests: [] });
+      this._start();
+    }
     this.log(`${clockOf(this.t)} ${sys.name} is restarted${healthy ? ", though nothing was wrong with it" : ""}: IT says about ${mins(s)} min.`, "fault");
     if (mine) {
       f.seen = this.t;

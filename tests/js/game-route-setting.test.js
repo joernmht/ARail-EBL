@@ -257,6 +257,39 @@ test("a program switched off is not obeyed any more: not a command on its way to
   assert.deepEqual([h.trial.program, h.slot.stats.commands], [0, 0], "its answer is nobody's any more");
 });
 
+test("a route setting that is restarted comes up knowing nothing of before: its program is asked with what reaches it then, not with what it was told before it went down", () => {
+  for (const seed of [3, 4]) {
+    const inner = makeFiller("route-setting", "timetable"), asked = [];
+    const filler = {
+      id: "timetable", title: "By the timetable", start: (h) => inner.start(h),
+      decide(o) {
+        asked.push(o);
+        return inner.decide(o);
+      },
+    };
+    const g = new RouteSettingGame({ seed, filler, people: false, fault: { kind: "program-down", at: 600 } }), book = new RouteSettingPlayer();
+    // the requests the timetable system has released, second by second
+    const released = new Map();
+    let up = null, before = null;
+    while (!g.over && g.t < 2400) {
+      book.hands(g);
+      const sys = g.it.system("route-setting"), was = sys.condition;
+      if (was === "running" && up == null) before = asked.at(-1);
+      g.step(0.5);
+      released.set(Math.round(g.t), new Set(g.requests().map((q) => q.id)));
+      if (was === "down" && sys.condition === "running") up ??= g.t;
+    }
+    assert.ok(up > 660 && before.requests.length > 0, `seed ${seed}: it went down with requests released, and was up again at ${up}`);
+    // what it is told of in its first seconds is what the timetable system said a moment ago, none of it from before
+    const recent = (t) => new Set([0, 1, 2, 3, 4].flatMap((d) => [...(released.get(Math.round(t) - d) ?? [])]));
+    for (const o of asked.filter((x) => x.t >= up && x.t < up + 8)) {
+      const old = o.requests.map((q) => q.id).filter((id) => !recent(o.t).has(id));
+      assert.deepEqual(old, [], `seed ${seed}, at ${o.t}: asked with a request of before the restart`);
+    }
+    assert.deepEqual(g.result().stuck, []);
+  }
+});
+
 test("a slow program and a silent one: routes come late or not at all, the desk shows it, and a restart of the route setting heals it", () => {
   for (const kind of ["program-slow", "program-down"]) {
     const g = new RouteSettingGame({ seed: 4, fault: { kind, at: 800 }, lead: 60, program: "timetable" });

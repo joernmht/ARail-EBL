@@ -97,6 +97,9 @@ export class ExternalProgram {
     child.on("error", (e) => over(e.message));
     child.on("exit", (code, signal) => over(signal ?? `exit ${code}`));
     child.stdin.on("error", () => {});
+    // (as text: a character of several bytes that comes in two pieces is still that character)
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
     child.stderr.on("data", (d) => this.trace?.("err", String(d).trimEnd()));
     child.stdout.on("data", (d) => {
       this._buffer += d;
