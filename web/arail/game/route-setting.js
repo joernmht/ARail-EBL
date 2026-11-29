@@ -34,7 +34,7 @@ import { PROGRAMS } from "../software/route-setting.js";
 import { Slot, makeFiller } from "../software/slots.js";
 import { Player, clockAt } from "./core.js";
 import { behind } from "./dispatcher.js";
-import { CONNECTIONS, KINDS, STATION, SignallerAutopilot, SignallerGame, TRANSFER_OTHER_S, TRANSFER_SAME_S, clockOf } from "./signaller.js";
+import { CONNECTIONS, STATION, SignallerAutopilot, SignallerGame, TRANSFER_OTHER_S, TRANSFER_SAME_S, clockOf } from "./signaller.js";
 
 /** How early a route is released before its train is expected (s): the ends of the scale, its step, and where it stands when asked. */
 export const LEAD = { min: 20, max: 200, step: 10, value: 60 };
