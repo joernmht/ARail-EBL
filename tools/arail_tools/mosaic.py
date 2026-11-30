@@ -12,7 +12,9 @@ flyover::
 
 1. Frame: where the hall frame lies in the layout frame, from features (SIFT) of the groups'
    orthophotos found again in the reference, a similarity (rotation, shift and scale) fitted with
-   RANSAC. ``--frame x y deg scale`` gives it instead.
+   RANSAC. ``--frame x y deg scale`` gives it instead. With ``--frame-only`` the reference gives the
+   frame and the table's colour and nothing else: the result is made of the groups' orthophotos
+   alone (when those are the better pictures: without trains, drawn in 3D).
 2. Pieces: every orthophoto in the layout frame; the parts the survey did not see (its flat grey)
    are left out.
 3. Exposure: each piece's brightness matched to the pieces before it where they overlap (the
@@ -379,6 +381,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar=("X", "Y", "DEG", "SCALE"),
         help="the hall frame in the layout frame (instead of matching features)",
     )
+    ap.add_argument(
+        "--frame-only",
+        action="store_true",
+        help="the reference only gives the frame and the table's colour; the result is made of the groups alone",
+    )
     ap.add_argument("--res", type=float, default=2.0, help="mm per pixel of the result (default 2)")
     ap.add_argument("--close", type=float, default=150.0, help="gaps up to this wide are filled (mm, default 150)")
     ap.add_argument(
@@ -423,14 +430,16 @@ def run(args, log) -> dict:
             raise MosaicError(f"--table must be auto, none or a hue in degrees, not {args.table!r}") from exc
     if hue is not None:
         log(f"table: hue {hue:.0f}°")
-    pieces = [reference] + [g.moved(frame["matrix"]) for g in groups]
+    pieces = ([] if args.frame_only else [reference]) + [g.moved(frame["matrix"]) for g in groups]
     image, bounds = compose(pieces, args.res, args.close, table_hue_deg=hue)
     if not cv2.imwrite(args.out, image, [cv2.IMWRITE_JPEG_QUALITY, args.quality]):
         raise MosaicError(f"cannot write {args.out}")
-    log(f"{args.out}: {image.shape[1]} x {image.shape[0]} px, {', '.join(g.name for g in groups)} and the reference")
+    made_of = ", ".join(g.name for g in groups) + ("" if args.frame_only else " and the reference")
+    log(f"{args.out}: {image.shape[1]} x {image.shape[0]} px, {made_of}")
     out = {
         "frame": {k: round(float(frame[k]), 5 if k == "scale" else 2) for k in ("x", "y", "deg", "scale")},
         "groups": [g.name for g in groups],
+        "reference": "frame only" if args.frame_only else "joined",
         "table_hue_deg": None if hue is None else round(hue),
         "ortho": {"image": args.image or os.path.basename(args.out), "bounds_mm": [round(float(v), 1) for v in bounds]},
     }

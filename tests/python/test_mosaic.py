@@ -161,6 +161,70 @@ def test_the_command_joins_the_linked_groups_of_the_photo_map(tmp_path):
     assert result["ortho"]["image"] == "x.jpg" and cv2.imread(str(out)) is not None
 
 
+def test_frame_only_keeps_the_reference_out_of_the_picture(tmp_path):
+    """The reference may be the worse picture (trains on it): then it only says where the hall frame lies."""
+    img = texture()
+    os.makedirs(tmp_path / "ortho")
+    cv2.imwrite(str(tmp_path / "ortho/A.png"), cut(img, (0, 0, 2400, 1200)))
+    cv2.imwrite(str(tmp_path / "ortho/B.png"), cut(img, (2000, 0, 4000, 1200)))
+
+    def group(name, bounds):
+        return {
+            "pose": [0, 0, 0],
+            "approx": False,
+            "ortho": {"image": f"ortho/{name}.png", "bounds_mm": bounds},
+        }
+
+    data = {
+        "format": mo.FORMAT,
+        "groups": {
+            "A": group("A", [0, 0, 2400, 1200]),
+            "B": group("B", [2000, 0, 4000, 1200]),
+        },
+    }
+    (tmp_path / "data.json").write_text(json.dumps(data))
+    # the reference: the same table, finer (so it wins where it is joined), with a "train" (a red bar) on it,
+    # in a frame of its own
+    ref = cv2.resize(
+        cut(img, (500, 100, 3000, 1100)),
+        None,
+        fx=2,
+        fy=2,
+        interpolation=cv2.INTER_CUBIC,
+    )
+    cv2.rectangle(ref, (600, 400), (1800, 520), (0, 0, 255), -1)
+    cv2.imwrite(str(tmp_path / "ref.png"), ref)
+
+    def join(*more):
+        out = tmp_path / "out.png"
+        args = [
+            str(tmp_path / "data.json"),
+            "--reference",
+            str(tmp_path / "ref.png"),
+            "--bounds",
+            "-1000",
+            "140",
+            "1500",
+            "1140",
+        ]
+        result = mo.run(
+            mo.build_parser().parse_args([*args, "--out", str(out), "--table", "none", *more]),
+            lambda *a: None,
+        )
+        picture = cv2.imread(str(out))
+        red = (picture[..., 2] > 200) & (picture[..., 0] < 60) & (picture[..., 1] < 60)
+        return result, cv2.erode(red.astype(np.uint8), np.ones((9, 9), np.uint8)).sum()
+
+    joined, train = join()
+    assert joined["reference"] == "joined" and train > 10000  # as before: the reference is part of the picture
+    alone, left = join("--frame-only")
+    assert alone["reference"] == "frame only" and left < train / 100  # (the texture has a few red squares of its own)
+    # the frame is found all the same, and the picture covers the two groups
+    assert abs(alone["frame"]["x"] + 1500) < 5 and abs(alone["frame"]["y"] - 40) < 5
+    x0, _, x1, _ = alone["ortho"]["bounds_mm"]
+    assert x0 < -1450 and x1 > 2450
+
+
 def test_the_layout_uses_the_joined_orthophoto():
     with open(os.path.join(ROOT, "web/layouts/ebl-neustadt.json"), encoding="utf-8") as f:
         layout = json.load(f)
