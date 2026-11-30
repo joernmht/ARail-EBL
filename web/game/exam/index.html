@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0A777F" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#001450" media="(prefers-color-scheme: dark)">
+<title>EBL tests · ARail Game</title>
+<meta name="description" content="The EBL tests of the ARail game: the EBL Bahnsteigkarte and the EBL Führerschein, quizzes on the lab's own photos, on a phone, before the first exercise in the railway operations lab, with a ticket whose QR code the lab staff can check.">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/fonts/fonts-app.css">
+<link rel="stylesheet" href="../../app/app.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="exam.css">
+<script type="module" src="exam.js"></script>
+</head>
+<body class="exam-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="bar site-bar">
+  <div class="identity">
+    <img class="cro-logo" src="../../assets/cro-logo-white.svg" width="1014" height="321" alt="TU Dresden, Chair of Railway Operations">
+    <span class="divider" aria-hidden="true"></span>
+    <a class="brand" href="../../" title="About ARail-EBL"><span class="sign">AR</span>ail <small>Game</small></a>
+  </div>
+  <span class="spacer"></span>
+  <nav class="site-nav" aria-label="Main">
+    <a class="opt" href="../play/">Missions</a>
+    <a href="../">Game page</a>
+    <a href="check/">Check a ticket</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap exam-wrap">
+  <!-- the screens: the tests and the tickets (home), a question (quiz), the result (result); exam.js shows one -->
+  <section id="home" class="exam-screen" aria-labelledby="homeTitle">
+    <div class="exam-hero">
+      <p class="eyebrow">Before your first exercise in the lab</p>
+      <h1 id="homeTitle">EBL tests</h1>
+      <p class="lead">Two short tests on your phone, on photos of the lab: tap the right answer. Pass them and you get a ticket with a QR code. Show it to the lab staff before the exercise.</p>
+    </div>
+    <form class="exam-card exam-name" id="nameForm" autocomplete="on">
+      <label for="name">Your name, as on your student ID</label>
+      <input id="name" name="name" type="text" autocomplete="name" maxlength="60" required spellcheck="false" translate="no">
+      <p class="hint">It is printed on your ticket. It stays on this device.</p>
+    </form>
+    <div class="exam-tests" id="tests"></div>
+    <section class="exam-card" id="tickets" aria-labelledby="ticketsTitle" hidden>
+      <h2 id="ticketsTitle">Your tickets</h2>
+      <div class="exam-ticket-list" id="ticketList"></div>
+    </section>
+  </section>
+
+  <section id="quiz" class="exam-screen" aria-labelledby="qText" hidden>
+    <h1 class="visually-hidden" id="qExam" translate="no">EBL test</h1>
+    <div class="exam-progress">
+      <p><span id="qCount"></span> · <span id="qTopic"></span></p>
+      <div class="bar-track" aria-hidden="true"><div class="bar-fill" id="qBar"></div></div>
+    </div>
+    <div class="exam-pic" id="qPic"></div>
+    <h2 class="exam-q" id="qText"></h2>
+    <div class="exam-options" id="qOptions" role="group" aria-labelledby="qText"></div>
+    <div class="exam-why" id="qWhy" role="status" aria-live="polite"></div>
+    <div class="exam-actions">
+      <button class="btn" type="button" id="leaveBtn">Leave the test</button>
+      <button class="btn primary" type="button" id="nextBtn" hidden>Next</button>
+    </div>
+  </section>
+
+  <section id="result" class="exam-screen" aria-labelledby="rTitle" hidden>
+    <div class="exam-hero">
+      <p class="eyebrow" id="rEyebrow"></p>
+      <h1 id="rTitle"></h1>
+      <p class="lead" id="rLead"></p>
+    </div>
+    <div class="exam-card" id="rTopics"></div>
+    <div class="exam-ticket" id="rTicket"></div>
+    <div class="exam-card" id="rReview" hidden></div>
+    <div class="exam-actions" id="rActions"></div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p>The EBL tests of the ARail game (<a href="https://github.com/joernmht/ARail-EBL/blob/main/docs/ebl-tests.md">how they work</a>). A proof of concept on the photos of the lab's survey: every photo added to the <a href="../../lab-map/">photo map</a> is one more question.</p>
+    <p><a href="../../">Project page</a> · <a href="../">Game page</a> · <a href="check/">Check a ticket</a> · <a href="../../impressum/" lang="de">Impressum</a> · <a href="../../datenschutz/" lang="de">Datenschutz</a></p>
+  </div>
+</footer>
+<noscript><p class="wrap">The tests run with JavaScript.</p></noscript>
+</body>
+</html>

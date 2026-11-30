@@ -1,0 +1,49 @@
+{
+ "format": "arail-exam-bank/1",
+ "exam": "bahnsteigkarte",
+ "note": "A proof of concept. Questions written by hand, each on a photo of the lab's photo map (web/lab-map/data.json; `mark`: [x, y, r] as shares of the photo's width and height). Every survey photo also makes a question of its own: where on the layout it was taken (arail/game/exam.js). More photos, more questions.",
+ "not_where": ["131740"],
+ "why_not_where": "131740 was taken from Adorf, but shows the sign of Hp Papiermühle: asked where it was taken, a student who reads the sign would be marked wrong.",
+ "questions": [
+  {
+   "id": "b-hp",
+   "topic": "lab",
+   "text": "The sign in this corner names a Haltepunkt (Hp). What is a Haltepunkt?",
+   "picture": { "kind": "photo", "photo": "131740", "mark": [0.775, 0.05, 0.085] },
+   "options": ["A stop where trains halt for passengers, without points", "A station with points, where trains can change tracks and overtake", "A place on the open line that divides it into block sections", "A siding for freight wagons"],
+   "answer": 0,
+   "why": "Hp Papiermühle is a Haltepunkt: trains stop there, but there are no points. A Bahnhof (Bf, as Bf Neustadt) has points; a Blockstelle (Bk, as Bk Klausenburg) divides the line and has no stop.",
+   "source": "web/lab-map/data.json"
+  },
+  {
+   "id": "b-bk",
+   "topic": "lab",
+   "text": "At the left end of the layout lie Bk Klausenburg and Bk Feldberg. What is a Blockstelle (Bk)?",
+   "picture": { "kind": "photo", "photo": "132607" },
+   "options": ["A place on the open line, with block signals, that divides it into block sections so that more trains can follow each other", "A station where passengers change trains", "A stop without points", "The place where the trains are stabled overnight"],
+   "answer": 0,
+   "why": "Between two stations only one train may be in each block section. A Blockstelle divides the line with its block signals: the next train can follow sooner. It has no platform and no points.",
+   "source": "web/lab-map/data.json"
+  },
+  {
+   "id": "b-crane",
+   "topic": "lab",
+   "text": "What is the orange frame across the tracks at Neustadt?",
+   "picture": { "kind": "photo", "photo": "132513", "mark": [0.43, 0.84, 0.11] },
+   "options": ["A gantry crane that loads containers between trains and trucks", "A signal bridge", "A footbridge for passengers", "The support of the overhead line"],
+   "answer": 0,
+   "why": "The container terminal at Neustadt: a gantry crane over the loading tracks moves containers between trains, trucks and the yard. ARail plays it as the container terminal.",
+   "source": "web/layouts/ebl-neustadt.json"
+  },
+  {
+   "id": "b-tags",
+   "topic": "lab",
+   "text": "What are the black-and-white squares on these wagons?",
+   "picture": { "kind": "photo", "photo": "terminal-wagons" },
+   "options": ["Markers that ARail reads to know each wagon and put virtual containers on it", "The wagons' numbers, as the real railway writes them", "Barcodes for the lab's inventory", "Weights that keep the wagons on the rails"],
+   "answer": 0,
+   "why": "Each wagon carries AprilTag markers, one per container spot: a camera sees which wagon it is and where, and ARail draws the containers on it (the hybrid container train).",
+   "source": "docs/lab-setup.md"
+  }
+ ]
+}

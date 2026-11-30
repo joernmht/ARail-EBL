@@ -29,6 +29,9 @@ const PAGES = [
   ["signaller's game", "/game/signaller/"],
   ["German mode, the signal box", "/game/german/"],
   ["German mode, the container terminal", "/game/german/?game=terminal"],
+  ["EBL tests", "/game/exam/"],
+  ["EBL tests, a question", "/game/exam/?test=bahnsteigkarte"],
+  ["EBL tests, the check of a ticket", "/game/exam/check/#WyIxIiwiQiIsIkxlcmNoZSBTcGVybGluZyIsIjIwMjYtMTEtMzAiLDExLDEyLCIyRFhMNVoiXQ.NZSUG4Q5886ED2VU"],
   ["role catalogue", "/game/roles/#role-signaller-relay"],
   ["career planner", "/game/career/#aim=signaller-relay"],
   ["big game, the missions", "/game/play/"],
@@ -58,6 +61,12 @@ for (const scheme of ["light", "dark"]) {
         if (path.startsWith("/builder/")) await page.waitForFunction(() => window.__builder?.doc && document.querySelector("#panel-element").childElementCount, null, { timeout: 30_000 });
         if (path.startsWith("/game/play/")) await page.waitForFunction(() => window.__play?.ready);
         if (path.startsWith("/game/logbook/")) await page.waitForFunction(() => window.__logbook?.ready);
+        if (path.startsWith("/game/exam/?")) {
+          await page.evaluate(() => localStorage.setItem("arail.exam.name", JSON.stringify("Lerche Sperling")));
+          await page.reload();
+        }
+        if (path === "/game/exam/" || path.startsWith("/game/exam/?")) await page.waitForFunction(() => window.__exam?.ready);
+        if (path.startsWith("/game/exam/check/")) await page.waitForSelector(".check-verdict");
         if (path.startsWith("/game/")) await settled(page);
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])

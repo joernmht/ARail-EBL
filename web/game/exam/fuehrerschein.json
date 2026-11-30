@@ -1,0 +1,47 @@
+{
+ "format": "arail-exam-bank/1",
+ "exam": "fuehrerschein",
+ "note": "A proof of concept. Questions written by hand, each on a photo of the lab's photo map; the control table's questions are made from the station of the signaller's game (arail/game/exam.js).",
+ "questions": [
+  {
+   "id": "f-signal",
+   "topic": "lab",
+   "text": "What stands at the marked spot in this corner of the lab?",
+   "picture": { "kind": "photo", "photo": "131740", "mark": [0.885, 0.11, 0.12] },
+   "options": ["A full-size railway light signal", "A traffic light for the road", "A loudspeaker", "A camera of the lab"],
+   "answer": 0,
+   "why": "A real light signal of the railway, with its number plate (5C2) below: the lab shows the signals at full size too, not only as models on the table.",
+   "source": "web/lab-map/data.json"
+  },
+  {
+   "id": "f-screens",
+   "topic": "lab",
+   "text": "What does the left screen above the tracks show?",
+   "picture": { "kind": "photo", "photo": "132026" },
+   "options": ["Statistics of the lab's operation", "The timetable of Deutsche Bahn", "The weather", "The camera image of the table"],
+   "answer": 0,
+   "why": "Its heading reads \"Statistik zum Laborbetrieb\": figures of the operation run in the lab.",
+   "source": "web/lab-map/data.json"
+  },
+  {
+   "id": "f-neustadt-island",
+   "topic": "lab",
+   "text": "This is Bf Neustadt on the lab's table. In the signaller's game, which tracks share its island platform?",
+   "picture": { "kind": "photo", "photo": "132504" },
+   "options": ["G2 and G3", "G1 and G2", "G1 and G3", "G1 only"],
+   "answer": 0,
+   "why": "Platform 2 is an island between G2 and G3; platform 1 lies at G1. Passengers change across the island in a minute.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-neustadt-panel",
+   "topic": "lab",
+   "text": "How is Bf Neustadt worked in the signaller's game?",
+   "picture": { "kind": "photo", "photo": "132504" },
+   "options": ["From a relay interlocking's track diagram panel: the start signal, then the destination", "With levers and wires", "By telephone to the driver", "The trains set their routes themselves"],
+   "answer": 0,
+   "why": "A relay interlocking with a track diagram panel (Spurplanstellwerk): choose the start signal, then the destination; the interlocking moves the points, locks the route and clears the signal.",
+   "source": "web/arail/game/signaller.js"
+  }
+ ]
+}

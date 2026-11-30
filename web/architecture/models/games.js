@@ -879,6 +879,103 @@ export const GAMES = [
     ],
   },
   {
+    id: "exam", group: "games", title: "The EBL tests and their tickets",
+    summary: "Two quizzes a student passes before working in the lab, on the lab's own photos (web/arail/game/exam.js), a proof of concept that grows with the photos: the EBL Bahnsteigkarte (where on the layout a photo was taken, what is in the lab) and the EBL Führerschein (the control table of Bf Neustadt, the lab's workplaces). Passing gives a ticket whose code is signed (web/arail/game/ticket.js).",
+    description: "A test is no role game (it is not in GAMES): it has right answers. Each attempt draws so many questions of each topic (EXAMS) from a pool: the exam's bank, written by hand (web/game/exam/*.json), and questions made from data: from the lab's photo map, web/lab-map/data.json (photoQuestions: for every survey photo, where on the layout it was taken; the wrong answers are other parts of the layout that do not share the right one's first word; a bank's not_where keeps a photo out), and from the station of the signaller's game (stationQuestions: which route is lit, the points of a route, a cell of the control table, its speed, which routes can be set together, where a route starts). Made questions of the route table of one kind are at most a third of their topic's. The options are shuffled by the seed. validateBank checks a bank and the made questions: topics, options, the answer among them, a reason, known pictures (a photo must be in the photo map, a mark inside it), ids once, at least twice as many questions as a topic draws. A ticket holds the test's letter, the name, the date, the result and a serial as JSON in base64url, followed by an HMAC-SHA-256 of it (Web Crypto) cut to 80 bits in base 32; the key is kept in the file, hidden in parts. The mark of a day (a word and a colour) is drawn from the date with the same key.",
+    files: ["web/arail/game/exam.js", "web/arail/game/ticket.js"],
+    classes: [
+      {
+        name: "exam", file: "web/arail/game/exam.js", kind: "module", role: "The tests, the questions made from data, drawing and scoring a test. Deterministic, no DOM.",
+        attributes: ["EXAMS — bahnsteigkarte (where on the layout 8, in the lab 2; 0.8 to pass) and fuehrerschein (control table 6, in the lab 2; 0.85), the test needed before, their bank", "PICTURE_KINDS — photo (with a ring round a spot), station, table", "POSITION_TEXT — + straight, − diverging"],
+        operations: ["routeName(r)", "routeKmh(r)", "compatible(a, b) — two routes share no section", "stationQuestions(station)", "photoQuestions(labMap) — where each survey photo was taken", "validateBank(bank, examId, labMap)", "pictureProblem(p, labMap, station)", "poolOf(examId, bank, labMap)", "drawTest(examId, bank, seed, labMap)", "passMark(examId, total)", "scoreTest(test, answers) — right, passed, by topic, the wrong ones"],
+      },
+      {
+        name: "ticket", file: "web/arail/game/ticket.js", kind: "module", role: "Tickets: made, signed and checked; the mark of a day. Web Crypto, no DOM.",
+        attributes: ["TICKET_FORMAT — 1", "TICKET_KINDS — B the Bahnsteigkarte, F the Führerschein", "NAME_MAX — 60 characters", "MARK_WORDS — 16 railway words", "MARK_COLOURS — 6 colours of the corporate design"],
+        operations: ["base32(bytes)", "toBase64Url(text)", "fromBase64Url(s)", "cleanName(name)", "localDate(d)", "daysBetween(from, to)", "dayMark(date)", "issueTicket(t)", "checkTicket(code, today) — genuine or why not, and how many days ago"],
+      },
+    ],
+    relations: [
+      { from: "exam", to: "SignallerGame", kind: "depends", label: "STATION" },
+    ],
+    activities: [
+      {
+        id: "exam-take", name: "A student takes a test (drawTest, scoreTest, issueTicket)",
+        nodes: [
+          ["s", "start"],
+          ["a1", "action", "The pool: the bank's questions and those made from the lab's photos and the station's route table", "poolOf", "test"],
+          ["a2", "action", "So many of each topic, by the seed; their options shuffled", "drawTest", "test"],
+          ["a3", "action", "The student answers a question; why is shown at once", "scoreTest", "student"],
+          ["d1", "decision", "Questions left?"],
+          ["a4", "action", "Right answers by topic", "scoreTest", "test"],
+          ["d2", "decision", "Enough right to pass?"],
+          ["a5", "action", "The ticket: name, date, result, serial, signed; the mark of the day", "issueTicket", "ticket"],
+          ["a6", "action", "What went wrong, with the right answer and why; try again with other questions", "scoreTest", "student"],
+          ["e", "end"],
+        ],
+        edges: [["s", "a1"], ["a1", "a2"], ["a2", "a3"], ["a3", "d1"], ["d1", "a3", "yes"], ["d1", "a4", "no"], ["a4", "d2"], ["d2", "a5", "yes"], ["d2", "a6", "no"], ["a5", "e"], ["a6", "e"]],
+      },
+      {
+        id: "exam-check", name: "The staff check a ticket (checkTicket)",
+        nodes: [
+          ["s", "start"],
+          ["a1", "action", "The QR code opens the check page with the code", "checkTicket", "staff"],
+          ["d1", "decision", "A code that can be read, and its signature right?"],
+          ["a2", "action", "Not valid, and why", "checkTicket", "ticket"],
+          ["a3", "action", "Genuine: name, test, date with how many days ago, result, the mark of its day", "checkTicket", "ticket"],
+          ["a4", "action", "The staff compare the name with the student and the mark with today's", "dayMark", "staff"],
+          ["e", "end"],
+        ],
+        edges: [["s", "a1"], ["a1", "d1"], ["d1", "a2", "no"], ["d1", "a3", "yes"], ["a3", "a4"], ["a2", "e"], ["a4", "e"]],
+      },
+    ],
+    rules: [
+      "Bahnsteigkarte: 10 questions (where on the layout 8, in the lab 2), 8 right to pass.",
+      "Führerschein: 8 questions (control table 6, in the lab 2), 7 right to pass; it opens only with a Bahnsteigkarte kept on the device in the name typed.",
+      "Every survey photo of the photo map is a question: a photo added there is one more.",
+      "The same seed draws the same test; a test begun is kept with its seed and answers, so a reload neither redraws it nor takes an answer back.",
+      "A ticket is genuine when its signature is that of its fields; a ticket dated after the day it is checked is not.",
+      "The key is in the published code: the signature stops a changed name or date, not somebody who reads the source.",
+    ],
+  },
+  {
+    id: "exam-page", group: "games", title: "The pages of the EBL tests",
+    summary: "The page on which the tests are taken (game/exam/), made for a phone: the tests with the name and the tickets, one question at a time with its picture, the result with the ticket; and the check page of the tickets (game/exam/check/).",
+    description: "ExamPage shows one of three screens. Home: the name (kept in the browser), the two tests as cards (the Führerschein locked without a Bahnsteigkarte kept), the tickets kept. A question: its topic and progress, its picture, its options as big buttons (pictures two by two), 1 to 5 on a keyboard; once answered, right and wrong are marked, why is said, and Next comes. The result: the topics as bars, what to look at again, and when passed the ticket's card (card.js: an SVG with the QR code of the check page's link, saved as a PNG on request). The page loads the lab's photo map (web/lab-map/data.json) and hands it to the tests and the pictures. The pictures (pictures.js): a photo of the lab from the photo map, with a ring round the spot a question is about; the plan of Bf Neustadt from STATION with a route, track, signal or point lit; a row of the control table (SVG); each is described for screen readers by what it shows, not by its answer. The check page reads the code after # (or a pasted one), says Genuine or Not valid with the reason, the ticket's fields, how many days ago, the mark of its day, and above all today's mark; a genuine ticket can be kept on the device. The browser keeps the name, the tickets' codes and the test under way (keys.js).",
+    files: ["web/game/exam/exam.js", "web/game/exam/pictures.js", "web/game/exam/card.js", "web/game/exam/keys.js", "web/game/exam/check/check.js"],
+    classes: [
+      {
+        name: "ExamPage", file: "web/game/exam/exam.js", kind: "class", role: "The tests on a phone: home, the questions, the result with the ticket.",
+        attributes: ["banks: object — the banks loaded", "labMap: object — the lab's photo map", "test — the test drawn", "answers: number[] — the option chosen for each question", "at: number — the question shown", "tickets: object[] — the tickets kept, checked again"],
+        operations: ["init()", "bank(id)", "loadTickets()", "open(id) — the test needed before is passed, by a ticket in the name typed", "home()", "drawTests()", "drawTickets()", "showTicket(t)", "start(id) — a new seed", "resume(cur) — the same test, its answers kept", "persist()", "drawQuestion()", "answer(i)", "next()", "leave()", "key(e)", "finish() — the score, the ticket when passed; a pass is kept apart (PENDING_KEY) until its ticket is stored, and a ticket that cannot be signed (no https) said so", "signPending() — a pass kept is signed on the next secure load at this address", "store(p) — a ticket made and kept, the pass let go", "drawTicket(t)"],
+      },
+      {
+        name: "pictures", file: "web/game/exam/pictures.js", kind: "module", role: "The pictures of the tests: the lab's photos, the plan and the control table.",
+        operations: ["svg(tag, attrs, ...children)", "usePhotos(labMap, base) — where the lab's photos are", "photoSrc(id)", "picture(p)", "allPictures(labMap) — one of every kind, for the browser tests"],
+      },
+      {
+        name: "card", file: "web/game/exam/card.js", kind: "module", role: "A ticket's card, its link, saving it as a picture.",
+        attributes: ["CARD_CSS — the card's look in the picture saved"],
+        operations: ["checkUrl(code, loc)", "dateText(date)", "ticketCard(t, url)", "savePng(card, filename)"],
+      },
+      {
+        name: "check", file: "web/game/exam/check/check.js", kind: "module", role: "The check page: today's mark, the verdict on a ticket.",
+        operations: ["insecure() — without Web Crypto (not https) nothing is checked, and the page says so", "today()", "check(code)", "hashCode() — the code after #, decoded where it can be"],
+      },
+      {
+        name: "keys", file: "web/game/exam/keys.js", kind: "module", role: "What the browser keeps.",
+        attributes: ["NAME_KEY", "TICKETS_KEY", "CURRENT_KEY", "PENDING_KEY"],
+      },
+    ],
+    relations: [
+      { from: "ExamPage", to: "pictures", kind: "uses", label: "a question's picture" },
+      { from: "ExamPage", to: "card", kind: "uses", label: "the ticket" },
+      { from: "ExamPage", to: "keys", kind: "uses" },
+      { from: "check", to: "card", kind: "uses", label: "dateText" },
+      { from: "check", to: "keys", kind: "uses", label: "a ticket kept" },
+    ],
+  },
+  {
     id: "signaller-page", group: "games", title: "The signaller's page",
     summary: "The page of the signaller's game (game/signaller/): the panel as SVG, routes from the panel or a form, the substitute signal with its checks, tracks to close, decisions and questions, the trains, the messages and the score.",
     description: "The panel is a control desk in Dunkelblau in light and dark mode: sections in the light colours of the overlay (Türkis: a locked route, red: occupied, orange dashed: closed), signals with their lamps as buttons, the points' legs not in use dimmed, the trains as tags at their head. A start signal shows its destinations as buttons on the panel; everything on the panel can also be done in the side panels, with the keyboard. The game runs on requestAnimationFrame at the chosen speed (pause, 1×, 5×, 10×).",
