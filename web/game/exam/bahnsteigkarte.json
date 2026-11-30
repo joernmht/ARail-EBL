@@ -9,7 +9,7 @@
    "id": "b-hp",
    "topic": "lab",
    "text": "The sign in this corner names a Haltepunkt (Hp). What is a Haltepunkt?",
-   "picture": { "kind": "photo", "photo": "131740", "mark": [0.12, 0.08, 0.12] },
+   "picture": { "kind": "photo", "photo": "131740", "mark": [0.775, 0.05, 0.085] },
    "options": ["A stop where trains halt for passengers, without points", "A station with points, where trains can change tracks and overtake", "A place on the open line that divides it into block sections", "A siding for freight wagons"],
    "answer": 0,
    "why": "Hp Papiermühle is a Haltepunkt: trains stop there, but there are no points. A Bahnhof (Bf, as Bf Neustadt) has points; a Blockstelle (Bk, as Bk Klausenburg) divides the line and has no stop.",

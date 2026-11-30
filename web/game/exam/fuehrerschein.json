@@ -7,7 +7,7 @@
    "id": "f-signal",
    "topic": "lab",
    "text": "What stands at the marked spot in this corner of the lab?",
-   "picture": { "kind": "photo", "photo": "131740", "mark": [0.89, 0.11, 0.13] },
+   "picture": { "kind": "photo", "photo": "131740", "mark": [0.885, 0.11, 0.12] },
    "options": ["A full-size railway light signal", "A traffic light for the road", "A loudspeaker", "A camera of the lab"],
    "answer": 0,
    "why": "A real light signal of the railway, with its number plate (5C2) below: the lab shows the signals at full size too, not only as models on the table.",
