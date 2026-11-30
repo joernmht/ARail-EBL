@@ -49,7 +49,7 @@
 .exam-options.pictures { grid-template-columns: 1fr 1fr; }
 .exam-option { position: relative; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; font-size: 1rem; line-height: 1.35;
   min-height: 52px; padding: 10px 12px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); cursor: pointer; touch-action: manipulation; }
-.exam-option:hover:not(:disabled) { border-color: var(--accent); }
+@media (hover: hover) { .exam-option:hover:not(:disabled) { border-color: var(--accent); } }
 .exam-option:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .exam-option .key { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); font-family: var(--mono); font-size: .85rem; font-weight: 700; color: var(--text-2); }
 .exam-options.pictures .exam-option { flex-direction: column; padding: 8px; background: var(--board); border-color: var(--board-line); }
