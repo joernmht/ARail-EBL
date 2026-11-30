@@ -16,7 +16,7 @@ the lab staff check before the exercise ([#306](https://github.com/joernmht/ARai
 | Before | the first exercise in the lab | working the panel |
 | Topics, questions drawn | stations and lines 4, control technology 3, basic elements 3, train types 2 | control table 5, signals 6, signalling rules 5, when something fails 4 |
 | To pass | 10 of 12 (80 %) | 17 of 20 (85 %) |
-| Opens | always | with a Bahnsteigkarte kept on the device |
+| Opens | always | with a Bahnsteigkarte kept on the device, in the name typed |
 
 What each asks about:
 
@@ -112,8 +112,10 @@ any phone camera opens it.
   screen was made today.
 - **What to look at** on the check page: *Genuine*; the name (the student's ID); the date; the mark.
 - **Kept on the device.** The tickets are kept in the browser and listed on the tests' page. A
-  genuine ticket opened on the check page can be kept on that device: a Bahnsteigkarte passed on a
-  laptop opens the Führerschein on the phone.
+  genuine ticket opened on the check page can be kept on that device (*This is my ticket: keep it on
+  this phone*): a Bahnsteigkarte passed on a laptop opens the Führerschein on the phone. It opens
+  it only for the name on the ticket, so a ticket kept by mistake on a staff phone or a shared
+  tablet opens nothing for anybody else.
 - **Save as picture** saves the card as a PNG.
 
 How hard it is to forge: the key is in the published code, hidden in parts. That stops a changed
@@ -122,8 +124,10 @@ who reads the source and signs a ticket of their own. A lab that wants tickets o
 changes `KEY_PARTS` in its copy of the site: its tickets then check only there. Everything runs in
 the browser; nothing is sent anywhere. Web Crypto needs a secure page: the published site
 (https) or `localhost`. On a page served over plain http (a lab's LAN address) the tests run, but a
-ticket cannot be signed: the page says so and keeps the passed test on the device, so that its ticket
-is made once the tests are opened over https; the check page says it cannot check there.
+ticket cannot be signed: the page says so and keeps the pass in this browser, apart from any test
+begun afterwards, and makes its ticket when the page is next loaded securely at the same address.
+The browser keeps it per address: the published site does not see a pass kept at a lab's http
+address. The check page says it cannot check there.
 
 The QR code is made by ARail's own encoder (`web/arail/core/qr.js`, byte mode, level M), without a
 library; its test reads every code back from its modules and checks each block's Reed–Solomon

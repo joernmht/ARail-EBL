@@ -111,11 +111,17 @@ test("a Bahnsteigkarte opened on the check page can be kept, and opens the Führ
   });
   await page.evaluate(() => localStorage.removeItem("arail.exam.tickets"));
   await page.goto(`/game/exam/check/#${code}`);
-  await page.getByRole("button", { name: "Keep this ticket on this device" }).tap();
-  await expect(page.locator(".check-verdict")).toContainText("Kept on this device");
+  await page.getByRole("button", { name: "This is my ticket: keep it on this phone" }).tap();
+  await expect(page.locator(".check-verdict")).toContainText("Kept on this phone");
   await page.goto(PAGE);
   await page.waitForFunction(() => window.__exam?.ready);
   await expect(page.locator(".exam-test.kind-F").getByRole("button", { name: "Start" })).toBeVisible();
+  // another name typed on the same phone: the Führerschein stays locked, and a start by the address is refused
+  await page.getByLabel("Your name, as on your student ID").fill("Fink Amsel");
+  await expect(page.locator(".exam-test.kind-F")).toContainText("in the name typed above");
+  await page.evaluate(() => window.__exam.start("fuehrerschein"));
+  await expect(page.locator("#home")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("arail.exam.current"))).toBeNull();
 });
 
 test("every picture the tests can show is drawn, and the table's row says its cells but not the hidden one", async ({ page }) => {
@@ -150,15 +156,42 @@ test("every picture the tests can show is drawn, and the table's row says its ce
   expect(r.speedText).not.toContain("100");
 });
 
-test("a pass on a page that cannot sign keeps the result and says why, instead of losing it", async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(globalThis.crypto, "subtle", { value: undefined }));
+test("a pass on a page that cannot sign is kept apart, survives a new test, and is signed on the next secure load", async ({ page }) => {
+  // Web Crypto taken away while the session flag is set (a page served over plain http)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("nosubtle")) Object.defineProperty(globalThis.crypto, "subtle", { value: undefined });
+  });
+  await page.goto(PAGE);
+  await page.evaluate(() => sessionStorage.setItem("nosubtle", "1"));
   await open(page);
   await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
   await play(page);
   await expect(page.locator("#rTitle")).toHaveText("Passed");
   await expect(page.locator(".exam-error")).toContainText("Your ticket could not be made");
-  await expect(page.locator(".exam-error")).toContainText("https");
-  expect(await page.evaluate(() => localStorage.getItem("arail.exam.current"))).not.toBeNull();
+  await expect(page.locator(".exam-error")).toContainText("this same address");
+  // no way on into the Führerschein without a ticket
+  await expect(page.getByRole("button", { name: /On to the/ })).toHaveCount(0);
+  // a new Bahnsteigkarte begun does not take the kept pass
+  await page.getByRole("button", { name: "Back to the tests" }).tap();
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await page.waitForFunction(() => window.__exam.test && !document.querySelector("#quiz").hidden);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("arail.exam.pending")))).toMatchObject({ exam: "bahnsteigkarte", name: "Lerche Sperling", right: 12, total: 12 });
   await page.goto("/game/exam/check/#nothing.ABCDEFGHJKLMNPQR");
   await expect(page.locator(".check-verdict")).toContainText("Cannot check here");
+  // the page served securely again: the kept pass becomes its ticket
+  await page.evaluate(() => sessionStorage.removeItem("nosubtle"));
+  await page.goto(PAGE);
+  await page.waitForFunction(() => window.__exam?.ready);
+  await expect(page.locator(".ticket")).toHaveAttribute("aria-label", /EBL Bahnsteigkarte of Lerche Sperling, .*12 of 12 right/);
+  expect(await page.evaluate(() => localStorage.getItem("arail.exam.pending"))).toBeNull();
+});
+
+test("a link cut in the middle of a %-sequence is found not valid, not left blank", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/game/exam/check/#WyIxIiwiQiIsIkxlcmNoZSBTcGVybGluZyIsIjIwMjYtMTEtMzAiLDExLDEy%E2");
+  await expect(page.locator(".check-verdict")).toContainText("Not valid");
+  await page.evaluate(() => (location.hash = "#abc%E2%8"));
+  await expect(page.locator(".check-verdict")).toContainText("Not valid");
+  expect(errors).toEqual([]);
 });

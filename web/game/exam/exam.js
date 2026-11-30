@@ -11,7 +11,7 @@ import { EXAMS, drawTest, scoreTest } from "../../arail/game/exam.js";
 import { base32, checkTicket, cleanName, issueTicket, localDate } from "../../arail/game/ticket.js";
 import { $, h, mount, storage } from "../../app/ui.js";
 import { checkUrl, dateText, savePng, ticketCard } from "./card.js";
-import { CURRENT_KEY, NAME_KEY, TICKETS_KEY } from "./keys.js";
+import { CURRENT_KEY, NAME_KEY, PENDING_KEY, TICKETS_KEY } from "./keys.js";
 import { picture } from "./pictures.js";
 
 
@@ -42,6 +42,10 @@ class ExamPage {
 
   async init() {
     await this.loadTickets();
+    if (await this.signPending()) {
+      this.ready = true;
+      return;
+    }
     const cur = storage.get(CURRENT_KEY, null);
     const want = new URLSearchParams(location.search).get("test");
     if (cur && EXAMS[cur.exam] && Number.isInteger(cur.seed)) await this.resume(cur);
@@ -50,6 +54,33 @@ class ExamPage {
       if (want && EXAMS[want] && this.open(want)) await this.start(want);
     }
     this.ready = true;
+  }
+
+  /**
+   * A pass kept because its ticket could not be signed: signed now, with the day it was passed, if
+   * this page can (Web Crypto). The browser keeps it per address, so it comes back only here.
+   * @returns {Promise<boolean>} whether a ticket was made and is shown
+   */
+  async signPending() {
+    const p = storage.get(PENDING_KEY, null);
+    if (!p || !secure() || !EXAMS[p.exam]) return false;
+    try {
+      const t = await this.store(p);
+      this.showTicket({ ...t, exam: p.exam });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Make and keep a ticket of a pass; the pass kept for later is then let go. */
+  async store(p) {
+    const t = await issueTicket({ kind: EXAMS[p.exam].code, name: p.name, date: p.date, right: p.right, total: p.total, serial: base32(random(4)).slice(0, 6) });
+    const codes = storage.get(TICKETS_KEY, []);
+    storage.set(TICKETS_KEY, [...(Array.isArray(codes) ? codes : []), t.code]);
+    storage.remove(PENDING_KEY);
+    await this.loadTickets();
+    return t;
   }
 
   /** A test's bank of questions (loaded once). */
@@ -73,9 +104,13 @@ class ExamPage {
   }
 
   /** Whether a test may be taken here: the one it needs passed (a ticket of it kept). */
+  /**
+   * Whether a test may be taken here: the one it needs passed, by a ticket kept on this device in the
+   * name typed (a ticket of somebody else, kept on a shared phone, opens nothing for another name).
+   */
   open(id) {
-    const needs = EXAMS[id].needs;
-    return !needs || this.tickets.some((t) => t.exam === needs);
+    const needs = EXAMS[id].needs, me = this.name().toLocaleLowerCase();
+    return !needs || this.tickets.some((t) => t.exam === needs && t.name.toLocaleLowerCase() === me);
   }
 
   name() {
@@ -108,7 +143,7 @@ class ExamPage {
         h("p", { class: "hint" }, `${n} questions; ${Math.round(x.pass * 100)} % right to pass.`),
         ok
           ? h("button", { class: "btn primary big", type: "button", disabled: !named, onclick: () => this.start(x.id) }, have ? "Take it again" : "Start")
-          : h("p", { class: "exam-locked" }, `First pass the ${EXAMS[x.needs].title}, on this device. Have one from another device? Open its QR code here and keep it.`),
+          : h("p", { class: "exam-locked" }, `First pass the ${EXAMS[x.needs].title} in the name typed above, on this device. Have one from another device? Open its QR code on this one and keep it.`),
         ok && !named ? h("p", { class: "hint" }, "Type your name above first.") : null,
       );
     }));
@@ -140,6 +175,10 @@ class ExamPage {
     const name = this.name();
     if (name.length < 2) {
       $("#name").focus();
+      return;
+    }
+    if (!this.open(id)) {
+      this.home();
       return;
     }
     this.test = null;
@@ -229,8 +268,7 @@ class ExamPage {
 
   async finish() {
     const s = scoreTest(this.test, this.answers), exam = EXAMS[this.test.exam];
-    // a test passed is kept until its ticket is stored: a ticket that cannot be made is not a pass lost
-    if (!s.passed) storage.remove(CURRENT_KEY);
+    storage.remove(CURRENT_KEY);
     this.show("result");
     $("#rEyebrow").textContent = exam.title;
     $("#rTitle").textContent = s.passed ? "Passed" : "Not yet";
@@ -250,22 +288,23 @@ class ExamPage {
         h("p", { class: "hint" }, q.why));
     })));
     mount($("#rTicket"));
+    let stored = false;
     if (s.passed) {
+      // the pass is kept apart from the test under way (which a new test replaces) until its ticket is stored
+      const pass = { exam: exam.id, name: this.taker, date: localDate(), right: s.right, total: s.total };
+      storage.set(PENDING_KEY, pass);
       try {
-        const t = await issueTicket({ kind: exam.code, name: this.taker, date: localDate(), right: s.right, total: s.total, serial: base32(random(4)).slice(0, 6) });
-        const codes = storage.get(TICKETS_KEY, []);
-        storage.set(TICKETS_KEY, [...(Array.isArray(codes) ? codes : []), t.code]);
-        storage.remove(CURRENT_KEY);
-        await this.loadTickets();
-        this.drawTicket({ ...t, exam: this.test.exam });
+        const t = await this.store(pass);
+        this.drawTicket({ ...t, exam: exam.id });
+        stored = true;
       } catch (e) {
         mount($("#rTicket"), h("div", { class: "exam-card exam-error", role: "alert" },
           h("h2", {}, "Your ticket could not be made"),
-          h("p", {}, secure() ? `The browser refused to sign it (${e?.message ?? e}).` : "This page is not opened over https, and a browser signs tickets only on a secure page."),
-          h("p", {}, "Your result is kept on this device: open the tests on the published site (https) or on localhost, and the ticket is made there.")));
+          h("p", {}, secure() ? `The browser refused to sign it (${e?.message ?? e}).` : "This page is not served over https, and a browser signs tickets only on a secure page."),
+          h("p", {}, "Your result is kept in this browser, for this address only: reload this page once it is served over https at this same address, and the ticket is made. Another address (the published site, localhost) does not see it: there, take the test again.")));
       }
     }
-    const next = s.passed && exam.id === "bahnsteigkarte" ? EXAMS.fuehrerschein : null;
+    const next = stored && exam.id === "bahnsteigkarte" ? EXAMS.fuehrerschein : null;
     mount($("#rActions"),
       s.passed ? null : h("button", { class: "btn primary big", type: "button", onclick: () => this.start(exam.id) }, "Try again"),
       next ? h("button", { class: "btn primary big", type: "button", onclick: () => this.start(next.id) }, h("span", {}, "On to the "), h("span", { translate: "no" }, next.title)) : null,

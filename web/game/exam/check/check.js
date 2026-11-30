@@ -48,8 +48,8 @@ async function check(code) {
   const keep = h("button", { class: "btn", type: "button", onclick: () => {
     const codes = Array.isArray(kept) ? kept : [];
     if (!codes.includes(code)) storage.set(TICKETS_KEY, [...codes, code]);
-    keep.replaceWith(h("p", { class: "hint" }, "Kept on this device: the EBL tests here know it."));
-  } }, "Keep this ticket on this device");
+    keep.replaceWith(h("p", { class: "hint" }, "Kept on this phone: the EBL tests here open the next test for this name."));
+  } }, "This is my ticket: keep it on this phone");
   mount(out, h("div", { class: "check-verdict ok" },
     h("p", { class: "big" }, "Genuine"),
     h("dl", {},
@@ -67,6 +67,16 @@ $("#pasteForm").addEventListener("submit", (e) => {
   e.preventDefault();
   check($("#code").value.trim());
 });
-addEventListener("hashchange", () => check(decodeURIComponent(location.hash.slice(1))));
+/** The code after # (a link cut short may hold a broken %-sequence: then it is checked as it is, and found not valid). */
+function hashCode() {
+  const raw = location.hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+addEventListener("hashchange", () => check(hashCode()));
 today();
-check(decodeURIComponent(location.hash.slice(1)));
+check(hashCode());
