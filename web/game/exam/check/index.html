@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0A777F" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#001450" media="(prefers-color-scheme: dark)">
+<title>Check a ticket · EBL tests · ARail Game</title>
+<meta name="description" content="Check a ticket of the EBL tests: scan its QR code, and the page says whether it is genuine, whose it is, of which day, and shows today's mark of the day.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../assets/fonts/fonts-app.css">
+<link rel="stylesheet" href="../../../app/app.css">
+<link rel="stylesheet" href="../../site.css">
+<link rel="stylesheet" href="../exam.css">
+<script type="module" src="check.js"></script>
+</head>
+<body class="exam-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="bar site-bar">
+  <div class="identity">
+    <img class="cro-logo" src="../../../assets/cro-logo-white.svg" width="1014" height="321" alt="TU Dresden, Chair of Railway Operations">
+    <span class="divider" aria-hidden="true"></span>
+    <a class="brand" href="../../../" title="About ARail-EBL"><span class="sign">AR</span>ail <small>Game</small></a>
+  </div>
+  <span class="spacer"></span>
+  <nav class="site-nav" aria-label="Main">
+    <a href="../">EBL tests</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap exam-wrap">
+  <section class="exam-screen" aria-labelledby="checkTitle">
+    <div class="exam-hero">
+      <p class="eyebrow">For the lab staff</p>
+      <h1 id="checkTitle">Check a ticket</h1>
+      <p class="lead">Scan the QR code of a student's ticket with your phone's camera: it opens this page with the ticket.</p>
+    </div>
+    <div class="check-today" id="today" aria-live="polite"></div>
+    <div id="verdict" role="status" aria-live="polite"></div>
+    <form class="exam-card check-form" id="pasteForm">
+      <label for="code">Or paste a ticket's link or code</label>
+      <textarea id="code" spellcheck="false" autocomplete="off" translate="no"></textarea>
+      <button class="btn primary" type="submit">Check</button>
+    </form>
+    <div class="exam-card">
+      <h2>What to look at</h2>
+      <ul class="exam-topics">
+        <li>The page says <strong>Genuine</strong>: the name, date and result are as they were signed.</li>
+        <li>The <strong>name</strong> is the student's (ask for the student ID).</li>
+        <li>The <strong>date</strong>: the page says how many days ago the ticket was made.</li>
+        <li>The <strong>mark of the day</strong> on the student's screen is the one shown here for the ticket's date; a ticket made today shows today's mark, above.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p>The check of the EBL tests' tickets (<a href="https://github.com/joernmht/ARail-EBL/blob/main/docs/ebl-tests.md#the-tickets">how it works</a>). It runs in this browser; nothing is sent anywhere.</p>
+    <p><a href="../../../">Project page</a> · <a href="../">EBL tests</a> · <a href="../../../impressum/" lang="de">Impressum</a> · <a href="../../../datenschutz/" lang="de">Datenschutz</a></p>
+  </div>
+</footer>
+<noscript><p class="wrap">The check runs with JavaScript.</p></noscript>
+</body>
+</html>

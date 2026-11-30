@@ -374,6 +374,20 @@ export const WORLD = [
     ],
   },
   {
+    id: "qr", group: "world", title: "QR codes",
+    summary: "A QR code encoder without dependencies (ISO/IEC 18004): byte mode, error correction L to H, versions 1 to 40, the mask with the lowest penalty. Used by the tickets of the EBL tests.",
+    files: ["web/arail/core/qr.js"],
+    classes: [{
+      name: "qr", file: "web/arail/core/qr.js", kind: "module", role: "Pure functions, no DOM: a text in, the modules out.",
+      attributes: ["QR_LEVELS — L, M, Q, H with their format bits"],
+      operations: ["qrEncode(text) — the smallest version that holds the text as UTF-8 bytes, its codewords with Reed–Solomon error correction interleaved by block, the function patterns, the mask with the lowest penalty", "qrPath(qr, quiet) — the dark modules as one SVG path"],
+    }],
+    rules: [
+      "Byte mode only: a link of a few hundred characters fits a version below 20 at level M.",
+      "The penalty is the standard's four rules (runs, 2×2 blocks, finder-like patterns, the share of dark modules); the tests decode what it makes with two independent decoders.",
+    ],
+  },
+  {
     id: "people", group: "world", title: "People",
     summary: "The people of all simulations: names (birds, in the languages of people living in Germany), random streams per person, homes.",
     files: ["web/arail/core/people.js"],

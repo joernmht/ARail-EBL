@@ -1,0 +1,362 @@
+{
+ "format": "arail-exam-bank/1",
+ "exam": "bahnsteigkarte",
+ "note": "Questions written by hand. More are made from the station of the signaller's game (arail/game/exam.js). Facts on the lab come from ARail's layouts and guides; `source` says where.",
+ "questions": [
+  {
+   "id": "b-next-station",
+   "topic": "stations",
+   "text": "The lab's track plan lists its stations in kilometre order. Which one follows Neustadt?",
+   "options": ["Waldhof", "Adorf", "Zellwald", "Talsee"],
+   "answer": 0,
+   "why": "In kilometre order the plan runs Neustadt, Waldhof, Adorf, Zellwald, … The RB 30 runs from Waldhof to Neustadt.",
+   "source": "docs/plan-documents.md"
+  },
+  {
+   "id": "b-staging",
+   "topic": "stations",
+   "text": "Where do trains wait out of sight before they come onto the layout?",
+   "options": ["In the staging yard below the layout (Schattenbahnhof)", "In track G3 of Bf Neustadt", "At the container terminal", "In the workshop hall"],
+   "answer": 0,
+   "why": "The staging yard lies below the layout: trains stand there until their run, out of view. The track plan draws it below the stations.",
+   "source": "docs/plan-documents.md"
+  },
+  {
+   "id": "b-rb30",
+   "topic": "stations",
+   "text": "The RB 30 leaves Waldhof and comes into Bf Neustadt on track G2. How does it get there?",
+   "options": ["Once round the hall out of view, via the swing bridge and Adorf", "Straight across the table on the line from Bergheim", "Through the container terminal", "On the light rail's track along the windows"],
+   "answer": 0,
+   "why": "Its trains leave Waldhof on the second lap of the new line (NBS), run once round the hall out of view (8.6 km, via the swing bridge and Adorf) and come back on the first lap into Bf Neustadt.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-sbahn",
+   "topic": "stations",
+   "text": "What runs on the strip of the layout along the windows?",
+   "options": ["The light rail S 10 from Pirna to Heidenau", "The RE 2 to Waldhof", "The freight trains to the terminal", "Tram line 1 to the bus station"],
+   "answer": 0,
+   "why": "The module S-Bahn puts the lab's light rail on its strip along the windows: the S 10 from Pirna to Heidenau, on one of its two tracks.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-platform2-lines",
+   "topic": "stations",
+   "text": "Which lines stop at platform 2 of Bf Neustadt?",
+   "picture": { "kind": "station", "labels": "platforms" },
+   "options": ["S 1, RB 71 and RB 30", "RE 2 only", "IC 2045 and GZ 47", "Tram lines 1 and 2"],
+   "answer": 0,
+   "why": "Platform 2, the island between G2 and G3, has the S 1, RB 71 and RB 30; platform 1 at G1 has the RE 2.",
+   "source": "web/layouts/ebl-neustadt.json"
+  },
+  {
+   "id": "b-terminal",
+   "topic": "stations",
+   "text": "What lies along the same tracks as Bf Neustadt, on the lab's table?",
+   "options": ["A container terminal with a gantry crane over three loading tracks", "A hump yard with six tracks", "A depot for steam locomotives", "Nothing: the tracks end at the station"],
+   "answer": 0,
+   "why": "Along the same tracks lies a container terminal: a gantry crane over the three loading tracks, a truck lane and a yard block.",
+   "source": "web/layouts/ebl-neustadt.json"
+  },
+  {
+   "id": "b-scale",
+   "topic": "stations",
+   "text": "At which scale is the lab's layout built?",
+   "options": ["H0, 1:87", "N, 1:160", "TT, 1:120", "G, 1:22.5"],
+   "answer": 0,
+   "why": "The layout is H0: a metre of the model is 87 m of the real railway. The plans of the lab give the lengths in the prototype too.",
+   "source": "docs/plan-documents.md"
+  },
+  {
+   "id": "b-east",
+   "topic": "stations",
+   "text": "A train in track G2 is to leave towards Talsee. Which way does it run on the panel?",
+   "picture": { "kind": "station", "labels": "all" },
+   "options": ["To the right, through exit signal N2", "To the left, through exit signal P2", "To the right, through entry signal F", "It cannot: G2 has no exit towards Talsee"],
+   "answer": 0,
+   "why": "The panel shows west on the left and east on the right: Talsee lies east. N2 is the exit signal of G2 towards Talsee; P2 lets its trains out to Bergheim.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "b-which-mechanical",
+   "topic": "control",
+   "text": "What kind of interlocking is shown?",
+   "picture": { "kind": "interlocking", "show": "mechanical" },
+   "options": ["A mechanical interlocking: levers, wires and rods", "A relay interlocking with a track diagram panel", "An electronic interlocking (ESTW) with screens", "An operations centre of the train dispatchers"],
+   "answer": 0,
+   "why": "A row of levers in a lever frame (Hebelbank): each moves a point or a signal through wires and rods. Most were built between about 1890 and 1960.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "b-which-relay",
+   "topic": "control",
+   "text": "What kind of interlocking is shown?",
+   "picture": { "kind": "interlocking", "show": "relay" },
+   "options": ["A relay interlocking with a track diagram panel", "A mechanical interlocking: levers, wires and rods", "An electronic interlocking (ESTW) with screens", "A level crossing's control box"],
+   "answer": 0,
+   "why": "A panel that draws the station's tracks with buttons in it (Spurplan- or Gleisbildstellwerk): routes are set by pressing a start and a destination. Bf Neustadt in the game is worked from such a panel.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "b-which-electronic",
+   "topic": "control",
+   "text": "What kind of interlocking is shown?",
+   "picture": { "kind": "interlocking", "show": "electronic" },
+   "options": ["An electronic interlocking (ESTW) with screens", "A relay interlocking with a track diagram panel", "A mechanical interlocking: levers, wires and rods", "The timetable office"],
+   "answer": 0,
+   "why": "An electronic interlocking is worked at a desk of screens with mouse and keyboard (ESTW-Bedienplatz); its computers check what the relays check in a relay interlocking.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "b-set-route",
+   "topic": "control",
+   "text": "How does the signaller set a route on the panel of Bf Neustadt?",
+   "picture": { "kind": "station", "labels": "signals" },
+   "options": ["Choose the start signal, then the destination: the interlocking moves the points, locks the route and clears the signal", "Throw every point one by one, then clear the signal by hand", "Phone the driver, who sets the points", "Type the train's number: the interlocking finds the route"],
+   "answer": 0,
+   "why": "A route (Fahrstraße) is set from a start signal to a destination. The interlocking checks it, moves the points, locks the route and only then clears the signal.",
+   "source": "web/game/missions/first-shift.json"
+  },
+  {
+   "id": "b-panel-red",
+   "topic": "control",
+   "text": "A section of the panel is lit red. What does it show?",
+   "picture": { "kind": "panel", "show": "occupied" },
+   "options": ["The section is occupied", "A route is locked through it", "It is closed for works", "It is clear"],
+   "answer": 0,
+   "why": "Red on the panel means occupied: a train stands or runs there (or the track vacancy detection shows it so). No route can be set through it.",
+   "source": "web/architecture/models/games.js"
+  },
+  {
+   "id": "b-panel-locked",
+   "topic": "control",
+   "text": "On the game's panel, a row of sections is lit turquoise. What does it show?",
+   "picture": { "kind": "panel", "show": "locked" },
+   "options": ["A route is set and locked", "The sections are occupied", "The sections are closed for works", "The points have failed"],
+   "answer": 0,
+   "why": "The panel of the game lights a locked route in turquoise, an occupied section red and a closed track orange and dashed.",
+   "source": "web/architecture/models/games.js"
+  },
+  {
+   "id": "b-reports",
+   "topic": "control",
+   "text": "A signal's lamp is wearing out. Which interlocking tells it by itself?",
+   "options": ["An electronic or digital interlocking: it reports its elements' condition", "A relay interlocking: it reports wear long before a fault", "A mechanical interlocking", "None: only a train driver can tell"],
+   "answer": 0,
+   "why": "A digital interlocking reports the condition of its signals' electronics. A relay interlocking only shows faults on its panel, and a mechanical one shows nothing: a train driver has to report.",
+   "source": "docs/infrastructure.md"
+  },
+  {
+   "id": "b-who-works",
+   "topic": "control",
+   "text": "Who works the interlocking of a station?",
+   "options": ["The signaller (Fahrdienstleiter/in)", "The train dispatcher (Zugdisponent/in) in the operations centre", "The train driver", "The maintenance dispatcher"],
+   "answer": 0,
+   "why": "The signaller sets the routes and clears the signals. The train dispatcher decides the order of the trains over a whole line and gives the signaller orders; the driver drives by the signals.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "b-checks",
+   "topic": "control",
+   "text": "What does the interlocking check before it clears a signal?",
+   "options": ["That the route's sections are clear, no other route holds them, its points are set and locked, no track is closed", "That the train is on time", "That the driver has called the signal box", "Nothing: the signaller checks it by looking"],
+   "answer": 0,
+   "why": "That is what an interlocking is for: a signal clears only for a route that is clear, set and locked, and stays locked until the train has passed.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "b-mechanical-clear",
+   "topic": "control",
+   "text": "Many mechanical interlockings have no track vacancy detection. How does the signaller know the route is clear?",
+   "options": ["By looking, or through the points operator (Fahrwegprüfung)", "From the red lights on the panel", "From the screen of the operations centre", "The driver tells, after the train has passed"],
+   "answer": 0,
+   "why": "Without track vacancy detection the signaller checks by sight, or asks the points operator, that the route is clear: the Fahrwegprüfung.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "b-el-points",
+   "topic": "elements",
+   "text": "What is shown?",
+   "picture": { "kind": "element", "show": "points" },
+   "options": ["Points (a switch, Weiche)", "A level crossing", "A buffer stop", "A crossing of two tracks without moving parts"],
+   "answer": 0,
+   "why": "Points lead a train from one track onto one of two: their blades move to straight (+) or diverging (−).",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "b-el-buffer",
+   "topic": "elements",
+   "text": "What is shown?",
+   "picture": { "kind": "element", "show": "buffer-stop" },
+   "options": ["A buffer stop (Prellbock) at the end of a track", "A platform's end", "A level crossing barrier", "A loading gauge"],
+   "answer": 0,
+   "why": "A buffer stop ends a track. A signal Sh 2 often stands on it: stop.",
+   "source": "docs/plan-documents.md"
+  },
+  {
+   "id": "b-el-crossing",
+   "topic": "elements",
+   "text": "What is shown?",
+   "picture": { "kind": "element", "show": "level-crossing" },
+   "options": ["A level crossing with half barriers", "Points", "A platform crossing for passengers", "A bridge over the line"],
+   "answer": 0,
+   "why": "A level crossing (Bahnübergang) where a road crosses the tracks; half barriers close the road's lane into the crossing.",
+   "source": "docs/infrastructure.md"
+  },
+  {
+   "id": "b-el-balise",
+   "topic": "elements",
+   "text": "What is the box between the rails for?",
+   "picture": { "kind": "element", "show": "balise" },
+   "options": ["It is a balise: it tells the passing train what lies ahead, for its train protection", "It counts the axles of the train", "It heats the points in winter", "It feeds the overhead line"],
+   "answer": 0,
+   "why": "A balise lies between the rails and gives the train data as it passes over it (the Eurobalise of ETCS; PZB uses magnets beside the rail). The train protection brakes the train when the driver does not.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-el-axle",
+   "topic": "elements",
+   "text": "What does the sensor on the rail at the end of a section do?",
+   "picture": { "kind": "element", "show": "axle-counter" },
+   "options": ["It counts the axles into and out of the section: none left inside means the section is clear", "It measures the train's speed for the timetable", "It weighs the wagons", "It tells the driver the next signal's aspect"],
+   "answer": 0,
+   "why": "An axle counter counts axles at both ends of a section. As many out as in: clear. The interlocking needs it (or a track circuit) to know a section is clear.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "b-el-catenary",
+   "topic": "elements",
+   "text": "The overhead line above the track: which power does it carry in Germany?",
+   "picture": { "kind": "element", "show": "catenary" },
+   "options": ["15 kV at 16.7 Hz", "3 kV direct current", "25 kV at 50 Hz", "750 V direct current"],
+   "answer": 0,
+   "why": "German main lines are electrified with 15 kV 16.7 Hz. Czechia and Poland use 3 kV DC, France 25 kV 50 Hz: a train crossing the border needs the systems of both.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-route-what",
+   "topic": "elements",
+   "text": "What is a route (Fahrstraße)?",
+   "options": ["The way of a train from a start signal to its destination, its points set and locked", "The timetable of a line", "The track a train is planned to stand on", "A road for the maintenance vans"],
+   "answer": 0,
+   "why": "A route runs from a start signal to a destination (a signal or the end of a track). It is set, its points are locked, and only then the signal clears.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "b-plus-minus",
+   "topic": "elements",
+   "text": "Points have two positions. What do + and − mean?",
+   "picture": { "kind": "element", "show": "points" },
+   "options": ["+ straight, − diverging", "+ locked, − free", "+ occupied, − clear", "+ east, − west"],
+   "answer": 0,
+   "why": "The control table writes a point's position as + (straight) or − (diverging). A route through diverging points is slower.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "b-el-platform",
+   "topic": "elements",
+   "text": "What is an island platform?",
+   "picture": { "kind": "element", "show": "platform" },
+   "options": ["A platform with a track on each side", "A platform on a bridge", "A platform at the end of the tracks", "A platform only for one train"],
+   "answer": 0,
+   "why": "An island platform lies between two tracks: passengers change from one train to the other across it, as between G2 and G3 at Bf Neustadt.",
+   "source": "web/layouts/ebl-neustadt.json"
+  },
+  {
+   "id": "b-tr-re",
+   "topic": "trains",
+   "text": "Which train is this?",
+   "picture": { "kind": "train", "show": "re" },
+   "options": ["A Regional-Express: a locomotive with double-deck coaches", "An S-Bahn: an electric multiple unit", "A freight train", "A diesel railcar"],
+   "answer": 0,
+   "why": "The RE of the lab runs with a locomotive (BR 146) and double-deck coaches. A locomotive-hauled train needs its locomotive at the front, or a driving trailer at the other end.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-tr-emu",
+   "topic": "trains",
+   "text": "Which train is this?",
+   "picture": { "kind": "train", "show": "emu" },
+   "options": ["An electric multiple unit (as the Talent 2 of the RB and S-Bahn)", "A locomotive with coaches", "A diesel railcar", "A freight train"],
+   "answer": 0,
+   "why": "A multiple unit has its motors under its cars and a cab at each end: it turns without a locomotive running round. The pantograph on its roof takes power from the overhead line.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-tr-dmu",
+   "topic": "trains",
+   "text": "This railcar has no pantograph. Where can it run?",
+   "picture": { "kind": "train", "show": "dmu" },
+   "options": ["Also on lines without an overhead line: it runs on diesel", "Only on lines with an overhead line", "Only in the staging yard", "Only with a locomotive"],
+   "answer": 0,
+   "why": "A diesel railcar (as the BR 642 Desiro) carries its own power: it runs on lines that are not electrified, as a branch line.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-tr-container",
+   "topic": "trains",
+   "text": "Which wagon carries containers?",
+   "options": [
+    { "picture": { "kind": "train", "show": "wagon-container" }, "text": "Container flat wagon" },
+    { "picture": { "kind": "train", "show": "wagon-tank" }, "text": "Tank wagon" },
+    { "picture": { "kind": "train", "show": "wagon-open" }, "text": "Open wagon" },
+    { "picture": { "kind": "train", "show": "wagon-covered" }, "text": "Covered wagon" }
+   ],
+   "answer": 0,
+   "why": "A flat wagon with spigots (as the Sgns) takes containers; the crane at the terminal lifts them off.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-tr-tank",
+   "topic": "trains",
+   "text": "Which wagon carries liquids such as fuel?",
+   "options": [
+    { "picture": { "kind": "train", "show": "wagon-tank" }, "text": "Tank wagon" },
+    { "picture": { "kind": "train", "show": "wagon-container" }, "text": "Container flat wagon" },
+    { "picture": { "kind": "train", "show": "wagon-open" }, "text": "Open wagon" },
+    { "picture": { "kind": "train", "show": "wagon-covered" }, "text": "Covered wagon" }
+   ],
+   "answer": 0,
+   "why": "A tank wagon (as the Zacns) carries liquids. Open wagons (Eanos) take bulk such as scrap or coal, covered wagons with sliding walls (Habbins) goods on pallets.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-tr-rb",
+   "topic": "trains",
+   "text": "Which train stops at every station of its line?",
+   "options": ["The Regionalbahn (RB)", "The Regional-Express (RE)", "The intercity (IC)", "The freight train (GZ)"],
+   "answer": 0,
+   "why": "An RB stops everywhere; an RE stops only at the bigger stations, an IC at the main ones. Freight trains carry no passengers.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "b-tr-freight-number",
+   "topic": "trains",
+   "text": "In the timetable of Bf Neustadt, which of these is a freight train?",
+   "options": ["GZ 47", "IC 2045", "RB 31", "RE 2"],
+   "answer": 0,
+   "why": "GZ stands for Güterzug, a freight train. In the first shift GZ 47 waits in G3 until IC 2045 has passed on G1.",
+   "source": "web/game/missions/first-shift.json"
+  },
+  {
+   "id": "b-tr-freight",
+   "topic": "trains",
+   "text": "Which train is this?",
+   "picture": { "kind": "train", "show": "freight" },
+   "options": ["A freight train with container wagons", "A Regional-Express", "An S-Bahn", "A measurement train"],
+   "answer": 0,
+   "why": "A locomotive (as the BR 185) and flat wagons with containers: the trains of the container terminal.",
+   "source": "docs/rail-systems.md"
+  },
+  {
+   "id": "b-tr-ic",
+   "topic": "trains",
+   "text": "Which train is this?",
+   "picture": { "kind": "train", "show": "ic" },
+   "options": ["An intercity: a locomotive with long-distance coaches", "A Regional-Express with double-deck coaches", "An S-Bahn", "A freight train"],
+   "answer": 0,
+   "why": "An intercity runs long distance, with single-deck coaches behind a locomotive, and stops only at the main stations. At Bf Neustadt IC 2045 passes on G1.",
+   "source": "web/game/missions/first-shift.json"
+  }
+ ]
+}

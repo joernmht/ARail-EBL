@@ -1,0 +1,308 @@
+{
+ "format": "arail-exam-bank/1",
+ "exam": "fuehrerschein",
+ "note": "Questions written by hand. More are made from the route table of the signaller's game and from the catalogue of signals (arail/game/exam.js). The signals follow the German signalling rules (Ril 301), simplified for teaching; `source` says where a fact of the lab's game is.",
+ "questions": [
+  {
+   "id": "f-table-what",
+   "topic": "tables",
+   "text": "What does the control table (Fahrstraßentabelle) list for every route?",
+   "picture": { "kind": "table", "route": "A-G2" },
+   "options": ["Its start and destination, its points with their positions, its sections and its speed", "The trains that use it, with their times", "The staff who may set it", "Only the signal that clears for it"],
+   "answer": 0,
+   "why": "A row per route: start signal, destination, the points it runs through and how they lie (+ straight, − diverging), the sections it locks, the speed it allows.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-table-exclude",
+   "topic": "tables",
+   "text": "Two routes run through the same point, one straight, one diverging. What follows from the control table?",
+   "options": ["They exclude each other: only one of them can be set at a time", "Both can be set; the second waits at its signal", "The point is thrown between the two trains automatically", "The faster route has priority"],
+   "answer": 0,
+   "why": "A point can lie only one way, and a route locks it. Routes that share a point or a section exclude each other until the first is released behind its train.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-table-speed-why",
+   "topic": "tables",
+   "text": "Route A → G1 allows 100 km/h, route A → G2 only 60 km/h. Why?",
+   "picture": { "kind": "station", "highlight": { "route": "A-G2" }, "labels": "all" },
+   "options": ["A → G2 runs through diverging points", "G2 is shorter than G1", "Trains into G2 must stop at the platform", "The entry signal A shows Hp 0 for G2"],
+   "answer": 0,
+   "why": "Points can be run through straight at the line's speed, diverging only slower. A → G1 runs straight through W1; A → G2 runs through W1 and W2 diverging.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-sig-distant",
+   "topic": "signals",
+   "text": "How far before its main signal does a distant signal stand on a main line?",
+   "options": ["About 1000 m: the braking distance", "About 50 m", "Directly at the main signal", "At the previous station"],
+   "answer": 0,
+   "why": "A distant signal announces what the main signal shows, at the braking distance before it, so that a train can still stop at the main signal. In the game too it stands 1000 m before.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-sig-zs3",
+   "topic": "signals",
+   "text": "The speed indicator Zs 3 above the signal shows 8. How fast may the train run through the points?",
+   "picture": { "kind": "signal", "signal": "zs3-6" },
+   "options": ["At most 80 km/h", "At most 8 km/h", "At most 40 km/h", "As fast as the line allows"],
+   "answer": 0,
+   "why": "The number of Zs 3 times ten is the speed in km/h, from the signal on through the points behind it. (The picture shows 6: 60 km/h.)",
+   "source": null
+  },
+  {
+   "id": "f-sig-ks2-do",
+   "topic": "signals",
+   "text": "A Ks signal shows yellow (Ks 2). What does the driver do?",
+   "picture": { "kind": "signal", "signal": "ks2" },
+   "options": ["Brake so as to stop at the next main signal", "Stop at this signal", "Proceed at the line's speed", "Drive on sight"],
+   "answer": 0,
+   "why": "Ks 2 is 'Halt erwarten': the train may pass, but the next main signal will show stop.",
+   "source": null
+  },
+  {
+   "id": "f-sig-hp2-speed",
+   "topic": "signals",
+   "text": "A main signal shows Hp 2 and no speed indicator. How fast through the points behind it?",
+   "picture": { "kind": "signal", "signal": "hp2" },
+   "options": ["40 km/h", "60 km/h", "20 km/h", "The line's speed"],
+   "answer": 0,
+   "why": "Hp 2 (Langsamfahrt) means 40 km/h through the points, unless a speed indicator Zs 3 gives another speed.",
+   "source": null
+  },
+  {
+   "id": "f-sig-pass-stop",
+   "topic": "signals",
+   "text": "Which signals let a train pass a main signal at stop without a written order?",
+   "options": ["Zs 1 and Zs 7", "Sh 1 and Ks 2", "Zs 3 and Zs 3v", "Vr 0 and Vr 1"],
+   "answer": 0,
+   "why": "The substitute signal Zs 1 and the caution signal Zs 7 are shown at the main signal itself. Otherwise the driver needs a written order (Befehl) from the signaller.",
+   "source": null
+  },
+  {
+   "id": "f-sig-zs1-zs7",
+   "topic": "signals",
+   "text": "What is the difference between Zs 1 and Zs 7?",
+   "options": [
+    { "text": "With Zs 1 the route is checked and the train runs at most 40 km/h; with Zs 7 the driver drives on sight" },
+    { "text": "Zs 1 is for shunting, Zs 7 for trains" },
+    { "text": "Zs 1 is white, Zs 7 is the same signal at night" },
+    { "text": "There is none: both mean proceed" }
+   ],
+   "answer": 0,
+   "why": "Zs 1 (three white lights, a triangle pointing up) is given after the signaller has checked the route. Zs 7 (three yellow lights, a V) asks the driver to drive on sight: able to stop before any obstacle.",
+   "source": null
+  },
+  {
+   "id": "f-sig-sh1-train",
+   "topic": "signals",
+   "text": "The exit signal shows Hp 0, and Sh 1 is lit beside it. May the train leave?",
+   "picture": { "kind": "signal", "signal": "hp0-sh1" },
+   "options": ["No: Sh 1 lets only a shunting movement pass, not a train", "Yes: Sh 1 lifts the stop", "Yes, at 40 km/h", "Only after the driver phones"],
+   "answer": 0,
+   "why": "Sh 1 at a main signal allows shunting past it. For a train the main signal must clear, or the signaller gives Zs 1 or a written order.",
+   "source": null
+  },
+  {
+   "id": "f-sig-ra12",
+   "topic": "signals",
+   "text": "Which sign marks how far a vehicle may stand without blocking the track beside it?",
+   "options": [
+    { "picture": { "kind": "signal", "signal": "ra12" }, "text": "Ra 12" },
+    { "picture": { "kind": "signal", "signal": "sh2" }, "text": "Sh 2" },
+    { "picture": { "kind": "signal", "signal": "lf7-6" }, "text": "Lf 7" },
+    { "picture": { "kind": "signal", "signal": "lf6-6" }, "text": "Lf 6" }
+   ],
+   "answer": 0,
+   "why": "The clearance point Ra 12 stands where two tracks join: a vehicle beyond it can be hit by a movement on the other track.",
+   "source": null
+  },
+  {
+   "id": "f-sig-vr-ks",
+   "topic": "signals",
+   "text": "What does a Ks signal show that the H/V system needs two signals for?",
+   "options": ["The main signal's aspect and what the next main signal will show, in one light", "The speed and the track number", "Train and shunting signals at once", "Nothing: they show the same"],
+   "answer": 0,
+   "why": "In the H/V system a main signal (Hp) and the distant signal of the next one (Vr) are two signals, often on one mast. A Ks signal tells both with one light: green Ks 1 proceed, yellow Ks 2 expect stop.",
+   "source": null
+  },
+  {
+   "id": "f-rule-release",
+   "topic": "rules",
+   "text": "When is a route released again?",
+   "options": ["Section by section, once the train has passed each", "When the signal behind the train shows stop", "After a fixed time", "When the signaller presses a button, whether the train has passed or not"],
+   "answer": 0,
+   "why": "A route stays locked until the train has passed: the sections behind it are released one by one, and only then can another route use them.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-rule-locked-point",
+   "topic": "rules",
+   "text": "May the signaller throw a point that lies in a locked route?",
+   "options": ["No: the interlocking keeps it locked until the train has passed", "Yes, if the train is still far away", "Yes, with the driver's consent", "Only at night"],
+   "answer": 0,
+   "why": "A point under a locked route cannot be thrown: a point moving under a train derails it. That is the interlocking's job.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-rule-flank",
+   "topic": "rules",
+   "text": "What is flank protection (Flankenschutz)?",
+   "options": ["Points and signals set so that no other movement can run into the side of the route", "A fence along the track", "The overlap beyond the destination signal", "Braking a train from the side"],
+   "answer": 0,
+   "why": "Flank protection keeps other movements from running into the route from the side: a point set away from it, a signal at stop.",
+   "source": null
+  },
+  {
+   "id": "f-rule-overlap",
+   "topic": "rules",
+   "text": "What is the overlap (Durchrutschweg)?",
+   "options": ["A stretch beyond the destination signal kept clear, in case the train stops too late", "The track between two stations", "The part of the platform beyond the stop board", "The time between two trains"],
+   "answer": 0,
+   "why": "Beyond the signal at the end of a route a stretch is kept clear and locked too: a train that brakes a little late still stops on clear track.",
+   "source": null
+  },
+  {
+   "id": "f-rule-order",
+   "topic": "rules",
+   "text": "A late train and a train on time want the same track. Which goes first, by the dispatching rule?",
+   "options": ["The train on time", "The late train, to make up time", "The longer train", "The one that asked first"],
+   "answer": 0,
+   "why": "A train on time goes before a late one: otherwise the delay spreads to more trains. The train dispatcher may decide otherwise for a reason.",
+   "source": "docs/mission-design.md"
+  },
+  {
+   "id": "f-rule-wait",
+   "topic": "rules",
+   "text": "How long does the dispatching rule of the game let a train wait for a late connection?",
+   "options": ["3 minutes", "30 seconds", "10 minutes", "As long as needed"],
+   "answer": 0,
+   "why": "Up to three minutes of waiting time; more only on the train dispatcher's order, as everybody aboard pays for it, and the trains behind.",
+   "source": "web/arail/game/dispatcher.js"
+  },
+  {
+   "id": "f-rule-closed",
+   "topic": "rules",
+   "text": "Track G2 is closed for a repair team. When may you set a route into it again?",
+   "picture": { "kind": "panel", "show": "closed" },
+   "options": ["When the team reports that it has left the track", "When the repair should be finished by the plan", "When the next train is due", "Whenever the panel lets you"],
+   "answer": 0,
+   "why": "A closed track is opened only on the team's report that nobody and nothing is left on it.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-rule-report",
+   "topic": "rules",
+   "text": "What does the signaller report to the train dispatcher?",
+   "options": ["Delays and their cause, trains held or sent to another track", "Every route set", "The weather", "Nothing: the dispatcher sees it all"],
+   "answer": 0,
+   "why": "The dispatcher plans the line and needs to know what deviates: a delay and why, a train held, a track changed.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "f-rule-signal-stop",
+   "topic": "rules",
+   "text": "A main signal shows stop. What may the driver do without anything else?",
+   "picture": { "kind": "signal", "signal": "hp0" },
+   "options": ["Nothing: stop before it and wait", "Pass it slowly if the track looks clear", "Pass it after two minutes", "Pass it if the timetable says so"],
+   "answer": 0,
+   "why": "A signal at stop is never passed on one's own judgment: only when it clears, on Zs 1 or Zs 7, or on a written order.",
+   "source": null
+  },
+  {
+   "id": "f-rule-signal-back",
+   "topic": "rules",
+   "text": "A train has passed its signal and runs into the route. What does the signal behind it show?",
+   "options": ["Stop: it falls back as soon as the train has passed", "Proceed, until the whole route is released", "Proceed slowly", "It goes dark"],
+   "answer": 0,
+   "why": "A signal clears for one train only: once the train has passed, it shows stop again, and the next train needs a route of its own.",
+   "source": null
+  },
+  {
+   "id": "f-prob-n2-first",
+   "topic": "problems",
+   "text": "Exit signal N2 stays at stop although its route is set: a lamp has failed. What do you do first?",
+   "picture": { "kind": "station", "highlight": { "signal": "N2" }, "labels": "signals" },
+   "options": ["Check that the route is set and locked and the track ahead is clear, then give Zs 1", "Give Zs 1 at once: the train is late", "Tell the driver to pass the signal slowly", "Cancel the train"],
+   "answer": 0,
+   "why": "Zs 1 replaces the signal, not the checks: the route must be set and locked and the track ahead clear before you give it.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-prob-n2-after",
+   "topic": "problems",
+   "text": "You have given Zs 1 at the failed signal N2. What belongs to it?",
+   "options": ["Record the reason in the book and report the fault to the maintenance dispatcher", "Nothing more: the train has left", "Tell the passengers", "Switch the interlocking off and on"],
+   "answer": 0,
+   "why": "Every substitute signal is written down with its reason, and the fault is reported so that it is repaired: until then every train needs Zs 1.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-prob-team",
+   "topic": "problems",
+   "text": "The repair team comes to the failed signal N2. What do you do with track G2?",
+   "options": ["Close it for the team, and open it when they report they have left it", "Keep it open: trains run slowly past the team", "Close the whole station", "Nothing: the team watches out for trains"],
+   "answer": 0,
+   "why": "The team works on the track only when it is closed; the next trains go to another track. It is opened on their report, not before.",
+   "source": "web/arail/game/signaller.js"
+  },
+  {
+   "id": "f-prob-occupied",
+   "topic": "problems",
+   "text": "A section is shown occupied, but the last train has left it complete. What do you do?",
+   "picture": { "kind": "panel", "show": "occupied" },
+   "options": ["Make sure it is clear (the train complete, or by sight), then reset it by an auxiliary operation and record it", "Reset it at once: the panel is wrong", "Set the routes through it anyway", "Let all trains stand until the maintenance team has come"],
+   "answer": 0,
+   "why": "An auxiliary operation (Hilfshandlung) overrides what the interlocking would check: it is allowed only after you have made sure yourself, and it is recorded.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "f-prob-point",
+   "topic": "problems",
+   "text": "A point does not reach its end position: the route cannot be set. What is right?",
+   "picture": { "kind": "element", "show": "points" },
+   "options": ["Throw it once more; if it still fails, report the fault; trains pass only once it is secured on site, on a substitute signal or written order", "Set the signal by hand", "Let the train run slowly over it", "Wait: it may reach its position later"],
+   "answer": 0,
+   "why": "A point without its end position may be run over only when it is secured on site (clamped and locked) and checked. The fault goes to the maintenance dispatcher.",
+   "source": null
+  },
+  {
+   "id": "f-prob-spad",
+   "topic": "problems",
+   "text": "A driver reports by radio that the train has passed a signal at stop. What first?",
+   "options": ["Stop every movement that could be endangered (emergency call), then report the incident", "Set a route for the train so it can go on", "Note it for the end of the shift", "Ask the driver why"],
+   "answer": 0,
+   "why": "First stop what could collide; then the incident is reported to the operations manager. Questions come later.",
+   "source": "docs/roles.md"
+  },
+  {
+   "id": "f-prob-obstacle",
+   "topic": "problems",
+   "text": "A driver reports something lying on track G3. What do you do?",
+   "options": ["Set no route into G3, stop trains heading for it, close it and have it checked", "Let the next train push it away", "Carry on: drivers see obstacles", "Report it at the end of the shift"],
+   "answer": 0,
+   "why": "The track is closed until somebody has checked it and it is clear again.",
+   "source": null
+  },
+  {
+   "id": "f-prob-not-allowed",
+   "topic": "problems",
+   "text": "A signal has failed. Which of these is not allowed?",
+   "options": ["The driver passes the signal at stop on the driver's own judgment", "The signaller gives the substitute signal Zs 1 after checking", "The signaller dictates a written order (Befehl)", "The signaller reports the fault"],
+   "answer": 0,
+   "why": "A signal at stop is passed only on Zs 1, Zs 7 or a written order, never by the driver's own decision.",
+   "source": null
+  },
+  {
+   "id": "f-prob-held",
+   "topic": "problems",
+   "text": "A train has stood at entry signal A for two minutes; its track is free. What is wrong?",
+   "picture": { "kind": "station", "highlight": { "signal": "A" }, "labels": "tracks" },
+   "options": ["Its route has not been set: set it", "The driver is waiting for a written order", "The train is early and must wait", "Nothing: trains always stop at entry signals"],
+   "answer": 0,
+   "why": "A train stops at an entry signal only when it shows stop: every minute it waits loses time for it and the trains behind it.",
+   "source": "web/game/missions/first-shift.json"
+  }
+ ]
+}

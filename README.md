@@ -97,6 +97,7 @@ web/                  the website (published with GitHub Pages)
   game/               the game page: the games and exercises (infrastructure, rail operations, journeys, the terminal);
                       signaller/ the signaller's role game; play/ the big game (missions/ its missions as data);
                       german/ German mode, the endless game under a load that only rises;
+                      exam/ the EBL tests (Bahnsteigkarte, Führerschein) and the check of their tickets;
                       roles/ the role catalogue; career/ the career planner
   builder/            the builder: a street and layout editor beside the app, with the street access check and
                       a push of the layout and covered photos to GitHub

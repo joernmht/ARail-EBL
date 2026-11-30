@@ -1,0 +1,63 @@
+// The check page of the EBL tests' tickets (game/exam/check/): the lab staff scan a ticket's QR code,
+// which opens this page with the ticket's code after #. It says whether the ticket is genuine (its
+// signature, arail/game/ticket.js), whose it is, of which test and day, how many days ago, and the mark
+// of that day; above, today's mark, to compare with a student's screen at a glance. A code can also be
+// pasted. A genuine ticket can be kept on this device (a student's own phone: the Führerschein opens
+// with a Bahnsteigkarte kept).
+import { EXAMS } from "../../../arail/game/exam.js";
+import { checkTicket, dayMark, localDate } from "../../../arail/game/ticket.js";
+import { $, h, mount, storage } from "../../../app/ui.js";
+import { dateText } from "../card.js";
+import { TICKETS_KEY } from "../keys.js";
+
+/** "today", "yesterday", "5 days ago". */
+const ago = (days) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
+
+/** A mark of the day as a colour and a word. */
+const markEl = (m) => h("span", {}, h("span", { class: "check-swatch", style: { background: m.hex }, "aria-hidden": "true" }), `${m.colour} · ${m.word}`);
+
+async function today() {
+  const date = localDate(), m = await dayMark(date), el = $("#today");
+  el.style.background = m.hex;
+  el.classList.toggle("on-light", m.colour === "Gelb");
+  mount(el, h("span", {}, h("span", { class: "k" }, `Today's mark, ${dateText(date)}`), h("span", { class: "v", translate: "no" }, `${m.colour} · ${m.word}`)));
+}
+
+/** Check a code and show the verdict. */
+async function check(code) {
+  const out = $("#verdict");
+  if (!code) {
+    mount(out);
+    return;
+  }
+  const r = await checkTicket(code);
+  if (!r.ok) {
+    mount(out, h("div", { class: "check-verdict bad" }, h("p", { class: "big" }, "Not valid"), h("p", {}, r.reason)));
+    return;
+  }
+  const t = r.ticket, exam = EXAMS[t.exam], kept = storage.get(TICKETS_KEY, []);
+  const keep = h("button", { class: "btn", type: "button", onclick: () => {
+    const codes = Array.isArray(kept) ? kept : [];
+    if (!codes.includes(code)) storage.set(TICKETS_KEY, [...codes, code]);
+    keep.replaceWith(h("p", { class: "hint" }, "Kept on this device: the EBL tests here know it."));
+  } }, "Keep this ticket on this device");
+  mount(out, h("div", { class: "check-verdict ok" },
+    h("p", { class: "big" }, "Genuine"),
+    h("dl", {},
+      h("dt", {}, "Test"), h("dd", { translate: "no" }, exam.title),
+      h("dt", {}, "Name"), h("dd", { class: "name", translate: "no" }, t.name),
+      h("dt", {}, "Date"), h("dd", {}, `${dateText(t.date)} (${ago(r.days)})`),
+      h("dt", {}, "Result"), h("dd", {}, `${t.right} of ${t.total} right`),
+      h("dt", {}, "Mark of its day"), h("dd", { translate: "no" }, markEl(t.mark)),
+      h("dt", {}, "Ticket"), h("dd", { translate: "no" }, `No. ${t.serial}`)),
+    r.days > 0 ? h("p", { class: "hint" }, `Made ${ago(r.days)}: its mark is that day's, not today's.`) : null,
+    Array.isArray(kept) && kept.includes(code) ? null : keep));
+}
+
+$("#pasteForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  check($("#code").value.trim());
+});
+addEventListener("hashchange", () => check(decodeURIComponent(location.hash.slice(1))));
+today();
+check(decodeURIComponent(location.hash.slice(1)));
