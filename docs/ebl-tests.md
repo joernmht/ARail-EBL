@@ -1,9 +1,14 @@
 # The EBL tests: Bahnsteigkarte and Führerschein
 
 Two short tests that a student passes before working in the railway operations lab (EBL), made for
-a phone and mostly pictures to tap ([#304](https://github.com/joernmht/ARail-EBL/issues/304),
+a phone and built on **the lab's own photos** ([#304](https://github.com/joernmht/ARail-EBL/issues/304),
 [#305](https://github.com/joernmht/ARail-EBL/issues/305)). Passing gives a ticket with a QR code that
 the lab staff check before the exercise ([#306](https://github.com/joernmht/ARail-EBL/issues/306)).
+
+**A proof of concept.** The tests ask about the lab, not about railways in general: where on the
+layout a photo was taken, what is to be seen there, and the control table of the station the
+students work. Today they use the 126 photos of the survey of 9 October 2026; every photo added to
+the lab's photo map is one more question ([Adding photos](#adding-photos)).
 
 - **The tests**: `game/exam/` ([open them](https://joernmht.github.io/ARail-EBL/game/exam/)), also in
   the game's menu under *Games → EBL tests*.
@@ -13,30 +18,23 @@ the lab staff check before the exercise ([#306](https://github.com/joernmht/ARai
 
 | | EBL Bahnsteigkarte (platform ticket) | EBL Führerschein (licence) |
 | --- | --- | --- |
-| Before | the first exercise in the lab | working the panel |
-| Topics, questions drawn | stations and lines 4, control technology 3, basic elements 3, train types 2 | control table 5, signals 6, signalling rules 5, when something fails 4 |
-| To pass | 10 of 12 (80 %) | 17 of 20 (85 %) |
+| Before | the first exercise in the lab | working the panel of Bf Neustadt |
+| Topics, questions drawn | where on the layout 8, in the lab 2 | control table 6, in the lab 2 |
+| To pass | 8 of 10 (80 %) | 7 of 8 (85 %) |
 | Opens | always | with a Bahnsteigkarte kept on the device, in the name typed |
 
 What each asks about:
 
-- **Bahnsteigkarte.** Where the stations are and how they connect (Bf Neustadt between Bergheim and
-  Talsee, its tracks G1 to G3 and platforms, Waldhof and the RB 30, the staging yard, the light rail
-  along the windows, the container terminal, the scale); the control technology (mechanical, relay
-  and electronic interlockings, how a route is set, what the panel's colours mean, who works the
-  interlocking, what it checks); the basic elements (points, buffer stops, level crossings,
-  balises, axle counters, the overhead line, a route, an island platform); the train types
-  (intercity, Regional-Express, multiple units electric and diesel, freight trains and their
-  wagons).
-- **Führerschein.** The control table of Bf Neustadt (which route is lit, the points of a route and
-  their positions, an empty cell, its speed, which routes can be set together, where a route
-  starts); every signal (Hp 0 to Hp 2 as lights and as semaphores, Vr 0 and Vr 1, Ks 1, Ks 1
-  flashing, Ks 2, Zs 1, Zs 7, Sh 0, Sh 1, Zs 3 and Zs 3v, Lf 6 and Lf 7, Sh 2, Ra 12): a picture and
-  what it tells, or a name and its picture; the rules (a route released behind the train, a locked
-  point, flank protection, the overlap, the dispatching rule and the waiting time, a closed track,
-  what is reported); and what to do when something fails (a signal that stays at stop and Zs 1, the
-  repair team and the closure, a section shown occupied, a point without its end position, a
-  signal passed at stop, an obstacle on the track).
+- **Bahnsteigkarte.** A photo of the layout: *where was it taken?* Neustadt, Waldhof (south, north
+  and the goods yard), Adorf and the test track, the corner by Hp Papiermühle, the left end with
+  Bk Klausenburg and Bk Feldberg, the door and the swing bridge, the curve at the Neustadt end. And
+  what is to be seen in the lab: the sign of Hp Papiermühle (what a Haltepunkt is), the left end
+  (what a Blockstelle is), the gantry crane at Neustadt, the markers on the hybrid container train.
+- **Führerschein.** The control table of Bf Neustadt, as the signaller's game has it (which route is
+  lit, the points of a route and their positions, an empty cell, its speed, which routes can be set
+  together, where a route starts), and the lab around the student: the full-size signal in the
+  corner by Hp Papiermühle, the screens with the statistics of the lab's operation, Bf Neustadt on
+  the table and how it is worked in the game.
 
 ## How a test is played
 
@@ -53,48 +51,66 @@ answer given cannot be taken back. On a keyboard, 1 to 5 choose an option and En
 ## Where the questions come from
 
 The pool of a test is its **bank**, written by hand (`web/game/exam/bahnsteigkarte.json`,
-`web/game/exam/fuehrerschein.json`), and questions **made from data** in
-`web/arail/game/exam.js`:
+`web/game/exam/fuehrerschein.json`), and questions **made from data** in `web/arail/game/exam.js`:
 
-- from the station of the signaller's game (`STATION` of `web/arail/game/signaller.js`): its tracks,
-  platforms, signals and route table. When the station changes, these questions change with it.
-- from the catalogue of signals (`SIGNALS`): their names, German names and what they tell the
-  driver, after the German signalling rules (Ril 301), simplified for teaching. Signals that tell
-  the same (Ks 2 and Vr 0, Hp 1 and Ks 1, Hp 0 and Sh 0) are never the wrong answer for each other
-  (`SIGNAL_TWINS`).
+- from the **lab's photo map** (`web/lab-map/data.json`, the photos and where each was taken, made by
+  the survey): every survey photo asks *where on the layout was this photo taken?* The right answer
+  is its part of the layout; the wrong ones are other parts that do not share its first word (never
+  *Adorf* against *Adorf east and test track*).
+- from the station of the signaller's game (`STATION` of `web/arail/game/signaller.js`): its route
+  table. When the station changes, these questions change with it.
 
-A question of a bank:
+A question of a bank, on a photo of the photo map:
 
 ```json
 {
-  "id": "b-el-points", "topic": "elements",
-  "text": "What is shown?",
-  "picture": { "kind": "element", "show": "points" },
-  "options": ["Points (a switch, Weiche)", "A level crossing", "A buffer stop", "A crossing of two tracks without moving parts"],
+  "id": "b-crane", "topic": "lab",
+  "text": "What is the orange frame across the tracks at Neustadt?",
+  "picture": { "kind": "photo", "photo": "132513", "mark": [0.43, 0.84, 0.11] },
+  "options": ["A gantry crane that loads containers between trains and trucks", "A signal bridge", "A footbridge for passengers", "The support of the overhead line"],
   "answer": 0,
-  "why": "Points lead a train from one track onto one of two: their blades move to straight (+) or diverging (−).",
-  "source": "web/arail/game/signaller.js"
+  "why": "The container terminal at Neustadt: a gantry crane over the loading tracks moves containers between trains, trucks and the yard.",
+  "source": "web/layouts/ebl-neustadt.json"
 }
 ```
 
 - `topic`: one of the test's topics. `answer`: the index of the right option (the options are
   shuffled when a test is drawn). `why`: shown after the answer, and in the review.
-- `options` are texts, or `{ "picture": {…}, "text": "…" }` for a choice between pictures (the text
-  is shown only in the review: a picture is named for screen readers by what it shows, never by its
-  name, which would be the answer).
-- `picture`: `signal` (`signal`: an id of `SIGNALS`), `station` (`highlight`: a `route`, `track`,
-  `signal` or `point`; `labels`: `none`, `tracks`, `signals`, `platforms` or `all`), `table`
-  (`route`, `hide`: a point whose cell is left empty), `train`, `element`, `panel`, `interlocking`
-  (`show`: one of `PICTURES`).
-- `source`: where the fact comes from in this repository. **Questions on the lab come from what
-  ARail knows of it** (its layouts and guides), not from the lab's own documents: the lab staff
-  should read the banks and correct or add what the lab teaches.
+- `picture`: `photo` (`photo`: the id of a photo in the photo map; `mark`: `[x, y, r]`, a ring round
+  what the question is about, as shares of the photo's width and height), `station` (the plan of
+  Bf Neustadt; `highlight`: a `route`, `track`, `signal` or `point`; `labels`: `none`, `tracks`,
+  `signals`, `platforms` or `all`), `table` (a row of its control table; `hide`: a point's cell or
+  `kmh`, left empty).
+- `options` are texts, or `{ "picture": {…}, "text": "…" }` for a choice between pictures (two photos
+  to tell apart, say); the text is shown in the review only.
+- `not_where` (of a bank): photos that make no *where* question. 131740 was taken from Adorf but shows
+  the sign of Hp Papiermühle: a student who reads the sign would be marked wrong.
+- `source`: where the fact comes from in this repository.
 
-`tests/js/game-exam.test.js` checks the banks with `validateBank` (known topics and pictures, two to
-five options, the answer among them, a reason, every id once, at least twice as many questions in a
-topic as a test draws from it), that the made questions say what the route table says, that a test
-is drawn by its seed with the topics' counts, that knowing the answers passes, that one slip more
-than allowed fails and that guessing passes almost never (at most once in 300 tests).
+`tests/js/game-exam.test.js` checks the banks with `validateBank` (known topics, every photo in the
+photo map, a ring inside its photo, two to five options, the answer among them, a reason, every id
+once, at least twice as many questions in a topic as a test draws from it), that every survey photo
+makes its question, that the route table's questions say what the table says, that a test is drawn by
+its seed, that knowing the answers passes, that one slip more than allowed fails and that guessing
+passes almost never (at most once in 300 tests).
+
+## Adding photos
+
+The tests grow with the photos; the lab adds them, nobody needs to write code:
+
+1. **A photo of the layout**: add it to the photo map (`web/lab-map/photos/` and its entry in
+   `web/lab-map/data.json` with its `place`, as the survey writes them). It is a *where* question at
+   once. If it shows another place's sign, put its id in the bank's `not_where`.
+2. **A question about what is in a photo** (a signal, a panel, a desk, a sign, a procedure): add it
+   to a bank with `"picture": { "kind": "photo", "photo": "<id>", "mark": [x, y, r] }`. Find `x` and
+   `y` as shares of the photo's width and height (0.5, 0.5 is its middle) and `r` as a share of its
+   width. Write `why` so that it teaches; name the `source`.
+3. A topic draws only when it has at least twice as many questions as it draws: with more photos of
+   the workplaces, the Führerschein can draw more of *In the lab* (`count` in `EXAMS`).
+
+What the lab knows best, and ARail does not, belongs in the banks: the lab's own control tables,
+the panels and desks of its interlockings, its rules for a session. Photos of these, with questions
+from the lab's staff, turn this proof of concept into the lab's Führerschein.
 
 ## The tickets
 

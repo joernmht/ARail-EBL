@@ -38,15 +38,15 @@ test("the Bahnsteigkarte: tapped through, passed, a ticket whose QR code opens a
   // the Führerschein is locked without a Bahnsteigkarte
   await expect(page.locator(".exam-test.kind-F")).toContainText("First pass the EBL Bahnsteigkarte");
   await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
-  await expect(page.locator("#qCount")).toHaveText("Question 1 of 12");
+  await expect(page.locator("#qCount")).toHaveText("Question 1 of 10");
   // no question's options are wider than the phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await play(page, [3]);
   await expect(page.locator("#rTitle")).toHaveText("Passed");
-  await expect(page.locator("#rLead")).toContainText("11 of 12 right");
+  await expect(page.locator("#rLead")).toContainText("9 of 10 right");
   await expect(page.locator("#rReview")).toBeVisible();
   const card = page.locator(".ticket");
-  await expect(card).toHaveAttribute("aria-label", /EBL Bahnsteigkarte of Lerche Sperling, .*11 of 12 right/);
+  await expect(card).toHaveAttribute("aria-label", /EBL Bahnsteigkarte of Lerche Sperling, .*9 of 10 right/);
   const href = await page.getByRole("link", { name: "Open the check" }).getAttribute("href");
   expect(href).toMatch(/\/game\/exam\/check\/#[\w-]+\.[A-Z2-9]{16}$/);
 
@@ -82,7 +82,7 @@ test("failing shows what to look at again and offers another try; passing opens 
   await play(page);
   await expect(page.locator("#rTitle")).toHaveText("Passed");
   await page.getByRole("button", { name: /On to the/ }).tap();
-  await expect(page.locator("#qCount")).toHaveText("Question 1 of 20");
+  await expect(page.locator("#qCount")).toHaveText("Question 1 of 8");
   await play(page);
   await expect(page.locator(".ticket")).toHaveAttribute("aria-label", /EBL Führerschein of Lerche Sperling/);
   await page.getByRole("button", { name: "Back to the tests" }).tap();
@@ -124,29 +124,33 @@ test("a Bahnsteigkarte opened on the check page can be kept, and opens the Führ
   expect(await page.evaluate(() => localStorage.getItem("arail.exam.current"))).toBeNull();
 });
 
-test("every picture the tests can show is drawn, and the table's row says its cells but not the hidden one", async ({ page }) => {
+test("every kind of picture is drawn: the lab's photos load, a ring sits on its spot, the table's row says its cells but not the hidden one", async ({ page }) => {
   await page.goto(PAGE);
+  await page.waitForFunction(() => window.__exam?.ready);
   const r = await page.evaluate(async () => {
-    const { ALL_PICTURES, picture } = await import("/game/exam/pictures.js");
-    const { SIGNALS, PICTURES } = await import("/arail/game/exam.js");
-    const drawn = ALL_PICTURES.map((p) => {
+    const { allPictures, picture } = await import("/game/exam/pictures.js");
+    const drawn = [];
+    for (const p of allPictures(window.__exam.labMap)) {
       const el = picture(p);
       document.body.append(el);
-      const box = el.getBBox();
-      return { p, label: el.getAttribute("aria-label"), parts: el.querySelectorAll("*").length, w: box.width };
-    });
-    // every signal and picture the banks may name is among them
-    const missing = [...Object.keys(SIGNALS).filter((id) => !ALL_PICTURES.some((p) => p.signal === id)),
-      ...Object.entries(PICTURES).flatMap(([kind, shows]) => shows.filter((show) => !ALL_PICTURES.some((p) => p.kind === kind && p.show === show)))];
+      const img = el.querySelector("img");
+      if (img) await img.decode();
+      const box = el.getBoundingClientRect();
+      drawn.push({ p, label: el.getAttribute("aria-label"), w: box.width, h: box.height, loaded: img ? img.naturalWidth : null, ring: !!el.querySelector(".photo-ring") });
+    }
     const cell = picture({ kind: "table", route: "N2-T", hide: "W5" }).getAttribute("aria-label");
     const speed = picture({ kind: "table", route: "A-G1", hide: "kmh" });
-    return { drawn, missing, cell, speedLabel: speed.getAttribute("aria-label"), speedText: speed.textContent };
+    return { drawn, cell, speedLabel: speed.getAttribute("aria-label"), speedText: speed.textContent };
   });
-  expect(r.missing).toEqual([]);
+  expect(r.drawn.some((d) => d.p.kind === "photo")).toBe(true);
   for (const d of r.drawn) {
     expect(d.label, JSON.stringify(d.p)).toBeTruthy();
-    expect(d.parts, JSON.stringify(d.p)).toBeGreaterThan(1);
     expect(d.w, JSON.stringify(d.p)).toBeGreaterThan(20);
+    expect(d.h, JSON.stringify(d.p)).toBeGreaterThan(20);
+    if (d.p.kind === "photo") {
+      expect(d.loaded, d.p.photo).toBeGreaterThan(100);
+      expect(d.ring).toBe(true);
+    }
   }
   expect(r.cell).toContain("W6 plus, straight");
   expect(r.cell).toContain("W4 minus, diverging");
@@ -175,14 +179,14 @@ test("a pass on a page that cannot sign is kept apart, survives a new test, and 
   await page.getByRole("button", { name: "Back to the tests" }).tap();
   await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
   await page.waitForFunction(() => window.__exam.test && !document.querySelector("#quiz").hidden);
-  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("arail.exam.pending")))).toMatchObject({ exam: "bahnsteigkarte", name: "Lerche Sperling", right: 12, total: 12 });
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("arail.exam.pending")))).toMatchObject({ exam: "bahnsteigkarte", name: "Lerche Sperling", right: 10, total: 10 });
   await page.goto("/game/exam/check/#nothing.ABCDEFGHJKLMNPQR");
   await expect(page.locator(".check-verdict")).toContainText("Cannot check here");
   // the page served securely again: the kept pass becomes its ticket
   await page.evaluate(() => sessionStorage.removeItem("nosubtle"));
   await page.goto(PAGE);
   await page.waitForFunction(() => window.__exam?.ready);
-  await expect(page.locator(".ticket")).toHaveAttribute("aria-label", /EBL Bahnsteigkarte of Lerche Sperling, .*12 of 12 right/);
+  await expect(page.locator(".ticket")).toHaveAttribute("aria-label", /EBL Bahnsteigkarte of Lerche Sperling, .*10 of 10 right/);
   expect(await page.evaluate(() => localStorage.getItem("arail.exam.pending"))).toBeNull();
 });
 

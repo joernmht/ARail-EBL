@@ -1,8 +1,8 @@
 /* The EBL tests (game/exam/) and the check of their tickets (game/exam/check/): made for a phone first,
-   one column, big buttons to tap; wider screens get the tests side by side. The pictures stand on the
-   board's Dunkelblau in light and dark mode, as the signaller's panel does, so that the lights of the
-   signals read the same in both. The signal lamps are the colours of real signals. */
-.exam-page { --lamp-red: #ff667e; --lamp-green: #3ed37a; --lamp-yellow: #ffc700; --lamp-white: #ffffff; --lamp-off: #2a3550; }
+   one column, big buttons to tap; wider screens get the tests side by side. The lab's photos fill the
+   width; the plan and the control table stand on the board's Dunkelblau in light and dark mode, as the
+   signaller's panel does. The signal lamps are the colours of real signals. */
+.exam-page { --lamp-red: #ff667e; --lamp-green: #3ed37a; --lamp-yellow: #ffc700; }
 .exam-wrap { max-width: 760px; padding-block: 16px 28px; }
 .exam-screen { display: grid; gap: 14px; }
 .exam-screen[hidden] { display: none; }
@@ -79,84 +79,28 @@
 .exam-ticket:empty { display: none; }
 .exam-ticket .hint { text-align: center; max-width: 46ch; }
 
-/* the pictures */
+/* the pictures: a photo of the lab with its ring; the plan and the control table on the board's blue */
 .pic { display: block; height: auto; overflow: visible; }
+.pic.photo { position: relative; width: fit-content; max-width: 100%; margin-inline: auto; line-height: 0; overflow: hidden; border-radius: 6px; }
+.pic.photo img { display: block; max-width: 100%; max-height: 52vh; width: auto; height: auto; }
+.exam-pic.small .pic.photo img { max-height: 180px; }
+.exam-pic:has(.photo) { padding: 0; background: none; }
+.photo-ring { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 4px solid var(--task); box-shadow: 0 0 0 3px rgba(0, 20, 80, .7), inset 0 0 0 2px rgba(0, 20, 80, .7); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .photo-ring { animation: exam-ring 1.4s ease-in-out infinite alternate; } }
+@keyframes exam-ring { to { border-color: var(--warn); } }
 .pic text { font-family: var(--font); fill: var(--board-text); }
 .pic .label { font-size: 24px; font-weight: 700; }
 .pic .label.small { font-size: 21px; }
 .pic .label.muted { fill: var(--board-muted); font-weight: 600; font-size: 18px; }
 .pic .label.on { fill: var(--overlay-ok); }
 .pic .sec { stroke: var(--board-muted); stroke-width: 6; stroke-linecap: round; }
-.pic .sec.lit, .pic .sec.locked { stroke: var(--overlay-ok); stroke-width: 9; }
-.pic .sec.occupied { stroke: var(--lamp-red); stroke-width: 9; }
-.pic .sec.closed { stroke: var(--overlay-warn); stroke-dasharray: 10 6; stroke-width: 7; }
-.pic .sec.thin { stroke-width: 4; }
+.pic .sec.lit { stroke: var(--overlay-ok); stroke-width: 9; }
 .pic .ring { fill: none; stroke: var(--overlay-ok); stroke-width: 3; }
 .pic .platform { fill: var(--board-2); stroke: var(--board-line); }
 .pic .mast { stroke: var(--board-muted); stroke-width: 5; stroke-linecap: round; }
-.pic .mast.form { stroke-width: 7; }
-.pic .plate { fill: var(--lamp-white); stroke: var(--lamp-red); stroke-width: 3; }
-.pic .screen { fill: #000000; stroke: var(--board-line); stroke-width: 2; }
 .pic .lamp { stroke: #000000; stroke-width: 1; }
-.pic .lamp.off { fill: var(--lamp-off); }
 .pic .lamp.red { fill: var(--lamp-red); }
 .pic .lamp.green { fill: var(--lamp-green); }
-.pic .lamp.yellow { fill: var(--lamp-yellow); }
-.pic .lamp.white { fill: var(--lamp-white); }
-.pic .rays line { stroke: var(--lamp-green); stroke-width: 2.5; stroke-linecap: round; }
-@media (prefers-reduced-motion: no-preference) { .pic .lamp.flash, .pic .rays { animation: exam-flash 1s steps(2, jump-none) infinite; } }
-@keyframes exam-flash { 50% { opacity: .15; } }
-.pic .digit { font-size: 28px; font-weight: 800; font-family: var(--mono); }
-.pic .digit.white { fill: var(--lamp-white); }
-.pic .digit.yellow { fill: var(--lamp-yellow); }
-.pic .board { stroke: #000000; stroke-width: 4; }
-.pic .board.white { fill: #ffffff; }
-.pic .board.yellow { fill: var(--lamp-yellow); }
-.pic .board.red { fill: #D20F41; stroke: #ffffff; stroke-width: 5; }
-.pic .board-digit { fill: #000000; font-size: 44px; font-weight: 800; }
-.pic .stripe.red { fill: #D20F41; }
-.pic .stripe.white { fill: #ffffff; }
-.pic .finial { fill: var(--board-muted); }
-.pic .arm { fill: #ffffff; stroke: #D20F41; stroke-width: 3; }
-.pic .arm-band { fill: #D20F41; }
-.pic .arm-disc { fill: #ffffff; stroke: #D20F41; stroke-width: 5; }
-.pic .arm-hub { fill: var(--board-muted); }
-.pic .rail { stroke: var(--board-text); stroke-width: 4; fill: none; stroke-linecap: round; }
-.pic .blade { stroke: var(--overlay-ok); stroke-width: 5; stroke-linecap: round; }
-.pic .sleeper { fill: var(--board-2); stroke: var(--board-line); }
-.pic .motor, .pic .box-hut { fill: var(--board-line); stroke: var(--board-muted); }
-.pic .steel { fill: none; stroke: var(--board-muted); stroke-width: 6; }
-.pic .beam { fill: var(--board-line); stroke: var(--board-muted); stroke-width: 2; }
-.pic .buffer { fill: var(--board-muted); }
-.pic .road { fill: var(--board-2); }
-.pic .balise { fill: var(--lamp-yellow); stroke: #000000; stroke-width: 2; }
-.pic .sensor { fill: var(--overlay-ok); stroke: #000000; stroke-width: 2; }
-.pic .wheel { fill: var(--board-2); stroke: var(--board-text); stroke-width: 2.5; }
-.pic .wheel.big { fill: none; stroke-width: 4; }
-.pic .arrow { fill: none; stroke: var(--board-muted); stroke-width: 3; }
-.pic .person { fill: var(--board-text); }
-.pic .wire { fill: none; stroke: var(--board-text); stroke-width: 2; }
-.pic .wire.thin { stroke-width: 1; }
-.pic .body { fill: var(--board-line); stroke: var(--board-text); stroke-width: 2; }
-.pic .body.loco { fill: #D20F41; }
-.pic .window { fill: var(--board); }
-.pic .panto { fill: none; stroke: var(--board-text); stroke-width: 2.5; }
-.pic .exhaust { fill: var(--board-text); }
-.pic .frame { fill: var(--board-muted); }
-.pic .box.c1 { fill: var(--overlay-ok); stroke: #000000; }
-.pic .box.c2 { fill: var(--overlay-warn); stroke: #000000; }
-.pic .tank { fill: var(--board-muted); stroke: var(--board-text); stroke-width: 2; }
-.pic .dome { fill: var(--board-text); }
-.pic .open { fill: var(--board-line); stroke: var(--board-text); stroke-width: 2; }
-.pic .load { fill: var(--board-muted); }
-.pic .covered { fill: var(--board-line); stroke: var(--board-text); stroke-width: 2; }
-.pic .seam { stroke: var(--board-text); stroke-width: 1.5; }
-.pic .desk, .pic .frame-box { fill: var(--board-2); stroke: var(--board-line); stroke-width: 2; }
-.pic .button { fill: var(--board-muted); stroke: #000000; }
-.pic .lever { stroke: var(--board-muted); stroke-width: 6; stroke-linecap: round; }
-.pic .handle.h0 { fill: #D20F41; } .pic .handle.h1 { fill: #00008C; stroke: var(--board-text); } .pic .handle.h2 { fill: var(--lamp-white); }
-.pic .monitor { fill: #000000; stroke: var(--board-muted); stroke-width: 3; }
-.pic .keyboard, .pic .mouse { fill: var(--board-line); stroke: var(--board-muted); }
 .pic .table-bg { fill: var(--board-2); stroke: var(--board-line); }
 .pic .th { font-size: 17px; font-weight: 700; fill: var(--board-muted); }
 .pic .td { font-size: 24px; font-weight: 800; font-family: var(--mono); }

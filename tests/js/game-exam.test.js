@@ -1,5 +1,6 @@
 // The EBL tests (arail/game/exam.js), their tickets (arail/game/ticket.js) and the QR code encoder
-// (arail/core/qr.js): the banks are sound, a test is drawn by its seed with the right mix of topics,
+// (arail/core/qr.js): the banks are sound and their photos are in the lab's photo map, every survey
+// photo asks where it was taken, a test is drawn by its seed with the right mix of topics,
 // knowing the answers passes and guessing does not, a ticket checks only as it was signed, and a QR
 // code read back from its modules gives the text it was made of.
 import assert from "node:assert/strict";
@@ -9,16 +10,39 @@ import { join } from "node:path";
 
 import { qrEncode, qrPath } from "../../web/arail/core/qr.js";
 import { createRng } from "../../web/arail/core/math.js";
-import { EXAMS, SIGNALS, compatible, drawTest, passMark, poolOf, scoreTest, signalQuestions, stationQuestions, validateBank } from "../../web/arail/game/exam.js";
+import { EXAMS, compatible, drawTest, passMark, photoQuestions, pictureProblem, poolOf, scoreTest, stationQuestions, validateBank } from "../../web/arail/game/exam.js";
 import { STATION } from "../../web/arail/game/signaller.js";
 import { checkTicket, cleanName, dayMark, daysBetween, fromBase64Url, issueTicket, toBase64Url } from "../../web/arail/game/ticket.js";
 import { ROOT } from "./helpers.js";
 
 const bank = (id) => JSON.parse(readFileSync(join(ROOT, "web/game/exam", EXAMS[id].bank), "utf8"));
-const optionText = (o) => (typeof o === "string" ? o : o.text);
+const LAB = JSON.parse(readFileSync(join(ROOT, "web/lab-map/data.json"), "utf8"));
 
-test("the banks and the questions made from data are sound", () => {
-  for (const id of Object.keys(EXAMS)) assert.deepEqual(validateBank(bank(id), id), [], id);
+test("the banks and the questions made from data are sound; every photo is in the lab's photo map", () => {
+  for (const id of Object.keys(EXAMS)) assert.deepEqual(validateBank(bank(id), id, LAB), [], id);
+  assert.match(pictureProblem({ kind: "photo", photo: "nope" }, LAB), /no photo nope/);
+  assert.match(pictureProblem({ kind: "photo", photo: "132504", mark: [0.5, 2, 0.1] }, LAB), /a mark/);
+  assert.equal(pictureProblem({ kind: "photo", photo: "132504", mark: [0.5, 0.5, 0.1] }, LAB), null);
+  for (const p of LAB.photos) {
+    const file = join(ROOT, "web/lab-map", p.image);
+    assert.ok(readFileSync(file).length, file);
+  }
+});
+
+test("every survey photo asks where on the layout it was taken; a photo added to the map is a question", () => {
+  const qs = photoQuestions(LAB), survey = LAB.photos.filter((p) => /^\d+$/.test(p.id));
+  assert.equal(qs.length, survey.length);
+  const first = (s) => s.split(/[\s:,]/)[0];
+  for (const q of qs) {
+    const ph = LAB.photos.find((p) => p.id === q.picture.photo);
+    assert.equal(q.options[0], ph.place);
+    assert.ok(q.options.length >= 3);
+    for (const o of q.options.slice(1)) assert.notEqual(first(o), first(ph.place), `${q.id}: ${o} is too close to ${ph.place}`);
+  }
+  const more = { photos: [...LAB.photos, { id: "999999", place: "Neustadt", image: "photos/131720.jpg" }] };
+  assert.equal(photoQuestions(more).length, qs.length + 1);
+  // a photo a bank keeps out of the "where" questions (it shows another place's sign)
+  assert.ok(!poolOf("bahnsteigkarte", bank("bahnsteigkarte"), LAB).some((q) => q.id === "photo-where-131740"));
 });
 
 test("every question of a bank names where its facts come from, and the file exists", () => {
@@ -45,27 +69,16 @@ test("the made questions say what the station's route table says", () => {
       for (const o of together.options.slice(1)) assert.ok(!compatible(r, byName(o)), `${r.id}: ${o} conflicts`);
     }
   }
-  // G1 has no exit towards Bergheim (no P1)
-  assert.equal(qs.find((q) => q.id === "gen-no-west").options[0], "G1");
-});
-
-test("a signal's meaning is never offered as a wrong answer for a signal that means the same", () => {
-  for (const q of signalQuestions().filter((x) => x.id.startsWith("sig-what-"))) {
-    const id = q.id.slice("sig-what-".length);
-    for (const o of q.options.slice(1)) assert.notEqual(o, SIGNALS[id].meaning, q.id);
-    if (id === "ks2") assert.ok(!q.options.includes(SIGNALS.vr0.meaning), "Ks 2 tells what Vr 0 tells");
-    if (id === "hp1") assert.ok(!q.options.includes(SIGNALS.ks1.meaning), "Ks 1 tells what Hp 1 tells");
-  }
 });
 
 test("a test is drawn by its seed: the topics' counts, shuffled options, the answer moved with them", () => {
   for (const id of Object.keys(EXAMS)) {
-    const b = bank(id), a = drawTest(id, b, 7), again = drawTest(id, b, 7), other = drawTest(id, b, 8);
+    const b = bank(id), a = drawTest(id, b, 7, LAB), again = drawTest(id, b, 7, LAB), other = drawTest(id, b, 8, LAB);
     assert.deepEqual(a, again);
     assert.notDeepEqual(a.questions.map((q) => q.id), other.questions.map((q) => q.id));
     for (const t of EXAMS[id].topics) assert.equal(a.questions.filter((q) => q.topic === t.id).length, t.count, `${id} ${t.id}`);
     assert.equal(new Set(a.questions.map((q) => q.id)).size, a.questions.length, "no question twice");
-    const pool = new Map(poolOf(id, b).map((q) => [q.id, q]));
+    const pool = new Map(poolOf(id, b, LAB).map((q) => [q.id, q]));
     for (const q of a.questions) {
       const orig = pool.get(q.id);
       assert.deepEqual(q.options[q.answer], orig.options[orig.answer ?? 0], `${q.id}: the answer moved with its option`);
@@ -75,7 +88,7 @@ test("a test is drawn by its seed: the topics' counts, shuffled options, the ans
 
 test("the right answer is not always in the same place", () => {
   const places = new Set();
-  for (let seed = 1; seed < 30; seed++) for (const q of drawTest("bahnsteigkarte", bank("bahnsteigkarte"), seed).questions) places.add(q.answer);
+  for (let seed = 1; seed < 30; seed++) for (const q of drawTest("bahnsteigkarte", bank("bahnsteigkarte"), seed, LAB).questions) places.add(q.answer);
   assert.ok(places.size >= 3);
 });
 
@@ -84,7 +97,7 @@ test("whoever knows the answers passes; guessing does not; one slip too many fai
     const b = bank(id);
     let guessed = 0;
     for (let seed = 1; seed <= 300; seed++) {
-      const t = drawTest(id, b, seed), rng = createRng(seed * 31);
+      const t = drawTest(id, b, seed, LAB), rng = createRng(seed * 31);
       assert.equal(scoreTest(t, t.questions.map((q) => q.answer)).passed, true);
       if (scoreTest(t, t.questions.map((q) => rng.int(q.options.length))).passed) guessed++;
       const need = passMark(id, t.questions.length), wrongN = t.questions.length - need + 1;
@@ -93,8 +106,8 @@ test("whoever knows the answers passes; guessing does not; one slip too many fai
     }
     assert.ok(guessed <= 1, `${id}: guessing passed ${guessed} of 300`);
   }
-  assert.equal(passMark("bahnsteigkarte", 12), 10);
-  assert.equal(passMark("fuehrerschein", 20), 17);
+  assert.equal(passMark("bahnsteigkarte", 10), 8);
+  assert.equal(passMark("fuehrerschein", 8), 7);
 });
 
 test("a ticket checks as it was signed; a changed name, date or result does not", async () => {

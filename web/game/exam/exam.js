@@ -12,7 +12,10 @@ import { base32, checkTicket, cleanName, issueTicket, localDate } from "../../ar
 import { $, h, mount, storage } from "../../app/ui.js";
 import { checkUrl, dateText, savePng, ticketCard } from "./card.js";
 import { CURRENT_KEY, NAME_KEY, PENDING_KEY, TICKETS_KEY } from "./keys.js";
-import { picture } from "./pictures.js";
+import { picture, usePhotos } from "./pictures.js";
+
+/** The lab's photo map: its photos with where on the layout each was taken (the "where" questions). */
+const LAB_MAP = "../../lab-map/data.json";
 
 
 /** Whether the page may sign and check tickets: Web Crypto's subtle part exists only on a secure page (https, localhost). */
@@ -41,6 +44,8 @@ class ExamPage {
   }
 
   async init() {
+    this.labMap = await fetch(LAB_MAP).then((r) => r.json()).catch(() => ({ photos: [] }));
+    usePhotos(this.labMap);
     await this.loadTickets();
     if (await this.signPending()) {
       this.ready = true;
@@ -187,7 +192,7 @@ class ExamPage {
   }
 
   async resume(cur) {
-    this.test = drawTest(cur.exam, await this.bank(cur.exam), cur.seed);
+    this.test = drawTest(cur.exam, await this.bank(cur.exam), cur.seed, this.labMap);
     this.answers = Array.isArray(cur.answers) ? cur.answers.slice(0, this.test.questions.length) : [];
     this.at = Math.min(cur.at ?? 0, this.test.questions.length - 1);
     this.taker = cur.name ?? this.name();
