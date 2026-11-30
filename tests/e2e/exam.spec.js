@@ -117,3 +117,48 @@ test("a Bahnsteigkarte opened on the check page can be kept, and opens the Führ
   await page.waitForFunction(() => window.__exam?.ready);
   await expect(page.locator(".exam-test.kind-F").getByRole("button", { name: "Start" })).toBeVisible();
 });
+
+test("every picture the tests can show is drawn, and the table's row says its cells but not the hidden one", async ({ page }) => {
+  await page.goto(PAGE);
+  const r = await page.evaluate(async () => {
+    const { ALL_PICTURES, picture } = await import("/game/exam/pictures.js");
+    const { SIGNALS, PICTURES } = await import("/arail/game/exam.js");
+    const drawn = ALL_PICTURES.map((p) => {
+      const el = picture(p);
+      document.body.append(el);
+      const box = el.getBBox();
+      return { p, label: el.getAttribute("aria-label"), parts: el.querySelectorAll("*").length, w: box.width };
+    });
+    // every signal and picture the banks may name is among them
+    const missing = [...Object.keys(SIGNALS).filter((id) => !ALL_PICTURES.some((p) => p.signal === id)),
+      ...Object.entries(PICTURES).flatMap(([kind, shows]) => shows.filter((show) => !ALL_PICTURES.some((p) => p.kind === kind && p.show === show)))];
+    const cell = picture({ kind: "table", route: "N2-T", hide: "W5" }).getAttribute("aria-label");
+    const speed = picture({ kind: "table", route: "A-G1", hide: "kmh" });
+    return { drawn, missing, cell, speedLabel: speed.getAttribute("aria-label"), speedText: speed.textContent };
+  });
+  expect(r.missing).toEqual([]);
+  for (const d of r.drawn) {
+    expect(d.label, JSON.stringify(d.p)).toBeTruthy();
+    expect(d.parts, JSON.stringify(d.p)).toBeGreaterThan(1);
+    expect(d.w, JSON.stringify(d.p)).toBeGreaterThan(20);
+  }
+  expect(r.cell).toContain("W6 plus, straight");
+  expect(r.cell).toContain("W4 minus, diverging");
+  expect(r.cell).toContain("W5 empty");
+  expect(r.cell).not.toMatch(/W5 (plus|minus)/);
+  expect(r.speedLabel).toContain("speed empty");
+  expect(r.speedText).not.toContain("100");
+});
+
+test("a pass on a page that cannot sign keeps the result and says why, instead of losing it", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(globalThis.crypto, "subtle", { value: undefined }));
+  await open(page);
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await play(page);
+  await expect(page.locator("#rTitle")).toHaveText("Passed");
+  await expect(page.locator(".exam-error")).toContainText("Your ticket could not be made");
+  await expect(page.locator(".exam-error")).toContainText("https");
+  expect(await page.evaluate(() => localStorage.getItem("arail.exam.current"))).not.toBeNull();
+  await page.goto("/game/exam/check/#nothing.ABCDEFGHJKLMNPQR");
+  await expect(page.locator(".check-verdict")).toContainText("Cannot check here");
+});

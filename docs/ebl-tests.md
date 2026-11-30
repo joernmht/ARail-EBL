@@ -121,7 +121,9 @@ name or date and a ticket made up by hand, which is what the tests need; it does
 who reads the source and signs a ticket of their own. A lab that wants tickets only it can check
 changes `KEY_PARTS` in its copy of the site: its tickets then check only there. Everything runs in
 the browser; nothing is sent anywhere. Web Crypto needs a secure page: the published site
-(https) or `localhost`.
+(https) or `localhost`. On a page served over plain http (a lab's LAN address) the tests run, but a
+ticket cannot be signed: the page says so and keeps the passed test on the device, so that its ticket
+is made once the tests are opened over https; the check page says it cannot check there.
 
 The QR code is made by ARail's own encoder (`web/arail/core/qr.js`, byte mode, level M), without a
 library; its test reads every code back from its modules and checks each block's Reed–Solomon

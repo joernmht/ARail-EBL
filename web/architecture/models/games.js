@@ -946,7 +946,7 @@ export const GAMES = [
       {
         name: "ExamPage", file: "web/game/exam/exam.js", kind: "class", role: "The tests on a phone: home, the questions, the result with the ticket.",
         attributes: ["banks: object — the banks loaded", "test — the test drawn", "answers: number[] — the option chosen for each question", "at: number — the question shown", "tickets: object[] — the tickets kept, checked again"],
-        operations: ["init()", "bank(id)", "loadTickets()", "open(id) — the test needed before is passed", "home()", "drawTests()", "drawTickets()", "showTicket(t)", "start(id) — a new seed", "resume(cur) — the same test, its answers kept", "persist()", "drawQuestion()", "answer(i)", "next()", "leave()", "key(e)", "finish() — the score, the ticket when passed", "drawTicket(t)"],
+        operations: ["init()", "bank(id)", "loadTickets()", "open(id) — the test needed before is passed", "home()", "drawTests()", "drawTickets()", "showTicket(t)", "start(id) — a new seed", "resume(cur) — the same test, its answers kept", "persist()", "drawQuestion()", "answer(i)", "next()", "leave()", "key(e)", "finish() — the score, the ticket when passed; the test kept until its ticket is stored, and a ticket that cannot be signed (no https) said so", "drawTicket(t)"],
       },
       {
         name: "pictures", file: "web/game/exam/pictures.js", kind: "module", role: "The pictures of the tests as SVG.",
@@ -960,7 +960,7 @@ export const GAMES = [
       },
       {
         name: "check", file: "web/game/exam/check/check.js", kind: "module", role: "The check page: today's mark, the verdict on a ticket.",
-        operations: ["today()", "check(code)"],
+        operations: ["insecure() — without Web Crypto (not https) nothing is checked, and the page says so", "today()", "check(code)"],
       },
       {
         name: "keys", file: "web/game/exam/keys.js", kind: "module", role: "What the browser keeps.",

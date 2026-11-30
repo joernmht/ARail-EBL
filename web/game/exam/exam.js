@@ -15,6 +15,9 @@ import { CURRENT_KEY, NAME_KEY, TICKETS_KEY } from "./keys.js";
 import { picture } from "./pictures.js";
 
 
+/** Whether the page may sign and check tickets: Web Crypto's subtle part exists only on a secure page (https, localhost). */
+export const secure = () => !!globalThis.crypto?.subtle;
+
 /** A random number from the browser's generator (the seed of a test, a ticket's serial). */
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 
@@ -59,9 +62,12 @@ class ExamPage {
   async loadTickets() {
     const codes = storage.get(TICKETS_KEY, []);
     const out = [];
-    for (const code of Array.isArray(codes) ? codes : []) {
-      const r = await checkTicket(code, "9999-12-31");
-      if (r.ok) out.push({ ...r.ticket, code });
+    // without Web Crypto (a page not served over https) no ticket can be checked: none is known, the tests still run
+    if (secure()) {
+      for (const code of Array.isArray(codes) ? codes : []) {
+        const r = await checkTicket(code, "9999-12-31");
+        if (r.ok) out.push({ ...r.ticket, code });
+      }
     }
     this.tickets = out;
   }
@@ -223,7 +229,8 @@ class ExamPage {
 
   async finish() {
     const s = scoreTest(this.test, this.answers), exam = EXAMS[this.test.exam];
-    storage.remove(CURRENT_KEY);
+    // a test passed is kept until its ticket is stored: a ticket that cannot be made is not a pass lost
+    if (!s.passed) storage.remove(CURRENT_KEY);
     this.show("result");
     $("#rEyebrow").textContent = exam.title;
     $("#rTitle").textContent = s.passed ? "Passed" : "Not yet";
@@ -244,11 +251,19 @@ class ExamPage {
     })));
     mount($("#rTicket"));
     if (s.passed) {
-      const t = await issueTicket({ kind: exam.code, name: this.taker, date: localDate(), right: s.right, total: s.total, serial: base32(random(4)).slice(0, 6) });
-      const codes = storage.get(TICKETS_KEY, []);
-      storage.set(TICKETS_KEY, [...(Array.isArray(codes) ? codes : []), t.code]);
-      await this.loadTickets();
-      this.drawTicket({ ...t, exam: this.test.exam });
+      try {
+        const t = await issueTicket({ kind: exam.code, name: this.taker, date: localDate(), right: s.right, total: s.total, serial: base32(random(4)).slice(0, 6) });
+        const codes = storage.get(TICKETS_KEY, []);
+        storage.set(TICKETS_KEY, [...(Array.isArray(codes) ? codes : []), t.code]);
+        storage.remove(CURRENT_KEY);
+        await this.loadTickets();
+        this.drawTicket({ ...t, exam: this.test.exam });
+      } catch (e) {
+        mount($("#rTicket"), h("div", { class: "exam-card exam-error", role: "alert" },
+          h("h2", {}, "Your ticket could not be made"),
+          h("p", {}, secure() ? `The browser refused to sign it (${e?.message ?? e}).` : "This page is not opened over https, and a browser signs tickets only on a secure page."),
+          h("p", {}, "Your result is kept on this device: open the tests on the published site (https) or on localhost, and the ticket is made there.")));
+      }
     }
     const next = s.passed && exam.id === "bahnsteigkarte" ? EXAMS.fuehrerschein : null;
     mount($("#rActions"),

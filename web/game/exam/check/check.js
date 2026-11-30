@@ -16,7 +16,15 @@ const ago = (days) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days
 /** A mark of the day as a colour and a word. */
 const markEl = (m) => h("span", {}, h("span", { class: "check-swatch", style: { background: m.hex }, "aria-hidden": "true" }), `${m.colour} · ${m.word}`);
 
+/** Without Web Crypto (a page not served over https) nothing can be checked: say so. */
+function insecure() {
+  if (globalThis.crypto?.subtle) return false;
+  mount($("#verdict"), h("div", { class: "check-verdict bad" }, h("p", { class: "big" }, "Cannot check here"), h("p", {}, "This page is not opened over https: a browser checks a signature only on a secure page. Open the link on the published site.")));
+  return true;
+}
+
 async function today() {
+  if (insecure()) return;
   const date = localDate(), m = await dayMark(date), el = $("#today");
   el.style.background = m.hex;
   el.classList.toggle("on-light", m.colour === "Gelb");
@@ -30,6 +38,7 @@ async function check(code) {
     mount(out);
     return;
   }
+  if (insecure()) return;
   const r = await checkTicket(code);
   if (!r.ok) {
     mount(out, h("div", { class: "check-verdict bad" }, h("p", { class: "big" }, "Not valid"), h("p", {}, r.reason)));

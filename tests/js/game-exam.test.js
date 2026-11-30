@@ -37,6 +37,7 @@ test("the made questions say what the station's route table says", () => {
     if (pts) assert.match(pts.options[0], new RegExp(Object.entries(r.points).map(([w, p]) => `${w} ${p === "+" ? "\\+" : "−"}`).join(", ")));
     const speed = qs.find((q) => q.id === `gen-speed-${r.id}`);
     assert.equal(speed.options[0], `${Math.round(r.speed * 3.6)} km/h`);
+    assert.equal(speed.picture.hide, "kmh", "the table it shows does not print its answer");
     const together = qs.find((q) => q.id === `gen-together-${r.id}`);
     if (together) {
       const byName = (n) => STATION.routes.find((x) => `${x.from} → ${x.to}` === n);

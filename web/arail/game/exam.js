@@ -237,7 +237,7 @@ export function stationQuestions(station = STATION) {
     const kmh = routeKmh(r);
     out.push({
       id: `gen-speed-${r.id}`, topic: "tables", text: `How fast may a train run through route ${name}, by the control table?`,
-      picture: { kind: "table", route: r.id },
+      picture: { kind: "table", route: r.id, hide: "kmh" },
       options: opts(`${kmh} km/h`, ["40 km/h", "60 km/h", "100 km/h", "160 km/h"]).slice(0, 4),
       why: `${name}: ${kmh} km/h. ${Object.values(r.points).includes("-") ? "A route through diverging points is slower than one straight through." : "Straight through every point it allows the line's speed."}`,
     });
@@ -338,7 +338,7 @@ export function pictureProblem(p, station = STATION) {
   if (p.kind === "table") {
     const r = station.routes.find((x) => x.id === p.route);
     if (!r) return `unknown route ${p.route}`;
-    return p.hide && !r.points[p.hide] ? `${p.hide} is not in route ${p.route}` : null;
+    return p.hide && p.hide !== "kmh" && !r.points[p.hide] ? `${p.hide} is not in route ${p.route}` : null;
   }
   if (p.kind === "station") {
     const h = p.highlight ?? {};

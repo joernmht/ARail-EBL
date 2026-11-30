@@ -167,12 +167,17 @@ function stationPicture(p, station = STATION) {
 
 /* ------------------------------------------------------------------ the control table */
 
-/** A row of the control table of Bf Neustadt, with a header; `hide` leaves one point's cell empty (a question mark). */
+/**
+ * A row of the control table of Bf Neustadt, with a header; `hide` leaves one cell empty (a question
+ * mark): a point's, or the speed's ("kmh"). Its description says every cell shown, never the hidden one.
+ */
 function tablePicture(p, station = STATION) {
   const r = station.routes.find((x) => x.id === p.route), ws = Object.keys(station.points);
   const cols = ["Start", "To", ...ws, "km/h"], cw = [62, 92, ...ws.map(() => 46), 60];
   const xs = cw.reduce((a, w) => [...a, a.at(-1) + w], [8]);
-  const cells = [r.from, r.to, ...ws.map((w) => (w === p.hide ? "?" : r.points[w] ? (r.points[w] === "+" ? "+" : "−") : "")), String(routeKmh(r))];
+  const cells = [r.from, r.to, ...ws.map((w) => (w === p.hide ? "?" : r.points[w] ? (r.points[w] === "+" ? "+" : "−") : "")), p.hide === "kmh" ? "?" : String(routeKmh(r))];
+  const said = ws.map((w) => (w === p.hide ? `${w} empty` : r.points[w] ? `${w} ${r.points[w] === "+" ? "plus, straight" : "minus, diverging"}` : null)).filter(Boolean);
+  const label = `A row of the control table: start ${r.from}, to ${r.to}; points ${said.join(", ") || "none"}; speed ${p.hide === "kmh" ? "empty" : `${routeKmh(r)} km/h`}. The other points' cells are blank: not in the route`;
   const out = [svg("rect", { class: "table-bg", x: 4, y: 4, width: xs.at(-1), height: 92, rx: 6 })];
   cols.forEach((c, i) => {
     out.push(svg("text", { class: "th", x: xs[i] + cw[i] / 2, y: 34, "text-anchor": "middle" }, c));
@@ -181,7 +186,7 @@ function tablePicture(p, station = STATION) {
     out.push(svg("text", { class: `td${hidden ? " q" : ""}`, x: xs[i] + cw[i] / 2, y: 76, "text-anchor": "middle" }, cells[i]));
   });
   out.push(svg("line", { class: "rule", x1: 8, y1: 46, x2: xs.at(-1), y2: 46 }));
-  return frame(xs.at(-1) + 8, 100, `A row of the control table: route from ${r.from} to ${r.to}${p.hide ? `, the cell of ${p.hide} empty` : ""}`, out);
+  return frame(xs.at(-1) + 8, 100, label, out);
 }
 
 /* ------------------------------------------------------------------ trains */
@@ -341,8 +346,11 @@ export function picture(p) {
   return frame(240, 170, label, draw());
 }
 
-/** Every picture the tests can show (for the tests of this module). */
+/** Every picture the tests can show (the browser tests draw each). */
 export const ALL_PICTURES = [
+  ...STATION.routes.map((r) => ({ kind: "table", route: r.id })),
+  { kind: "table", route: STATION.routes[0].id, hide: "kmh" },
+  { kind: "station", labels: "all" },
   ...Object.keys(SIGNALS).map((signal) => ({ kind: "signal", signal })),
   ...Object.keys(TRAINS).map((show) => ({ kind: "train", show })),
   ...Object.keys(ELEMENTS).map((show) => ({ kind: "element", show })),
