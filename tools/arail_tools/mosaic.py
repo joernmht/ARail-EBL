@@ -29,6 +29,9 @@ flyover::
    bridged and bumps cut off. The table's colour is the main colour of the reference
    (``--table auto``), or given as a hue (``--table 140``); ``--table none`` keeps everything.
 6. Solid: holes and gaps up to ``--close`` mm wide are filled smoothly from their surroundings.
+7. No holes by chance: on the table a light grey thing (a marker's paper in the shade, a white
+   platform) can have the colour of the flat grey, and the flyover would leave it transparent. Such
+   pixels are made a little brighter, out of the grey's range.
 
 Prints the frame and the ``view.ortho`` entry of the layout (JSON).
 """
@@ -48,6 +51,8 @@ from .aruco import cv2
 FORMAT = "arail-lab-map/1"
 GREY = (214, 214, 214)  # what the survey did not see (survey.ORTHO_BACKGROUND, BGR)
 GREY_TOLERANCE = 8  # JPEG noise around the flat grey
+CLEAR_TOLERANCE = 10  # what the flyover leaves transparent around the flat grey (clearUncovered in web/app/flyover.js)
+CLEAR_MARGIN = 6  # ... and how far beyond it the table's own light greys are moved (the JPEG moves them back a little)
 RAMP_MM = 200.0  # a piece's weight grows from its edge to this far inside
 SEAM = 0.04  # width of the blend at a seam, in units of the weight
 TABLE_HUE_TOL = 20  # hue within this of the table's (OpenCV units, 2° each) ...
@@ -356,6 +361,20 @@ def compose(
     if gaps.any():
         image[gaps] = np.clip(fill_in(image, known)[gaps], 0, 255).astype(np.uint8)
     image[solid == 0] = GREY
+    # on the table nothing is unseen any more: what happens to have the grey's colour there is made brighter,
+    # softly and together with the light grey around it (pixel by pixel a white platform would come out mottled;
+    # what the soft lift itself moves into the grey's range is lifted in the next round, the last one is exact)
+    top = GREY[0] + CLEAR_TOLERANCE + CLEAR_MARGIN + 1
+    for soft in (True, True, True, False):
+        away = np.abs(image.astype(np.int16) - np.array(GREY, np.int16)).max(axis=2)
+        like = (solid > 0) & (away <= CLEAR_TOLERANCE + CLEAR_MARGIN)
+        if not like.any():
+            break
+        lift = np.where(like, top - image.max(axis=2).astype(np.float32), 0).astype(np.float32)
+        if soft:
+            lift = np.maximum(cv2.GaussianBlur(cv2.dilate(lift, np.ones((5, 5), np.uint8)), (0, 0), 2.0), lift)
+            lift[(solid == 0) | (away > 2 * (CLEAR_TOLERANCE + CLEAR_MARGIN))] = 0
+        image = np.clip(image.astype(np.float32) + lift[..., None], 0, 255).astype(np.uint8)
     # cropped to the solid table, with a margin of grey
     ys, xs = np.nonzero(solid)
     m = int(round(margin_mm / mm_per_px))

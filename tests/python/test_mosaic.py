@@ -225,6 +225,20 @@ def test_frame_only_keeps_the_reference_out_of_the_picture(tmp_path):
     assert x0 < -1450 and x1 > 2450
 
 
+def test_a_light_grey_thing_on_the_table_is_no_hole_in_the_flyover():
+    """The flyover leaves the survey's flat grey transparent (within 10 of it): a platform of nearly that colour
+    on the table must not come out of the join looking like it."""
+    img = texture()
+    cv2.rectangle(img, (700, 200), (1300, 320), (223, 222, 221), -1)  # seen (not within 8 of the grey), yet near it
+    a = mo.Piece("A", cut(img, (0, 0, 2600, 1200)), mo.pixels_to_mm([0, 0, 2600, 1200], 1300, 600))
+    b = mo.Piece("B", cut(img, (1400, 0, 4000, 1200)), mo.pixels_to_mm([1400, 0, 4000, 1200], 1300, 600))
+    picture, bounds = mo.compose([a, b], MM)
+    u, v = int((1400 - bounds[0]) / MM), int((bounds[3] - 800) / MM)
+    platform = picture[v + 5 : v + 115, u + 5 : u + 595].astype(int)
+    assert (np.abs(platform - 214).max(axis=2) > 10).all()  # none of it would be transparent
+    assert platform.min() >= 221 and platform.max() <= 240  # and it is still a light grey, a little brighter
+
+
 def test_the_layout_uses_the_joined_orthophoto():
     with open(os.path.join(ROOT, "web/layouts/ebl-neustadt.json"), encoding="utf-8") as f:
         layout = json.load(f)

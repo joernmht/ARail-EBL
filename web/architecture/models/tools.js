@@ -53,7 +53,7 @@ export const TOOLS = [
     files: ["tools/arail_tools/mosaic.py"],
     classes: [
       { name: "Piece", file: "tools/arail_tools/mosaic.py", kind: "class", role: "An orthophoto and the map from its pixels to a frame (mm).", attributes: ["name: str", "image: ndarray — BGR", "to_frame: ndarray — 3×3, pixel → mm", "mm_per_px: float"], operations: ["moved(M) — the same piece in another frame"] },
-      { name: "mosaic", file: "tools/arail_tools/mosaic.py", kind: "module", role: "The command.", attributes: ["FORMAT — \"arail-lab-map/1\"", "GREY — what the survey did not see, and where there is no table", "RAMP_MM — 200: a piece's weight grows this far in from its edge", "TABLE_HUE_TOL, TABLE_SAT_MIN, TABLE_VAL_MIN — the table's colour", "EDGE_BRIDGE_MM — 500: bites into the table's edges bridged", "EDGE_SPUR_MM — 150: bumps cut off", "EDGE_TOL_MM — 15: the straight lines' tolerance"], operations: ["main(argv)", "run(args, log) — with --frame-only the reference is not one of the pieces", "load_groups(data, base, ids)", "register(reference, pieces, threshold_mm) — the hall frame in the layout frame; refused unless a similarity near scale 1", "compose(pieces, mm_per_px, close_mm, margin_mm, table_hue_deg)", "table_hue(image) — the main colour of the reference", "table_mask(image, known, holes, hue_deg, mm_per_px, close_mm) — the table: its colour and the survey's holes, closed and filled", "straight_outline(mask, mm_per_px) — its back and front edge in straight lines", "fill_in(image, known) — push-pull over a pyramid", "covered(image)", "pixels_to_mm(bounds, width, height)", "similarity(x, y, deg, scale)"] },
+      { name: "mosaic", file: "tools/arail_tools/mosaic.py", kind: "module", role: "The command.", attributes: ["FORMAT — \"arail-lab-map/1\"", "GREY — what the survey did not see, and where there is no table", "CLEAR_TOLERANCE, CLEAR_MARGIN — 10 and 6: the table's own light greys are kept this far from the flat grey", "RAMP_MM — 200: a piece's weight grows this far in from its edge", "TABLE_HUE_TOL, TABLE_SAT_MIN, TABLE_VAL_MIN — the table's colour", "EDGE_BRIDGE_MM — 500: bites into the table's edges bridged", "EDGE_SPUR_MM — 150: bumps cut off", "EDGE_TOL_MM — 15: the straight lines' tolerance"], operations: ["main(argv)", "run(args, log) — with --frame-only the reference is not one of the pieces", "load_groups(data, base, ids)", "register(reference, pieces, threshold_mm) — the hall frame in the layout frame; refused unless a similarity near scale 1", "compose(pieces, mm_per_px, close_mm, margin_mm, table_hue_deg)", "table_hue(image) — the main colour of the reference", "table_mask(image, known, holes, hue_deg, mm_per_px, close_mm) — the table: its colour and the survey's holes, closed and filled", "straight_outline(mask, mm_per_px) — its back and front edge in straight lines", "fill_in(image, known) — push-pull over a pyramid", "covered(image)", "pixels_to_mm(bounds, width, height)", "similarity(x, y, deg, scale)"] },
     ],
     relations: [{ from: "mosaic", to: "Piece", kind: "creates" }],
     activities: [{
@@ -76,10 +76,11 @@ export const TOOLS = [
         ["a10", "action", "Everything the pieces show, gaps up to --close closed", "compose"],
         ["m2", "merge"],
         ["a6", "action", "Holes and gaps filled smoothly from around them", "fill_in"],
+        ["a12", "action", "On the table, pixels that happen to have the flat grey's colour made brighter: no holes by chance in the flyover", "compose"],
         ["a7", "action", "The JPEG and the view.ortho entry of the layout", "run"],
         ["e", "end"],
       ],
-      edges: [["s", "a1"], ["a1", "d1"], ["d1", "a2", "no"], ["d1", "m1", "yes"], ["a2", "m1"], ["m1", "d3"], ["d3", "a11", "yes"], ["d3", "m3", "no"], ["a11", "m3"], ["m3", "a3"], ["a3", "a4"], ["a4", "a5"], ["a5", "d2"], ["d2", "a8", "no"], ["a8", "a9"], ["a9", "m2"], ["d2", "a10", "yes"], ["a10", "m2"], ["m2", "a6"], ["a6", "a7"], ["a7", "e"]],
+      edges: [["s", "a1"], ["a1", "d1"], ["d1", "a2", "no"], ["d1", "m1", "yes"], ["a2", "m1"], ["m1", "d3"], ["d3", "a11", "yes"], ["d3", "m3", "no"], ["a11", "m3"], ["m3", "a3"], ["a3", "a4"], ["a4", "a5"], ["a5", "d2"], ["d2", "a8", "no"], ["a8", "a9"], ["a9", "m2"], ["d2", "a10", "yes"], ["a10", "m2"], ["m2", "a6"], ["a6", "a12"], ["a12", "a7"], ["a7", "e"]],
     }],
     parameters: [
       { key: "--reference, --bounds", default: "", meaning: "The layout's own orthophoto and its bounds_mm: the frame to join into, and its finest piece." },
@@ -87,8 +88,9 @@ export const TOOLS = [
       { key: "--close", default: "150 mm", meaning: "Gaps between the pieces up to this wide are filled." },
       { key: "--table", default: "auto", meaning: "The table's colour: auto (the reference's main colour), a hue in degrees, or none (keep the floor and the walls the photos show)." },
       { key: "--frame x y deg scale", default: "from the features", meaning: "The hall frame in the layout frame, given instead of found." },
+      { key: "--frame-only", default: "off", meaning: "The reference only gives the frame and the table's colour; the picture is made of the groups' orthophotos alone." },
     ],
-    rules: ["At least 10 features must fit within 15 mm with a scale between 0.8 and 1.25, else the frame must be given.", "Around the table the survey's flat grey stays: the flyover leaves it transparent (clearUncovered), blank space where there is no table.", "For Bf Neustadt: 355 features fit with 6 mm rms; the hall frame lies at x 3650 mm, turned by -0.43°, scaled by 1.004; the table's hue is 138°."],
+    rules: ["At least 10 features must fit within 15 mm with a scale between 0.8 and 1.25, else the frame must be given.", "Around the table the survey's flat grey stays: the flyover leaves it transparent (clearUncovered), blank space where there is no table.", "On the table no pixel stays within 16 of the flat grey: the flyover clears what is within 10 of it.", "For Bf Neustadt: 355 features fit with 6 mm rms; the hall frame lies at x 3650 mm, turned by -0.43°, scaled by 1.004; the table's hue is 138°."],
   },
   {
     id: "calibration", group: "tools", title: "Camera calibration (arail-calibrate)",
