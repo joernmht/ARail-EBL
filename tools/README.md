@@ -46,17 +46,18 @@ Survey a video.
 
 When the lab is surveyed in parts (marker groups, as on the photo map `web/lab-map/data.json`),
 `arail-mosaic` puts the orthophotos of the linked groups into the frame of a layout and joins them
-with the layout's own orthophoto into one of the table, without holes, its outline in straight lines
-and blank around it (the floor and walls the photos show are left out), for the flyover:
+(with the layout's own orthophoto, or with `--frame-only` without it, when the groups' pictures are
+the better ones) into one of the table, without holes, its outline in straight lines and blank
+around it (the floor and walls the photos show are left out), for the flyover:
 
 ```bash
 arail-mosaic web/lab-map/data.json --reference web/media/ebl-neustadt-ortho.jpg \
-    --bounds -2400 -70 3750 650 --out web/media/ebl-neustadt-linked-ortho.jpg \
-    --image ../media/ebl-neustadt-linked-ortho.jpg
+    --bounds -2400 -70 3750 650 --frame-only --frame 3650 -20 -0.43 1.004 --res 1.5 \
+    --out web/media/ebl-neustadt-linked-ortho.jpg --image ../media/ebl-neustadt-linked-ortho.jpg
 ```
 
-It finds the hall frame in the layout frame from features of the photos (or `--frame x y deg
-scale`) and prints the `view.ortho` entry for the layout; see
+It finds the hall frame in the layout frame from features of the photos (or takes it from `--frame
+x y deg scale`) and prints the `view.ortho` entry for the layout; see
 [Lab session](../docs/lab-session.md#one-orthophoto-of-the-linked-parts).
 
 ## Videos

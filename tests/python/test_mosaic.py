@@ -161,6 +161,104 @@ def test_the_command_joins_the_linked_groups_of_the_photo_map(tmp_path):
     assert result["ortho"]["image"] == "x.jpg" and cv2.imread(str(out)) is not None
 
 
+def test_frame_only_keeps_the_reference_out_of_the_picture(tmp_path):
+    """The reference may be the worse picture (trains on it): then it only says where the hall frame lies."""
+    img = texture()
+    os.makedirs(tmp_path / "ortho")
+    cv2.imwrite(str(tmp_path / "ortho/A.png"), cut(img, (0, 0, 2400, 1200)))
+    cv2.imwrite(str(tmp_path / "ortho/B.png"), cut(img, (2000, 0, 4000, 1200)))
+
+    def group(name, bounds):
+        return {
+            "pose": [0, 0, 0],
+            "approx": False,
+            "ortho": {"image": f"ortho/{name}.png", "bounds_mm": bounds},
+        }
+
+    data = {
+        "format": mo.FORMAT,
+        "groups": {
+            "A": group("A", [0, 0, 2400, 1200]),
+            "B": group("B", [2000, 0, 4000, 1200]),
+        },
+    }
+    (tmp_path / "data.json").write_text(json.dumps(data))
+    # the reference: the same table, finer (so it wins where it is joined), with a "train" (a red bar) on it,
+    # in a frame of its own
+    ref = cv2.resize(
+        cut(img, (500, 100, 3000, 1100)),
+        None,
+        fx=2,
+        fy=2,
+        interpolation=cv2.INTER_CUBIC,
+    )
+    cv2.rectangle(ref, (600, 400), (1800, 520), (0, 0, 255), -1)
+    cv2.imwrite(str(tmp_path / "ref.png"), ref)
+
+    def join(*more):
+        out = tmp_path / "out.png"
+        args = [
+            str(tmp_path / "data.json"),
+            "--reference",
+            str(tmp_path / "ref.png"),
+            "--bounds",
+            "-1000",
+            "140",
+            "1500",
+            "1140",
+        ]
+        result = mo.run(
+            mo.build_parser().parse_args([*args, "--out", str(out), "--table", "none", *more]),
+            lambda *a: None,
+        )
+        picture = cv2.imread(str(out))
+        red = (picture[..., 2] > 200) & (picture[..., 0] < 60) & (picture[..., 1] < 60)
+        return result, cv2.erode(red.astype(np.uint8), np.ones((9, 9), np.uint8)).sum()
+
+    joined, train = join()
+    assert joined["reference"] == "joined" and train > 10000  # as before: the reference is part of the picture
+    alone, left = join("--frame-only")
+    assert alone["reference"] == "frame only" and left < train / 100  # (the texture has a few red squares of its own)
+    # the frame is found all the same, and the picture covers the two groups
+    assert abs(alone["frame"]["x"] + 1500) < 5 and abs(alone["frame"]["y"] - 40) < 5
+    x0, _, x1, _ = alone["ortho"]["bounds_mm"]
+    assert x0 < -1450 and x1 > 2450
+
+
+def test_the_flyover_does_not_flood_onto_the_table_through_a_grey_thing_at_its_rim():
+    """The flyover clears the flat grey from the border inwards, over pixels within 10 of the border's grey (216
+    for 214: `clearUncovered`). A platform of such a grey that reaches the table's rim would be cleared with it."""
+    assert mo.clear_level() == 216
+    table_img = texture()[:600, :1300].copy()
+    rng = np.random.default_rng(5)
+    rim_platform = (slice(0, 120), slice(300, 900))  # reaches the back rim of the table; grey 214 +- 5, textured
+    inner_platform = (slice(250, 350), slice(300, 900))  # the same grey, inside the table
+    for where in (rim_platform, inner_platform):
+        table_img[where] = (214 + rng.integers(-5, 6, (where[0].stop - where[0].start, 600, 1))).astype(np.uint8)
+    v, u = 40, 50  # the table's upper left corner in the picture; around it the flat grey
+    unsealed = np.full((680, 1400, 3), GREY, np.uint8)
+    unsealed[v : v + 600, u : u + 1300] = table_img
+    table = np.zeros(unsealed.shape[:2], bool)
+    table[v : v + 600, u : u + 1300] = True
+    # without the seal the flood takes the platform at the rim
+    assert mo.cleared(unsealed)[v + 10 : v + 110, u + 310 : u + 890].mean() > 0.5
+    picture = mo.seal(unsealed, table)
+    as_jpeg = cv2.imdecode(cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, 85])[1], 1)
+    for name, image in (("as sealed", picture), ("as a JPEG", as_jpeg)):
+        gone = mo.cleared(image)
+        assert gone[0, 0] and gone[-1, -1], name  # around the table: cleared, as it must be
+        # of the platform at the rim nothing is cleared behind the seal, and nothing of the one inside
+        assert gone[v + mo.SEAL_PX + 2 : v + 120, u + 300 : u + 900].sum() == 0, name
+        assert gone[v + 250 : v + 350, u + 300 : u + 900].sum() == 0, name
+    # only the rim changed: behind the seal the grey is as it was, its texture too
+    changed = (picture != unsealed).any(axis=2)
+    assert (
+        changed.any()
+        and not changed[v + mo.SEAL_PX : v + 600 - mo.SEAL_PX, u + mo.SEAL_PX : u + 1300 - mo.SEAL_PX].any()
+    )
+    assert not changed[~table].any()
+
+
 def test_the_layout_uses_the_joined_orthophoto():
     with open(os.path.join(ROOT, "web/layouts/ebl-neustadt.json"), encoding="utf-8") as f:
         layout = json.load(f)
