@@ -88,7 +88,6 @@
     {"type": "cycling", "riders_per_km": 4}
   ],
   "objects": [
-    {"id": "table-lab", "type": "tabletop", "name": "EBL table, the hump yard's lead at the track level", "kind": "physical", "position": [-2000, 322], "width_mm": 800, "depth_mm": 70},
     {"id": "table-ebl-001", "type": "tabletop", "name": "EBL table, 110 mm above the track level", "kind": "physical", "position": [-1275, 955], "width_mm": 250, "depth_mm": 70, "level_mm": 110},
     {"id": "table-ebl-002", "type": "tabletop", "name": "EBL table, 100 mm above the track level", "kind": "physical", "position": [-1025, 955], "width_mm": 250, "depth_mm": 70, "level_mm": 100},
     {"id": "table-ebl-003", "type": "tabletop", "name": "EBL table, track level", "kind": "physical", "position": [2725, 955], "width_mm": 1250, "depth_mm": 70},
@@ -131,7 +130,7 @@
     {"id": "table-ebl-040", "type": "tabletop", "name": "EBL table, 80 mm below the track level", "kind": "physical", "position": [7100, 605], "width_mm": 500, "depth_mm": 70, "level_mm": -80},
     {"id": "table-ebl-041", "type": "tabletop", "name": "EBL table, track level", "kind": "physical", "position": [9975, 605], "width_mm": 5250, "depth_mm": 70},
     {"id": "table-ebl-042", "type": "tabletop", "name": "EBL table, 60 mm below the track level", "kind": "physical", "position": [6350, 570], "width_mm": 500, "depth_mm": 140, "level_mm": -60},
-    {"id": "table-ebl-043", "type": "tabletop", "name": "EBL table, 130 mm above the track level", "kind": "physical", "position": [-2150, 568.5], "width_mm": 500, "depth_mm": 423, "level_mm": 130},
+    {"id": "table-ebl-043", "type": "tabletop", "name": "EBL table, 130 mm above the track level", "kind": "physical", "position": [-2150, 535], "width_mm": 500, "depth_mm": 490, "level_mm": 130},
     {"id": "table-ebl-044", "type": "tabletop", "name": "EBL table, 100 mm above the track level", "kind": "physical", "position": [-1275, 535], "width_mm": 250, "depth_mm": 70, "level_mm": 100},
     {"id": "table-ebl-045", "type": "tabletop", "name": "EBL table, 50 mm above the track level", "kind": "physical", "position": [-900, 535], "width_mm": 500, "depth_mm": 70, "level_mm": 50},
     {"id": "table-ebl-046", "type": "tabletop", "name": "EBL table, track level", "kind": "physical", "position": [1850, 535], "width_mm": 5000, "depth_mm": 70},
@@ -157,7 +156,7 @@
     {"id": "table-ebl-066", "type": "tabletop", "name": "EBL table, track level", "kind": "physical", "position": [7225, 255], "width_mm": 6750, "depth_mm": 70},
     {"id": "table-ebl-067", "type": "tabletop", "name": "EBL table, 150 mm below the track level", "kind": "physical", "position": [10725, 255], "width_mm": 250, "depth_mm": 70, "level_mm": -150},
     {"id": "table-ebl-068", "type": "tabletop", "name": "EBL table, track level", "kind": "physical", "position": [11725, 255], "width_mm": 1750, "depth_mm": 70},
-    {"id": "table-ebl-069", "type": "tabletop", "name": "EBL table, 130 mm above the track level", "kind": "physical", "position": [-2275, 218.5], "width_mm": 250, "depth_mm": 137, "level_mm": 130},
+    {"id": "table-ebl-069", "type": "tabletop", "name": "EBL table, 130 mm above the track level", "kind": "physical", "position": [-2275, 220], "width_mm": 250, "depth_mm": 140, "level_mm": 130},
     {"id": "table-ebl-070", "type": "tabletop", "name": "EBL table, track level", "kind": "physical", "position": [3475, 185], "width_mm": 11250, "depth_mm": 70},
     {"id": "table-ebl-071", "type": "tabletop", "name": "EBL table, 130 mm below the track level", "kind": "physical", "position": [9350, 185], "width_mm": 500, "depth_mm": 70, "level_mm": -130},
     {"id": "table-ebl-072", "type": "tabletop", "name": "EBL table, 140 mm below the track level", "kind": "physical", "position": [9975, 185], "width_mm": 750, "depth_mm": 70, "level_mm": -140},
@@ -1005,11 +1004,13 @@
     {
       "id": "hump",
       "name": "Hump yard",
-      "description": "A hump yard (Ablaufberg) on a virtual table module at the west end of the table, in line with the main line west: a locomotive pushes train after train over the crest, the cuts roll through the main retarder, the switches and their group retarders into six classification tracks, and full tracks leave as new trains. The retarders glow while they brake; a band on each wagon shows how well it rolls. See docs/hump-yard.md.",
+      "description": "A hump yard (Ablaufberg) on a virtual table module in the aisle in front of Waldhof, fed by a lead from Waldhof's track 5: a locomotive pushes train after train over the crest, the cuts roll through the main retarder, the switches and their group retarders into six classification tracks, and full tracks leave as new trains. The retarders glow while they brake; a band on each wagon shows how well it rolls. See docs/hump-yard.md.",
       "enabled": false,
       "objects": [
-        {"id": "table-hump", "type": "tabletop", "name": "Hump yard module", "position": [-5450, 290], "width_mm": 6100, "depth_mm": 600, "level_mm": -45},
-        {"id": "hump-yard", "type": "hump-yard", "name": "Hump yard Neustadt West", "position": [-3518, 322], "rotation_deg": 180}
+        {"id": "table-hump-lead", "type": "tabletop", "name": "Hump yard lead module", "position": [16663.8, -1145], "width_mm": 527.5, "depth_mm": 990},
+        {"id": "track-hump-lead", "type": "track", "name": "Hump yard lead", "track_id": "HL", "virtual": true, "points": [[16200, -665], [16430, -665], [16487.1, -668.7], [16543.2, -679.9], [16597.4, -698.3], [16648.8, -723.6], [16696.3, -755.4], [16739.4, -793.1], [16777.1, -836.2], [16808.9, -883.8], [16834.2, -935.1], [16852.6, -989.3], [16863.8, -1045.4], [16867.5, -1102.5], [16863.8, -1159.6], [16852.6, -1215.7], [16834.2, -1269.9], [16808.9, -1321.2], [16777.1, -1368.8], [16739.4, -1411.9], [16696.3, -1449.6], [16648.8, -1481.4], [16597.4, -1506.7], [16543.2, -1525.1], [16487.1, -1536.3], [16430, -1540], [16430, -1540]]},
+        {"id": "table-hump", "type": "tabletop", "name": "Hump yard module", "position": [13400, -1572], "width_mm": 6100, "depth_mm": 600, "level_mm": -45},
+        {"id": "hump-yard", "type": "hump-yard", "name": "Hump yard Waldhof", "position": [15332, -1540], "rotation_deg": 180}
       ]
     },
     {

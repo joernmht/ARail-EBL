@@ -367,7 +367,7 @@ people on platform 2 wait for the train that is held for them. Code: `web/game/d
 `tests/js/game-dispatcher.test.js`, browser tests in `tests/e2e/dispatcher.spec.js`).
 
 **The hump yard is on the table too.** *The last wagon* is the yard master's first half hour of an
-early shift, 06:00 to 06:35 in the frost, at the layout's module Hump yard west of the station (off
+early shift, 06:00 to 06:35 in the frost, at the layout's module Hump yard in front of Waldhof (off
 by default; the table switches it on, and the camera stays over it: a board says which modules
 are on with it, where the camera may look and what the parts of its picture are called). The
 game's world is ARail's [hump simulation](hump-yard.md), and while the game is shown the layout's
