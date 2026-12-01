@@ -755,7 +755,8 @@ export class Flyover {
     if (table) drawTable(view, table, { surface: "grey" });
     if (!simple) this._drawOrtho(view, night);
     drawGrid(view, this._gridBounds(), world.layout.grid.size_mm);
-    if (app.display.flyMarkers !== false) this._drawMarkers(view);
+    // the stickers lie on the table: on a raised or sunk module at its level, as the photo
+    if (app.display.flyMarkers !== false) view.withLift(world.elevation?.sync?.().groundLift ?? null, () => this._drawMarkers(view));
     world.draw(view, { selected: app.showing("build") ? app.editor.selected : null });
     app.editor.drawOverlay(ctx, view);
     app.terminal.drawOverlay(ctx, view);
@@ -877,7 +878,10 @@ export class Flyover {
     view.groundPhoto = b;
     // Drawn into a canvas of its own and kept while the camera stands still: roughly (three
     // pixels) while the camera moves, exactly once it stops.
-    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}`;
+    // on the table's levels: each raised or sunk module carries its part of the photo at its height
+    const raised = orthoLevels(this.app.world.elevation?.sync?.() ?? null, b);
+    const lv = raised.map((m) => `${m.level}@${m.box.join(",")}`).join(";");
+    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}|${lv}`;
     const moving = key !== this._lastPoseKey;
     this._lastPoseKey = key;
     const cache = (entry.cache ||= { canvas: document.createElement("canvas"), key: null, exact: false });
@@ -889,7 +893,7 @@ export class Flyover {
       const g = cache.canvas.getContext("2d");
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
-      drawGroundImage(g, view, entry.img, b, entry.levels, moving ? 3 : 0.5);
+      drawOrthoOnLevels(g, view, entry.img, b, entry.levels, moving ? 3 : 0.5, raised);
       cache.key = key;
       cache.exact = !moving;
     }
@@ -1042,8 +1046,10 @@ function clipSegment(view, [a, b]) {
  * @param {number[]} bounds [xmin, ymin, xmax, ymax] mm
  * @param {Array<HTMLImageElement | HTMLCanvasElement>} [levels] the image and copies of half, quarter, ... the size ({@link mipmaps})
  * @param {number} [tolerance=0.5] largest deviation from the true perspective (canvas px)
+ * @param {{z?: number, part?: number[]}} [at] the height of the plane it lies on (mm, 0: the track level), and the part
+ *   of the image to draw ([xmin, ymin, xmax, ymax] mm; all of it without)
  */
-export function drawGroundImage(ctx, view, img, bounds, levels = [img], tolerance = 0.5) {
+export function drawGroundImage(ctx, view, img, bounds, levels = [img], tolerance = 0.5, { z = 0, part = null } = {}) {
   const [x0, y0, x1, y1] = bounds;
   const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height;
   if (!IW || !IH) return;
@@ -1051,8 +1057,12 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
   const NEAR = 2, MAX_DEPTH = 7;
   const project = (u, v) => {
     const x = x0 + ((x1 - x0) * u) / IW, y = y1 - ((y1 - y0) * v) / IH;
-    return view.depth(x, y, 0) > NEAR ? view.project(x, y, 0) : null;
+    return view.depth(x, y, z) > NEAR ? view.project(x, y, z) : null;
   };
+  // the cells of the part: whole image pixels, within the image
+  const pu = (x) => Math.max(0, Math.min(IW, ((x - x0) * IW) / (x1 - x0))), pv = (y) => Math.max(0, Math.min(IH, ((y1 - y) * IH) / (y1 - y0)));
+  const [cu0, cv0, cu1, cv1] = part ? [Math.floor(pu(part[0])), Math.floor(pv(part[3])), Math.ceil(pu(part[2])), Math.ceil(pv(part[1]))] : [0, 0, IW, IH];
+  if (cu1 <= cu0 || cv1 <= cv0) return;
   const cell = (u0, v0, u1, v1, depth) => {
     const src = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
     const dst = src.map(([u, v]) => project(u, v));
@@ -1090,8 +1100,76 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
     ctx.drawImage(levels[level], sx / k, sy / k, sw / k, sh / k, sx / k, sy / k, sw / k, sh / k);
   };
   ctx.save();
-  cell(0, 0, IW, IH, 0);
+  cell(cu0, cv0, cu1, cv1, 0);
   ctx.restore();
+}
+
+/**
+ * Where the orthophoto lies at another height than the track level: the table modules raised or
+ * sunk (core/elevation.js) that it reaches, lowest first, each with its footprint and level; empty
+ * while everything lies at the track level. Drawn in this order, a higher module covers a lower one
+ * where they overlap, as the ground is the highest module there.
+ * @param {object | null} elevation the world's elevation, synced
+ * @param {number[]} bounds the orthophoto's [xmin, ymin, xmax, ymax] mm
+ * @returns {Array<{level: number, fp: number[][], box: number[]}>}
+ */
+export function orthoLevels(elevation, bounds) {
+  if (!elevation || elevation.flat) return [];
+  const [x0, y0, x1, y1] = bounds;
+  return elevation.modules
+    .filter((m) => Math.abs(m.level) >= 0.5 && m.box[0] < x1 && m.box[2] > x0 && m.box[1] < y1 && m.box[3] > y0)
+    .sort((a, b) => a.level - b.level)
+    .map((m) => ({ level: m.level, fp: m.fp, box: m.box }));
+}
+
+/**
+ * Draw the orthophoto on the table's levels: on the track level round the modules raised or sunk
+ * ({@link orthoLevels}), then each of those at its own level, lowest first, clipped to its
+ * footprint. The modules' own sides (drawn below the photo) show where a step is seen from the side.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {View} view
+ * @param {HTMLImageElement | HTMLCanvasElement} img
+ * @param {number[]} bounds [xmin, ymin, xmax, ymax] mm
+ * @param {Array<HTMLImageElement | HTMLCanvasElement>} levels ({@link mipmaps})
+ * @param {number} tolerance (canvas px)
+ * @param {Array<{level: number, fp: number[][], box: number[]}>} raised ({@link orthoLevels})
+ */
+export function drawOrthoOnLevels(ctx, view, img, bounds, levels, tolerance, raised) {
+  if (!raised.length) return drawGroundImage(ctx, view, img, bounds, levels, tolerance);
+  // a footprint on the canvas at a height, or null where a corner is behind the camera
+  const outline = (fp, z) => {
+    const pts = fp.map(([x, y]) => (view.depth(x, y, z) > 2 ? view.project(x, y, z) : null));
+    return pts.every(Boolean) ? pts : null;
+  };
+  const path = (pts) => {
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
+    ctx.closePath();
+  };
+  const sunk = raised.filter((m) => m.level < 0), up = raised.filter((m) => m.level > 0);
+  const own = (m) => {
+    const pts = outline(m.fp, m.level);
+    if (!pts) return;
+    ctx.save();
+    ctx.beginPath();
+    path(pts);
+    ctx.clip();
+    drawGroundImage(ctx, view, img, bounds, levels, tolerance, { z: m.level, part: m.box });
+    ctx.restore();
+  };
+  // below the track level first: the ground round them covers what of them lies under its edge
+  for (const m of sunk) own(m);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  for (const m of raised) {
+    const pts = outline(m.fp, 0);
+    if (pts) path(pts);
+  }
+  ctx.clip("evenodd");
+  drawGroundImage(ctx, view, img, bounds, levels, tolerance);
+  ctx.restore();
+  for (const m of up) own(m);
 }
 
 /** The image and copies of half, quarter, ... its size (down to about 64 px), for {@link drawGroundImage}. */

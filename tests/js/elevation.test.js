@@ -157,3 +157,35 @@ test("houses, streets and the rest are built on table modules", () => {
   const free = world([{ id: "off", type: "house", position: [1500, 2000] }]);
   assert.deepEqual(free.problemsOf(free.getObject("off")), []);
 });
+
+test("the flyover lays the orthophoto on the table's levels: each raised or sunk module carries its part at its height, lowest first", async () => {
+  const { orthoLevels, drawOrthoOnLevels } = await import("../../web/app/flyover.js");
+  const bounds = [0, -1000, 6000, 1000];
+  const w = world([TABLE, module("trench", 500, 1000, -40), module("plateau", 1000, 2000, 80), module("hill", 1500, 1800, 120), module("far", 9000, 9500, 50)]);
+  const el = w.elevation.sync();
+  const raised = orthoLevels(el, bounds);
+  assert.deepEqual(raised.map((m) => m.level), [-40, 80, 120], "the modules the photo reaches, lowest first (not the one beyond it)");
+  assert.deepEqual(orthoLevels(world([TABLE]).elevation.sync(), bounds), [], "all at the track level: drawn as one");
+  // drawn into a canvas that records what is drawn where: the trench, the track level round the modules (even-odd: the
+  // modules left out), the plateau, the hill; each piece of a module's part lies where its height puts it
+  const { view } = sideView([1300, 0]);
+  const img = { width: 600, height: 200 }, clips = [], pieces = [];
+  let T = [1, 0, 0, 1, 0, 0];
+  const ctx = {
+    canvas: { width: 1280, height: 720 }, save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {},
+    clip(rule = "nonzero") { clips.push(rule); },
+    setTransform(...t) { T = t; },
+    drawImage(_i, _sx, _sy, _sw, _sh, dx, dy, dw, dh) { pieces.push({ clip: clips.length - 1, T, r: [dx, dy, dx + dw, dy + dh] }); },
+  };
+  drawOrthoOnLevels(ctx, view, img, bounds, [img], 0.5, raised);
+  assert.deepEqual(clips, ["nonzero", "evenodd", "nonzero", "nonzero"]);
+  for (const [i, m] of [[0, raised[0]], [2, raised[1]], [3, raised[2]]]) {
+    const cx = (m.box[0] + m.box[2]) / 2, cy = 0, u = (cx / 6000) * 600, v = ((1000 - cy) / 2000) * 200;
+    const piece = pieces.find((p) => p.clip === i && p.r[0] <= u && u <= p.r[2] && p.r[1] <= v && v <= p.r[3]);
+    assert.ok(piece, `level ${m.level}: its middle is drawn`);
+    const [a, b, c, d, e, f] = piece.T, want = view.project(cx, cy, m.level);
+    assert.ok(Math.hypot(a * u + c * v + e - want[0], b * u + d * v + f - want[1]) < 1.5, `level ${m.level}: at its height`);
+    const flat = view.project(cx, cy, 0);
+    assert.ok(Math.hypot(want[0] - flat[0], want[1] - flat[1]) > 5, `level ${m.level}: not where the track level would put it`);
+  }
+});
