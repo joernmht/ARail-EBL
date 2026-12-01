@@ -89,17 +89,17 @@
   ],
   "objects": [
     {"id": "table-lab", "type": "tabletop", "name": "EBL table, front level", "kind": "physical", "position": [1800, 290], "width_mm": 8400, "depth_mm": 700},
-    {"id": "track-g16", "type": "track", "name": "Loading track 1", "track_id": "G16", "points": [[-60, 46], [1220, 46], [1730, 43.5], [2620, 36.5], [3319.7, 23.4], [3692.7, 16.6]]},
-    {"id": "track-g15", "type": "track", "name": "Loading track 2", "track_id": "G15", "points": [[-75, 97.5], [1220, 97.5], [1730, 95.0], [2620, 88.0], [3319.7, 74.8], [3692.6, 67.7]]},
-    {"id": "track-g14", "type": "track", "name": "Loading track 3", "track_id": "G14", "points": [[-75, 149.5], [1220, 149.5], [1730, 147.0], [2620, 140.0], [3319.7, 126.8], [3692.5, 119.3]]},
+    {"id": "track-g16", "type": "track", "name": "Loading track 1", "track_id": "G16", "points": [[-60, 46], [1220, 46], [1730, 43.5], [2620, 35], [3319.7, 23.4], [3692.7, 16.6]]},
+    {"id": "track-g15", "type": "track", "name": "Loading track 2", "track_id": "G15", "points": [[-75, 101.6], [1220, 95.2], [1730, 91.8], [2620, 85], [3319.7, 74.8], [3692.6, 70]]},
+    {"id": "track-g14", "type": "track", "name": "Loading track 3", "track_id": "G14", "points": [[-75, 149.5], [1220, 149.5], [1730, 147.0], [2620, 140.0], [3319.8, 130.3], [3692.6, 123.6]]},
     {"id": "lane-1", "type": "truck-lane", "name": "Truck lane", "points": [[-600, 0], [1150, 0]], "positions": 3, "passing_side": "right"},
     {"id": "yard-a", "type": "container-yard", "name": "Block A", "position": [475, 206], "width_mm": 635, "depth_mm": 67, "rotation_deg": 0, "tiers": 3},
     {"id": "crane-1", "type": "gantry-crane", "name": "Portal crane 1", "position": [450, 110], "width_mm": 1100, "depth_mm": 270, "rotation_deg": 0, "outreach_m": 4, "lift_m": 15},
     {"id": "platform-1", "type": "platform", "name": "Platform 1", "number": "1", "from": [1615, 438.4], "to": [4161.2, 393.2], "width_mm": 34, "sides": "right", "track_right": "G1", "lines": "RE 2"},
     {"id": "platform-2", "type": "platform", "name": "Platform 2", "number": "2", "from": [1615, 289.4], "to": [4219.2, 245.3], "width_mm": 72, "sides": "both", "track_left": "G2", "track_right": "G3", "lines": "S 1, RB 71, RB 30", "canopy": true},
-    {"id": "track-g1", "type": "track", "name": "Track G1", "track_id": "G1", "points": [[1200, 406.5], [1730, 400], [3319.7, 382.7], [4271.5, 357.1]]},
-    {"id": "track-g2", "type": "track", "name": "Track G2", "track_id": "G2", "points": [[1200, 343.5], [1730, 341], [2620, 333], [3319.7, 323.2], [4271.7, 299.2]]},
-    {"id": "track-g3", "type": "track", "name": "Track G3", "track_id": "G3", "points": [[1200, 235], [1730, 232.5], [2120, 229], [2620, 222.5], [3319.7, 215.3], [4272.1, 194.2]]},
+    {"id": "track-g1", "type": "track", "name": "Track G1", "track_id": "G1", "points": [[1200, 409.2], [1730, 403.9], [3319.7, 385.4], [4271.7, 363]]},
+    {"id": "track-g2", "type": "track", "name": "Track G2", "track_id": "G2", "points": [[1200, 345.2], [1730, 343.2], [2620, 335.1], [3319.7, 323.2], [4271.8, 303.7]]},
+    {"id": "track-g3", "type": "track", "name": "Track G3", "track_id": "G3", "points": [[1200, 236.5], [1730, 232.5], [2120, 229], [2620, 222.5], [3319.7, 215.3], [4272.1, 194.2]]},
     {"id": "label-neustadt", "type": "label", "text": "Neustadt", "position": [2250, 330], "height_m": 3},
     {"id": "table-bogen-back", "type": "tabletop", "name": "Town module behind the curve", "position": [3700, 1945], "width_mm": 13000, "depth_mm": 1910},
     {"id": "road-am-bogen", "type": "road", "name": "Am Bogen", "kind": "residential", "points": [[-1700, 235], [-560, 235]]},
@@ -675,8 +675,8 @@
         {"id": "table-sbahn-pirna-2", "type": "tabletop", "name": "EBL table, light-rail strip at Pirna (ramp)", "kind": "physical", "position": [965, 885], "width_mm": 670, "depth_mm": 210, "level_mm": 38},
         {"id": "table-sbahn-pirna-3", "type": "tabletop", "name": "EBL table, light-rail strip at Pirna (ramp)", "kind": "physical", "position": [1600, 885], "width_mm": 600, "depth_mm": 210, "level_mm": 22},
         {"id": "table-sbahn-pirna-4", "type": "tabletop", "name": "EBL table, light-rail strip at Pirna (ramp)", "kind": "physical", "position": [2100, 885], "width_mm": 400, "depth_mm": 210, "level_mm": 8},
-        {"id": "track-sb-1", "type": "track", "name": "S-Bahn, track 1", "track_id": "SB 1", "points": [[-450, 937], [300, 935], [1000, 930], [2000, 936], [2400, 938], [2800, 926], [3200, 909], [3600, 897], [4000, 885], [4400, 866], [4800, 860], [5200, 858], [5600, 849], [6100, 845]]},
-        {"id": "track-sb-2", "type": "track", "name": "S-Bahn, track 2", "track_id": "SB 2", "points": [[-450, 812], [-200, 803], [300, 803], [500, 812], [700, 838], [900, 866], [1100, 872], [2000, 876], [2400, 873], [2800, 862], [3200, 848], [3600, 836], [4000, 824], [4400, 817], [4800, 808], [5200, 799], [5600, 787], [6100, 776]]},
+        {"id": "track-sb-1", "type": "track", "name": "S-Bahn, track 1", "track_id": "SB 1", "points": [[-450, 926.3], [300, 930.8], [1000, 927.1], [2000.1, 922.7], [2399.8, 920.4], [2799.6, 915.6], [3199.9, 905.9], [3600, 897], [4000, 885], [4400.2, 871.5], [4800, 862.1], [5200, 855.7], [5600, 846.9], [6100, 840.9]]},
+        {"id": "track-sb-2", "type": "track", "name": "S-Bahn, track 2", "track_id": "SB 2", "points": [[-450.1, 808.6], [-200, 803], [299.9, 807.8], [498.8, 825.7], [698, 853.1], [899.6, 870.7], [1100, 867.4], [2000, 861.5], [2399.7, 858], [2799.6, 849.4], [3199.9, 845.2], [3599.9, 834.3], [4000, 824], [4399.9, 813.7], [4799.9, 803.4], [5199.9, 795.8], [5600, 787], [6099.8, 766.4]]},
         {"id": "platform-pirna", "type": "platform", "name": "Pirna", "from": [-245, 870], "to": [375, 868], "width_mm": 70, "sides": "right", "track_right": "SB 2", "lines": "S 10"},
         {"id": "zebra-pirna", "type": "zebra-crossing", "name": "Zebra crossing Pirna", "road": "road-brueckenstrasse-nord", "position": [-559, 871]},
         {"id": "platform-heidenau", "type": "platform", "name": "Heidenau", "from": [4840, 755], "to": [5460, 748], "width_mm": 60, "sides": "left", "track_left": "SB 2", "lines": "S 10"},
@@ -931,6 +931,6 @@
   ],
   "view": {
     "image": "../media/ebl-neustadt.jpg",
-    "ortho": {"image": "../media/ebl-neustadt-linked-ortho.jpg", "bounds_mm": [-2603.4, -415.7, 12536.6, 1390.3]}
+    "ortho": {"image": "../media/ebl-neustadt-linked-ortho.jpg", "bounds_mm": [-2588.8, -421.2, 12501.2, 1087.8]}
   }
 }
