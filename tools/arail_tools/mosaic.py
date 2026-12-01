@@ -29,9 +29,11 @@ flyover::
    bridged and bumps cut off. The table's colour is the main colour of the reference
    (``--table auto``), or given as a hue (``--table 140``); ``--table none`` keeps everything.
 6. Solid: holes and gaps up to ``--close`` mm wide are filled smoothly from their surroundings.
-7. No holes by chance: on the table a light grey thing (a marker's paper in the shade, a white
-   platform) can have the colour of the flat grey, and the flyover would leave it transparent. Such
-   pixels are made a little brighter, out of the grey's range.
+7. The rim sealed: the flyover makes the flat grey transparent by flooding in from the picture's
+   border over pixels close to that grey (``clearUncovered`` in ``web/app/flyover.js``). A light grey
+   thing that touches the table's rim (a platform, a profile, a marker's paper) would let the flood
+   onto the table. Where it would, the outermost pixels of the table are moved out of the grey's
+   range; everything behind them stays as it is.
 
 Prints the frame and the ``view.ortho`` entry of the layout (JSON).
 """
@@ -51,8 +53,11 @@ from .aruco import cv2
 FORMAT = "arail-lab-map/1"
 GREY = (214, 214, 214)  # what the survey did not see (survey.ORTHO_BACKGROUND, BGR)
 GREY_TOLERANCE = 8  # JPEG noise around the flat grey
-CLEAR_TOLERANCE = 10  # what the flyover leaves transparent around the flat grey (clearUncovered in web/app/flyover.js)
-CLEAR_MARGIN = 6  # ... and how far beyond it the table's own light greys are moved (the JPEG moves them back a little)
+CLEAR_TOLERANCE = (
+    10  # the flyover clears what is this close to the border's grey (clearUncovered in web/app/flyover.js)
+)
+CLEAR_MARGIN = 8  # ... and the table's rim is moved this much farther from it (the JPEG moves colours back a little)
+SEAL_PX = 4  # how deep the rim is sealed
 RAMP_MM = 200.0  # a piece's weight grows from its edge to this far inside
 SEAM = 0.04  # width of the blend at a seam, in units of the weight
 TABLE_HUE_TOL = 20  # hue within this of the table's (OpenCV units, 2° each) ...
@@ -183,6 +188,41 @@ def register(reference: Piece, pieces: list[Piece], threshold_mm: float = 15.0) 
         "inliers": int(inl.sum()),
         "rms_mm": float(np.sqrt((res**2).sum(axis=1).mean())),
     }
+
+
+def clear_level(grey=GREY) -> int:
+    """The grey the flyover clears around: the border's grey rounded as ``clearUncovered`` rounds it (to a
+    multiple of 4: 216 for the flat grey 214)."""
+    return 4 * int(sum(int(v) for v in grey) / 12 + 0.5)
+
+
+def cleared(image: np.ndarray, tolerance: int = CLEAR_TOLERANCE) -> np.ndarray:
+    """What the flyover leaves transparent in a picture whose border is the flat grey (bool): the pixels
+    within ``tolerance`` of the border's grey that are reached from the border through such pixels
+    (the flood fill of ``clearUncovered`` in ``web/app/flyover.js``)."""
+    near = (np.abs(image.astype(np.int16) - clear_level()).max(axis=2) <= tolerance).astype(np.uint8)
+    _, labels = cv2.connectedComponents(near, connectivity=4)
+    border = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+    return np.isin(labels, border[border > 0])
+
+
+def seal(image: np.ndarray, table: np.ndarray) -> np.ndarray:
+    """The picture with the table's rim sealed against the flyover's flood: where the flood would get
+    onto the table (bool mask ``table``; around it the flat grey), the table's outermost SEAL_PX pixels
+    are moved out of the grey's range, each the shorter way (darker or brighter). Behind them nothing
+    changes: a grey platform keeps its texture."""
+    level, reach = clear_level(), CLEAR_TOLERANCE + CLEAR_MARGIN
+    k = np.ones((3, 3), np.uint8)
+    rim = table & (cv2.erode(table.astype(np.uint8), k, iterations=SEAL_PX) == 0)
+    out = image.copy()
+    for _ in range(3):  # (a rim of several levels of grey: what is behind the first seal is looked at again)
+        leak = cleared(out, reach) & rim
+        if not leak.any():
+            break
+        px = out[leak].astype(np.int16)
+        up, down = (level + reach + 1) - px.max(axis=1), px.min(axis=1) - (level - reach - 1)
+        out[leak] = np.clip(px + np.where(up <= down, up, -down)[:, None], 0, 255).astype(np.uint8)
+    return out
 
 
 def fill_in(image: np.ndarray, known: np.ndarray) -> np.ndarray:
@@ -361,20 +401,7 @@ def compose(
     if gaps.any():
         image[gaps] = np.clip(fill_in(image, known)[gaps], 0, 255).astype(np.uint8)
     image[solid == 0] = GREY
-    # on the table nothing is unseen any more: what happens to have the grey's colour there is made brighter,
-    # softly and together with the light grey around it (pixel by pixel a white platform would come out mottled;
-    # what the soft lift itself moves into the grey's range is lifted in the next round, the last one is exact)
-    top = GREY[0] + CLEAR_TOLERANCE + CLEAR_MARGIN + 1
-    for soft in (True, True, True, False):
-        away = np.abs(image.astype(np.int16) - np.array(GREY, np.int16)).max(axis=2)
-        like = (solid > 0) & (away <= CLEAR_TOLERANCE + CLEAR_MARGIN)
-        if not like.any():
-            break
-        lift = np.where(like, top - image.max(axis=2).astype(np.float32), 0).astype(np.float32)
-        if soft:
-            lift = np.maximum(cv2.GaussianBlur(cv2.dilate(lift, np.ones((5, 5), np.uint8)), (0, 0), 2.0), lift)
-            lift[(solid == 0) | (away > 2 * (CLEAR_TOLERANCE + CLEAR_MARGIN))] = 0
-        image = np.clip(image.astype(np.float32) + lift[..., None], 0, 255).astype(np.uint8)
+    image = seal(image, solid > 0)
     # cropped to the solid table, with a margin of grey
     ys, xs = np.nonzero(solid)
     m = int(round(margin_mm / mm_per_px))
@@ -453,6 +480,15 @@ def run(args, log) -> dict:
     image, bounds = compose(pieces, args.res, args.close, table_hue_deg=hue)
     if not cv2.imwrite(args.out, image, [cv2.IMWRITE_JPEG_QUALITY, args.quality]):
         raise MosaicError(f"cannot write {args.out}")
+    # what the flyover would clear ON the table in the file as written (the JPEG moves colours): outside the
+    # table is the exact flat grey, from the border inwards
+    flat = (image == np.array(GREY, np.uint8)).all(axis=2).astype(np.uint8)
+    _, labels = cv2.connectedComponents(flat, connectivity=4)
+    border = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+    outside = np.isin(labels, border[border > 0])
+    fringe = cv2.dilate(outside.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    lost = int((cleared(cv2.imread(args.out)) & ~fringe).sum())
+    log(f"the flyover would clear {lost} px of the table ({100 * lost / max(1, int((~outside).sum())):.3f} %)")
     made_of = ", ".join(g.name for g in groups) + ("" if args.frame_only else " and the reference")
     log(f"{args.out}: {image.shape[1]} x {image.shape[0]} px, {made_of}")
     out = {
@@ -460,6 +496,7 @@ def run(args, log) -> dict:
         "groups": [g.name for g in groups],
         "reference": "frame only" if args.frame_only else "joined",
         "table_hue_deg": None if hue is None else round(hue),
+        "table_cleared_px": lost,
         "ortho": {"image": args.image or os.path.basename(args.out), "bounds_mm": [round(float(v), 1) for v in bounds]},
     }
     for k in ("inliers", "rms_mm"):

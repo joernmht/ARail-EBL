@@ -225,18 +225,38 @@ def test_frame_only_keeps_the_reference_out_of_the_picture(tmp_path):
     assert x0 < -1450 and x1 > 2450
 
 
-def test_a_light_grey_thing_on_the_table_is_no_hole_in_the_flyover():
-    """The flyover leaves the survey's flat grey transparent (within 10 of it): a platform of nearly that colour
-    on the table must not come out of the join looking like it."""
-    img = texture()
-    cv2.rectangle(img, (700, 200), (1300, 320), (223, 222, 221), -1)  # seen (not within 8 of the grey), yet near it
-    a = mo.Piece("A", cut(img, (0, 0, 2600, 1200)), mo.pixels_to_mm([0, 0, 2600, 1200], 1300, 600))
-    b = mo.Piece("B", cut(img, (1400, 0, 4000, 1200)), mo.pixels_to_mm([1400, 0, 4000, 1200], 1300, 600))
-    picture, bounds = mo.compose([a, b], MM)
-    u, v = int((1400 - bounds[0]) / MM), int((bounds[3] - 800) / MM)
-    platform = picture[v + 5 : v + 115, u + 5 : u + 595].astype(int)
-    assert (np.abs(platform - 214).max(axis=2) > 10).all()  # none of it would be transparent
-    assert platform.min() >= 221 and platform.max() <= 240  # and it is still a light grey, a little brighter
+def test_the_flyover_does_not_flood_onto_the_table_through_a_grey_thing_at_its_rim():
+    """The flyover clears the flat grey from the border inwards, over pixels within 10 of the border's grey (216
+    for 214: `clearUncovered`). A platform of such a grey that reaches the table's rim would be cleared with it."""
+    assert mo.clear_level() == 216
+    table_img = texture()[:600, :1300].copy()
+    rng = np.random.default_rng(5)
+    rim_platform = (slice(0, 120), slice(300, 900))  # reaches the back rim of the table; grey 214 +- 5, textured
+    inner_platform = (slice(250, 350), slice(300, 900))  # the same grey, inside the table
+    for where in (rim_platform, inner_platform):
+        table_img[where] = (214 + rng.integers(-5, 6, (where[0].stop - where[0].start, 600, 1))).astype(np.uint8)
+    v, u = 40, 50  # the table's upper left corner in the picture; around it the flat grey
+    unsealed = np.full((680, 1400, 3), GREY, np.uint8)
+    unsealed[v : v + 600, u : u + 1300] = table_img
+    table = np.zeros(unsealed.shape[:2], bool)
+    table[v : v + 600, u : u + 1300] = True
+    # without the seal the flood takes the platform at the rim
+    assert mo.cleared(unsealed)[v + 10 : v + 110, u + 310 : u + 890].mean() > 0.5
+    picture = mo.seal(unsealed, table)
+    as_jpeg = cv2.imdecode(cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, 85])[1], 1)
+    for name, image in (("as sealed", picture), ("as a JPEG", as_jpeg)):
+        gone = mo.cleared(image)
+        assert gone[0, 0] and gone[-1, -1], name  # around the table: cleared, as it must be
+        # of the platform at the rim nothing is cleared behind the seal, and nothing of the one inside
+        assert gone[v + mo.SEAL_PX + 2 : v + 120, u + 300 : u + 900].sum() == 0, name
+        assert gone[v + 250 : v + 350, u + 300 : u + 900].sum() == 0, name
+    # only the rim changed: behind the seal the grey is as it was, its texture too
+    changed = (picture != unsealed).any(axis=2)
+    assert (
+        changed.any()
+        and not changed[v + mo.SEAL_PX : v + 600 - mo.SEAL_PX, u + mo.SEAL_PX : u + 1300 - mo.SEAL_PX].any()
+    )
+    assert not changed[~table].any()
 
 
 def test_the_layout_uses_the_joined_orthophoto():
