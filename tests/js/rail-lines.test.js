@@ -198,7 +198,7 @@ test("the EBL layout: the RB 30 from Waldhof to Neustadt, Waldhof's platform its
   assert.equal(trainConsist(world, { line: "S 10 → Heidenau", source: "rail-line" }).vehicles[0].type, "et442s", "the short unit the platforms take");
   const lift = (x, y) => world.elevation.sync().ground(x, y);
   assert.ok(Math.abs(lift(3500, 850)) < 1 && Math.abs(lift(5000, 760)) < 1, "the strip at the table's level along Bf Neustadt and Heidenau");
-  assert.ok(lift(-245, 870) === 56 && lift(375, 868) === 56, "Pirna's platform on one level, 56 mm up");
+  assert.ok(lift(-245, 870) === lift(375, 868) && lift(-245, 870) >= 60 && lift(-245, 870) <= 80, "Pirna's platform on one level, about 70 mm up (the 3D survey)");
   // the exclusive modules show the station alone, as before
   const plan = createWorld(json, { seed: 2 });
   plan.setLayers(["plan"]);
