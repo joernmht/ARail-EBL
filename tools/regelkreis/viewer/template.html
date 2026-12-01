@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="regelkreis">
+<!--ROBOTS-->
+<title>Control loops</title>
+<style>/*CSS*/</style>
+<!--THEME-->
+</head>
+<body>
+<header class="bar">
+  <h1 id="title">Control loops</h1>
+  <p id="description"></p>
+  <span class="spacer"></span>
+  <button class="btn" type="button" id="closeAll">Close all</button>
+  <button class="btn" type="button" id="openAll">Open all</button>
+  <button class="btn" type="button" id="zoomOut" aria-label="Zoom out">−</button>
+  <span id="zoomLevel" aria-live="polite">100 %</span>
+  <button class="btn" type="button" id="zoomIn" aria-label="Zoom in">+</button>
+  <button class="btn" type="button" id="fit">Fit</button>
+  <button class="btn" type="button" id="panelToggle" aria-controls="panel">Panel</button>
+</header>
+<main>
+  <div id="stage">
+    <svg id="diagram" role="group" aria-roledescription="block diagram" tabindex="0" aria-label="Block diagram"><g id="world"></g></svg>
+  </div>
+  <aside id="panel" aria-label="Details">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="details" aria-selected="true">Details</button>
+      <button type="button" role="tab" data-tab="outline" aria-selected="false">Outline</button>
+      <button type="button" role="tab" data-tab="legend" aria-selected="false">Notation</button>
+    </div>
+    <section data-pane="details" id="details" aria-live="polite"></section>
+    <section data-pane="outline" hidden>
+      <label class="small muted" for="search">Find a group</label>
+      <input id="search" type="search" placeholder="mood, patience …">
+      <nav id="outline" aria-label="Groups"></nav>
+    </section>
+    <section data-pane="legend" id="legend" hidden></section>
+    <!--FOOTER-->
+  </aside>
+</main>
+<script>window.REGELKREIS_MODEL = /*MODEL*/null;</script>
+<script type="module">/*JS*/</script>
+</body>
+</html>

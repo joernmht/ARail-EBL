@@ -1,0 +1,62 @@
+{
+  "title": "ARail-EBL: control loops",
+  "description": "Mood, patience, goodwill, strain and learning, extracted from the code by regelkreis",
+  "root": "..",
+  "include": ["web/arail/core/*.js", "web/arail/sims/*.js", "web/arail/game/*.js"],
+  "out": "../web/loops",
+  "states": ["mood", "mood-*", "patience-*", "goodwill-*", "strain", "health", "ratio", "bad", "table"],
+  "ignore": [
+    "web/arail/core/disruptions.js:*",
+    "web/arail/sims/town.js:bad",
+    "web/arail/sims/town.js:ratio",
+    "web/arail/sims/traffic.js:ratio",
+    "web/arail/sims/market.js:table"
+  ],
+  "repo": "https://github.com/joernmht/ARail-EBL",
+  "rev": "main",
+  "open": 2,
+  "hidden": true,
+  "titles": {
+    "web/arail/core/modes.js:ratio": "Trip memory: time taken / expected",
+    "web/arail/core/modes.js:bad": "Trip memory: share of bad trips",
+    "web/arail/core/modes.js:table": "The town's experience by hour",
+    "web/arail/game/contract-manager.js:health": "Operator's financial health",
+    "web/arail/game/dispatcher.js:goodwill-{ru}": "Goodwill of the undertakings",
+    "web/arail/game/route-setting.js:patience-{id}": "Patience of the three on the phone",
+    "web/arail/game/works.js:mood-{who}": "Works: patience of the four audiences",
+    "web/arail/game/works.js:strain": "Works: strain of the staff",
+    "web/arail/game/workshop.js:mood-{who}": "Workshop: patience of fleet, development, dispatch",
+    "web/arail/game/yard.js:mood-{who}": "Yard: patience of hump, production, customers",
+    "web/arail/sims/cycling.js:mood": "Cyclists' mood",
+    "web/arail/sims/market.js:mood": "Market visitors' mood",
+    "web/arail/sims/passengers.js:mood": "Passengers' mood",
+    "web/arail/sims/town.js:mood": "Residents' mood"
+  },
+  "declaredTitle": "Declared by hand: what the code does through other modules or through time",
+  "blocks": [
+    {
+      "id": "choice", "kind": "fn", "label": "Mode choice (town.js _choose)", "tf": "P(m) ∝ exp(−0.07 · cost_m)",
+      "text": "A logit over the cost of each mode: perceived(time · ratio) − habit · [last mode] + bad · anger, the ratio being the town's experience of the hour times the person's own memory of the way. The chosen mode's trip ends in _learn, which feeds the trip memory, the town's experience and the resident's mood: the learning loops close through the trips made."
+    },
+    {
+      "id": "watch", "kind": "human", "label": "Whoever watches the table", "tf": "colours, cards, states",
+      "text": "The mood of passengers, residents, market visitors and cyclists drives no behaviour in the simulations: the code only shows it (the colour of each person, the cards, the states of the overview). Their loops close through the people who watch and change the layout, the service or the disruptions. The role games close theirs in the code: a threshold phones the player, the answer goes back."
+    }
+  ],
+  "links": [
+    { "from": "web/arail/core/modes.js:ratio", "to": "choice", "label": "own ratio" },
+    { "from": "web/arail/core/modes.js:bad", "to": "choice", "label": "bad · anger" },
+    { "from": "web/arail/core/modes.js:table", "to": "choice", "label": "the town's ratio" },
+    { "from": "choice", "to": "web/arail/core/modes.js:ratio", "label": "trip: took / expected" },
+    { "from": "choice", "to": "web/arail/core/modes.js:bad", "label": "trip went badly" },
+    { "from": "choice", "to": "web/arail/core/modes.js:table", "label": "mean ratio of the hour" },
+    { "from": "choice", "to": "web/arail/sims/town.js:mood", "label": "the trip (_learn)" },
+    { "from": "web/arail/sims/market.js:mood", "to": "web/arail/sims/passengers.js:mood", "label": "mood on entering (pax.enter)" },
+    { "from": "web/arail/game/contract-manager.js:health", "to": "web/arail/game/contract-manager.js:health", "label": "below 0.35: own failures × 1.5 (_rates) → penalties" },
+    { "from": "web/arail/sims/passengers.js:mood", "to": "watch", "label": "colour" },
+    { "from": "web/arail/sims/town.js:mood", "to": "watch", "label": "colour" },
+    { "from": "web/arail/sims/market.js:mood", "to": "watch", "label": "colour" },
+    { "from": "web/arail/sims/cycling.js:mood", "to": "watch", "label": "colour" }
+  ],
+  "footer": "<p>Drawn from the code by regelkreis (<code>tools/regelkreis</code>); <code>npm run loops</code> draws it again, and <code>npm test</code> fails while it is not what the code gives.</p><p><a href=\"../\">ARail-EBL</a> · <a href=\"../architecture/\">Architecture</a> · <a href=\"../impressum/\" lang=\"de\">Impressum</a> · <a href=\"../datenschutz/\" lang=\"de\">Datenschutz</a></p>"
+}

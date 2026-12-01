@@ -1,0 +1,23 @@
+{
+  "title": "Bus stop: mood, learning and the council's patience",
+  "description": "Extracted from examples/bus-stop/sim.js",
+  "root": "../..",
+  "include": ["examples/bus-stop/sim.js"],
+  "out": "out",
+  "states": ["mood", "expected", "patience"],
+  "repo": "https://github.com/joernmht/regelkreis",
+  "rev": "main",
+  "open": 3,
+  "titles": {
+    "examples/bus-stop/sim.js:mood": "Passenger mood",
+    "examples/bus-stop/sim.js:expected": "Expected wait (learned)",
+    "examples/bus-stop/sim.js:patience": "Council's patience"
+  },
+  "blocks": [
+    { "id": "bus", "kind": "fn", "label": "Bus arrives", "tf": "h = clamp(1200 − 2·expected, 180, 900)", "text": "The operator's controller: _arrive is called when t ≥ nextBus, and nextBus = t + clamp(1200 − 2 · expected, 180, 900) s. The longer the learned wait, the shorter the headway (negative feedback). The code has this dependency through time, not as the write of a state, so it is declared." }
+  ],
+  "links": [
+    { "from": "examples/bus-stop/sim.js:expected", "to": "bus", "label": "headway" },
+    { "from": "bus", "to": "examples/bus-stop/sim.js:mood", "label": "boarding, left behind" }
+  ]
+}

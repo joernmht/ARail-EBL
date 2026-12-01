@@ -1,0 +1,73 @@
+// The hidden page of the control loops (web/loops/, drawn by tools/regelkreis from the code): it is
+// what the code gives now, and what it found agrees with the constants of the code. When this fails
+// after a change of the code: `npm run loops` draws the page again (commit web/loops/ with the change).
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { GOODWILL } from "../../web/arail/game/dispatcher.js";
+import { MOOD as ROUTE_MOOD } from "../../web/arail/game/route-setting.js";
+import { MOOD as WORKS_MOOD } from "../../web/arail/game/works.js";
+import { MOOD as YARD_MOOD } from "../../web/arail/game/yard.js";
+import { LEARNING } from "../../web/arail/core/modes.js";
+import { check, generate, loadConfig } from "../../tools/regelkreis/src/index.js";
+import { ROOT } from "./helpers.js";
+
+const CONFIG = join(ROOT, "tools", "loops.config.json");
+const made = generate(loadConfig(CONFIG));
+const state = (id) => made.analysis.states.find((s) => s.id === id);
+
+test("web/loops/ is what the code gives now (else: npm run loops)", () => {
+  const r = check(loadConfig(CONFIG));
+  assert.deepEqual(r.stale, [], "the control loops are not what the code gives now: run `npm run loops` and commit web/loops/");
+});
+
+test("the page is hidden: not indexed, and linked from no other page", async () => {
+  assert.match(made.html, /<meta name="robots" content="noindex, nofollow">/);
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const pages = [];
+  const walk = (dir) => {
+    for (const f of readdirSync(dir)) {
+      const p = join(dir, f);
+      if (statSync(p).isDirectory()) {
+        if (f !== "loops" && f !== "vendor") walk(p);
+      } else if (f.endsWith(".html")) pages.push(p);
+    }
+  };
+  walk(join(ROOT, "web"));
+  for (const p of pages) assert.doesNotMatch(readFileSync(p, "utf8"), /href="[^"]*loops\/?"/, `${p} links to the hidden page`);
+});
+
+test("every role game's patience is a loop closed through a decision: below its mark it phones, the answer goes back", () => {
+  for (const id of ["web/arail/game/dispatcher.js:goodwill-{ru}", "web/arail/game/route-setting.js:patience-{id}", "web/arail/game/works.js:mood-{who}", "web/arail/game/workshop.js:mood-{who}", "web/arail/game/yard.js:mood-{who}"]) {
+    assert.ok(state(id), `${id} is found`);
+    assert.ok(made.analysis.links.some((l) => l.kind === "action" && l.from === id && l.to === id && l.decision), `${id}: a threshold phones and the answer goes back`);
+    const s = state(id);
+    assert.ok(s.writes.some((w) => w.lo === "0" && w.hi === "100"), `${id}: held within 0 … 100`);
+  }
+});
+
+test("what was found agrees with the constants of the code", () => {
+  const goodwill = state("web/arail/game/dispatcher.js:goodwill-{ru}");
+  assert.deepEqual(goodwill.thresholds.map((t) => Number(t.c)).sort((a, b) => a - b), [GOODWILL.complaint, GOODWILL.call]);
+  const values = goodwill.writes.map((w) => w.value);
+  for (const k of ["promise", "broken", "sorry", "moved", "declined"]) assert.ok(values.includes(String(GOODWILL[k]).replace("-", "−")), `goodwill gets ${k} (${GOODWILL[k]})`);
+  const patience = state("web/arail/game/route-setting.js:patience-{id}");
+  assert.ok(patience.thresholds.some((t) => t.c.includes(`owner: ${ROUTE_MOOD.call.owner}`)));
+  assert.ok(patience.writes.some((w) => w.value === "10 | −6" && w.chance), "an explanation is taken or not, by a draw");
+  const works = state("web/arail/game/works.js:mood-{who}");
+  assert.deepEqual(works.thresholds.map((t) => Number(t.c)).sort((a, b) => a - b), [WORKS_MOOD.act, WORKS_MOOD.call]);
+  const yard = state("web/arail/game/yard.js:mood-{who}");
+  assert.deepEqual(yard.thresholds.map((t) => Number(t.c)).sort((a, b) => a - b), [YARD_MOOD.act, YARD_MOOD.call]);
+  const experience = state("web/arail/core/modes.js:table").writes.find((w) => w.kind === "lag");
+  assert.match(experience.gain, new RegExp(`^${LEARNING.rate} `));
+});
+
+test("the passengers' mood: an integrator within 0 … 1, rates while waiting, impulses at the doors", () => {
+  const mood = state("web/arail/sims/passengers.js:mood");
+  assert.ok(mood.writes.some((w) => w.kind === "limit" && w.lo === "0" && w.hi === "1"));
+  assert.ok(mood.writes.filter((w) => w.kind === "rate").length >= 3);
+  const impulses = mood.writes.filter((w) => w.kind === "impulse").map((w) => `${w.fn} ${w.value}`);
+  for (const x of ["_board 0.15", "_deny −0.25", "_departing −0.35"]) assert.ok(impulses.includes(x), x);
+  // the mood of the simulations is shown, not fed back: nothing in the code reacts to it but cards and colours
+  assert.ok(mood.thresholds.every((t) => t.fn === "card"));
+});

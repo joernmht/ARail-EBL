@@ -250,6 +250,12 @@ export const PACKAGES = [
     files: ["tools/serve.mjs", "tools/fetch-fonts.mjs", "tools/ops-compare.mjs", "tools/roles-md.mjs", "tools/changelog.mjs", "tools/game-places.mjs", "tools/hump.mjs", "tools/mobility-learn.mjs", "tools/testbed.mjs"],
     uses: ["core-world", "core-math", "ops", "games", "hump", "api", "sims", "software"],
   },
+  {
+    id: "regelkreis", name: "regelkreis (control loops)", group: "tools", path: "tools/regelkreis",
+    summary: "Reads the code of the framework (without running it) and draws its control loops as a block diagram: the states (mood, patience, goodwill, strain, what is learned), how they change, their thresholds and the decisions in between. Writes the hidden page web/loops/. A vendored copy of the tool regelkreis; its only dependency is acorn.",
+    files: ["tools/regelkreis/src/ast.js", "tools/regelkreis/src/extract.js", "tools/regelkreis/src/diagram.js", "tools/regelkreis/src/build.js", "tools/regelkreis/src/index.js", "tools/regelkreis/viewer/layout.js", "tools/regelkreis/viewer/viewer.js", "tools/regelkreis/bin/regelkreis.js"],
+    uses: [], links: [["core-world", "reads the source of web/arail"], ["sims", "reads the source"], ["games", "reads the source"]],
+  },
 ];
 
 /* ================================================================ data flow */
