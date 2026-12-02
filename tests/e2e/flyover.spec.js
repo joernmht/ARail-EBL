@@ -399,6 +399,18 @@ test("the real table drawn instead of photographed: Settings → View → Photo 
   // and back
   await page.locator("#optFlyPhoto").check();
   await expect.poll(() => sample(163, 337)).toEqual([255, 0, 0]);
+  // a photo that cannot be loaded: the drawn table stands in, also with the setting on
+  await page.evaluate(() => {
+    const a = window.__arail;
+    a.world.layout.view = { ...a.world.layout.view, ortho: { image: "no-such-photo.png", bounds_mm: [-200, -400, 1600, 600] } };
+  });
+  await expect.poll(() => sample(163, 337)).toEqual([104, 172, 149]);
+  // at night the drawn table is darker
+  await page.locator("#optFlyPhoto").uncheck();
+  await page.evaluate(() => window.__arail.world.setTime("23:30"));
+  await expect.poll(async () => (await sample(163, 337))[1]).toBeLessThan(110);
+  const night = await sample(163, 337);
+  expect(night[2]).toBeGreaterThan(night[0]); // (the night's blue over the turquoise)
   expect(errors).toEqual([]);
 });
 

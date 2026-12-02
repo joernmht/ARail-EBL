@@ -524,6 +524,17 @@ test("on a real table the flyover draws itself a track lies on the bare board, a
   // no photo (groundPhoto unset): all of the track is drawn; its stretch under the bridge before the table's top (−90)
   const bare = draw(new Set([table]));
   assert.ok(bare.orders.some((k) => k < -90 && k > -109) && bare.orders.some((k) => k >= 4), `orders ${[...new Set(bare.orders)].sort((a, b) => a - b)}`);
+  // (a real track on another table, which the flyover does not draw this way, keeps its ballast)
+  {
+    const w2 = world([bridgeTable(), module("other", 3000, 5000, 0, { kind: "physical" }), { id: "far", type: "track", track_id: "F", points: [[3200, 0], [4800, 0]] }]);
+    const el2 = w2.elevation.sync(), far = w2.getObject("far"), { view } = sideView([4000, 0]), colours = new Set();
+    const shape = view.shape.bind(view);
+    view.shape = (pts, closed, style) => (colours.add(style.fill || style.stroke), shape(pts, closed, style));
+    view.tops = new Set([w2.getObject("survey")]);
+    view.lift = el2.groundLift;
+    far.draw(view);
+    assert.ok(colours.has("#8d8880"), "ballast on the table beside the drawn one");
+  }
   // no ballast on the board; a ballast bed where the flyover does not draw the table, but never under the bridge
   const bedded = draw(null);
   assert.ok(!bare.colours.has("#8d8880") && bedded.colours.has("#8d8880"));

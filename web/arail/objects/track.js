@@ -132,8 +132,9 @@ export class Track extends LayoutObject {
     // under a table's bridge the table's top (its photo, or drawn) shows the bridge: the track below it is drawn before that (the bridge covers it)
     const hidden = !this.spec.virtual && view.virtual && view.lift ? this._hidden(g) : NONE;
     if (this.spec.virtual || !view.showsReal(g.points)) {
-      // (on a real table whose top the flyover draws, `view.tops`, the track lies on the bare board, as in the lab)
-      const bed = this.spec.virtual || !view.tops;
+      // (on a real table whose top the flyover draws, `view.tops`, the track lies on the bare board, as in the lab:
+      // by the table under the track's middle)
+      const bed = this.spec.virtual || !this._onTop(view, g);
       if (hidden.length) {
         for (const part of hidden.open) this._drawTrack(view, part, 4, bed);
         for (const part of hidden) this._drawTrack(view, part, UNDER_ORDER, false); // (under a bridge: the bare deck)
@@ -167,6 +168,14 @@ export class Track extends LayoutObject {
     }
     g.sleepers = out;
     return out;
+  }
+
+  /** Does its middle lie on a table whose top the view's camera draws itself (`view.tops`)? */
+  _onTop(view, g) {
+    if (!view.tops?.size) return false;
+    const [x, y] = polylineAt(g.points, g.total / 2, g.lengths).point;
+    for (const o of view.tops) if (o.covers(x, y) && o.inOutline(x, y) !== false) return true;
+    return false;
   }
 
   /** The height each sleeper lies at under a lift (the ground's, or the track's own under a bridge), cached with the geometry and the lift; null without one. */
