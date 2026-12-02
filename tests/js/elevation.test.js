@@ -449,3 +449,86 @@ test("a table's bridge in the flyover: the track under it is drawn below it, a t
   const board = sides(bridgeTable()), full = sides(wall);
   assert.ok(board > 0 && board < 0.2 * full, `a board of ${board.toFixed(1)} px, a wall would be ${full.toFixed(1)} px high`);
 });
+
+test("a real table drawn without its photo: its top in flat pieces up to the rim's line, cut along a deck's edge", async () => {
+  const { drawTableTop } = await import("../../web/app/flyover.js");
+  const w = world([deckTable([DECK_EDGE, RIM])]), o = w.getObject("survey");
+  // inside the rim's line (the table on its left); where no piece of the rim passes, the grid's own points count
+  assert.equal(o.inOutline(500, -400), true);
+  assert.equal(o.inOutline(500, -510), false, "in front of the rim");
+  assert.equal(o.inOutline(1800, 0), false, "the hole at the far end");
+  assert.equal(world([deckTable([DECK_EDGE])]).getObject("survey").inOutline(500, 0), null, "no rim: no outline");
+  // level rectangles need no look at their heights
+  assert.equal(o.levelIn(100, -400, 400, 400), 0);
+  assert.equal(o.levelIn(1100, -400, 1400, 400), 80);
+  assert.ok(Number.isNaN(o.levelIn(400, -400, 1100, 400)), "the grid's cell between the two decks");
+  // the pieces: leaves of a tree of rectangles; every piece flat, on its deck
+  const mesh = o.topMesh(), leaves = [];
+  assert.equal(o.topMesh(), mesh, "worked out once");
+  const walk = (n) => (n.kids ? n.kids.forEach(walk) : leaves.push(n));
+  walk(mesh);
+  assert.ok(leaves.length > 20 && leaves.length < 400, `${leaves.length} pieces`);
+  const area = (p) => Math.abs(p.reduce((s, a, i) => s + a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1], 0)) / 2;
+  let total = 0;
+  for (const n of leaves) {
+    for (const poly of [n.up, n.low]) {
+      if (!poly) continue;
+      total += area(poly);
+      const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+      // (right at the rim a piece's corners take the rim's own heights, which this table's rim has running up evenly)
+      if (cy > -440) assert.ok(cx < 900 ? poly.every((p) => p[2] === 0) : poly.every((p) => p[2] === 80), `a piece round ${Math.round(cx)}, ${Math.round(cy)} lies on its deck`);
+      assert.ok(poly.every((p) => p[1] >= -500 - 1e-6 && p[0] <= 1500 + 1e-6), "none beyond the rim or in the hole");
+    }
+  }
+  assert.ok(Math.abs(total - 1500 * 1000) < 0.01 * 1500 * 1000, `the pieces cover the table: ${Math.round(total)} mm² of 1 500 000`);
+  // at the deck's edge a rectangle is small, cut along the edge, and carries the edge's pieces for its side
+  const cut = leaves.filter((n) => n.low);
+  assert.ok(cut.length >= 10 && cut.every((n) => n.x1 - n.x0 <= 48 + 1e-9 && n.x0 < 900 && n.x1 > 900));
+  assert.ok(cut.every((n) => n.up.every((p) => p[0] >= 900 - 1e-6) && n.low.every((p) => p[0] <= 900 + 1e-6)));
+  assert.ok(cut.every((n) => n.walls.some((g) => g.cliff) && n.walls.every((g) => g.a[1] >= n.y0 - 1e-6 && g.a[1] <= n.y1 + 1e-6 && g.b[1] >= n.y0 - 1e-6 && g.b[1] <= n.y1 + 1e-6)), "the edge's pieces as far as they lie in the rectangle");
+  assert.ok(leaves.some((n) => !n.low && n.walls?.some((g) => !g.cliff)), "the rim's pieces, nothing below them");
+  // drawn: the top in the surface's colour, far pieces first, the edges' sides in theirs
+  const { view } = sideView([500, 0]);
+  const fills = [];
+  let path = [];
+  const ctx = {
+    canvas: { width: 1280, height: 720 }, fillStyle: "", strokeStyle: "", lineWidth: 1, lineJoin: "", save() {}, restore() {}, setTransform() {}, stroke() {}, closePath() {},
+    beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, fill() { fills.push({ style: this.fillStyle, path }); },
+  };
+  drawTableTop(ctx, view, mesh, "#68ac95");
+  const tops = fills.filter((f) => f.style === "#68ac95"), sides = fills.filter((f) => f.style !== "#68ac95");
+  assert.ok(tops.length >= 1 && sides.length > 10, `${tops.length} fills of the top, ${sides.length} of sides`);
+  const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5;
+  const drawn = tops.flatMap((f) => f.path);
+  assert.ok(drawn.some((p) => near(p, view.project(900, 0, 0))) && drawn.some((p) => near(p, view.project(900, 0, 80))), "the edge's line on both decks");
+  // a relief without a rim has no such pieces: the module draws its top itself, as plates
+  assert.equal(world([deckTable([DECK_EDGE])]).getObject("survey").topMesh(), null);
+});
+
+test("on a real table the flyover draws itself a track lies on the bare board, at remembered heights; under a bridge below the top", () => {
+  const w = world([bridgeTable(), { id: "low", type: "track", track_id: "L", points: [[100, 0], [1900, 0]] }]);
+  const el = w.elevation.sync(), low = w.getObject("low"), table = w.getObject("survey");
+  const draw = (tops) => {
+    const { view } = sideView([1000, 0]);
+    const shape = view.shape.bind(view), colours = new Set();
+    view.shape = (pts, closed, style) => (colours.add(style.fill || style.stroke), shape(pts, closed, style));
+    view.tops = tops;
+    view.lift = low.liftIn(el);
+    low.draw(view);
+    return { orders: view.items.filter((it) => it.layer === 0).map((it) => it.key), colours };
+  };
+  // no photo (groundPhoto unset): all of the track is drawn; its stretch under the bridge before the table's top (−90)
+  const bare = draw(new Set([table]));
+  assert.ok(bare.orders.some((k) => k < -90 && k > -109) && bare.orders.some((k) => k >= 4), `orders ${[...new Set(bare.orders)].sort((a, b) => a - b)}`);
+  // no ballast on the board; a ballast bed where the flyover does not draw the table
+  assert.ok(!bare.colours.has("#8d8880") && draw(null).colours.has("#8d8880"));
+  // the heights of its points are looked up once per lift
+  const g = low.geometry.hidden.parts.open[0], lift = low.liftIn(el);
+  assert.equal(low._solid(g, lift), low._solid(g, lift));
+  assert.ok(low._solid(g, lift).line(g.points).every((p) => p[2] === -100));
+  // a shape in space: drawn as given; refused when a point lies behind the camera
+  const { view } = sideView([1000, 0]);
+  assert.equal(view.shape([[900, 0, -100], [1100, 0, -100], [1100, 50, -100]], true, { fill: "#000", order: 3 }), true);
+  assert.equal(view.items.at(-1).key, 3);
+  assert.equal(view.shape([[900, 0, 0], [1000, -1e7, 0], [1100, 50, 0]], true, { fill: "#000" }), false);
+});

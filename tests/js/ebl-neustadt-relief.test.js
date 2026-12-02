@@ -187,3 +187,78 @@ test("Bf Neustadt: everything that stood on the real table still stands on a tab
   assert.ok(real.length >= 45, `${real.length} signals and switches of the real railway`);
   for (const o of real) assert.ok(table.covers(...o.geometry.pos ?? o.geometry.center ?? o.spec.position), `${o.id} on the table`);
 });
+
+test("Bf Neustadt: the platforms are level table: no rim round a light thing on the table, and no tree in the track area", () => {
+  const world = createWorld(json, { seed: 1 }), el = world.elevation.sync(), table = world.getObject("table-ebl");
+  const g = table.geometry, x0 = g.center[0] - g.width / 2, y0 = g.center[1] - g.depth / 2;
+  // the table's rim is its outline: its front, its back, and the back of the light rail's deck. A white platform
+  // or a sheet of paper on the table has nearly the grey the photo has where it shows nothing: no hole, no rim
+  const rims = table.spec.relief.edges.filter((e) => e.rim).map((e) => {
+    const xy = [];
+    for (let k = 0; k + 3 <= e.p.length; k += 3) xy.push([e.p[k] + x0, e.p[k + 1] + y0]);
+    return xy;
+  });
+  assert.equal(rims.length, 3);
+  for (const xy of rims) {
+    const len = xy.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - xy[i][0], p[1] - xy[i][1]), 0);
+    assert.ok(len > 4000, `a stretch of the rim ${Math.round(len)} mm long: the table's outline, not a loop round something on it`);
+  }
+  // at the two platforms of Bf Neustadt and on the sheets in front: table at the track level, inside the outline
+  for (const [x, y] of [[2760, 280], [3300, 270], [3800, 262], [2780, 430], [3500, 432], [5180, 745], [5850, 70], [5100, 20]]) {
+    assert.equal(table.covers(x, y), true, `table at ${x}, ${y}`);
+    assert.equal(table.inOutline(x, y), true, `inside the rim at ${x}, ${y}`);
+    assert.ok(Math.abs(el.ground(x, y)) <= 0.5 || y > 700, `level at ${x}, ${y}: ${el.ground(x, y)} mm`);
+    for (const [dx, dy] of [[25, 0], [-25, 0], [0, 25], [0, -25]]) {
+      assert.ok(Math.abs(el.ground(x + dx, y + dy) - el.ground(x, y)) <= 1, `no step beside ${x}, ${y}`);
+    }
+  }
+  // no virtual tree on the real table or within 100 mm of a real track
+  const tracks = world.objects.filter((o) => o.constructor.type === "track" && !o.spec.virtual && o.geometry).map((o) => along(o.geometry.points, 20));
+  const trees = world.objects.filter((o) => o.constructor.type === "tree");
+  assert.ok(trees.length > 100, `${trees.length} trees in the town`);
+  for (const t of trees) {
+    const [x, y] = t.spec.position;
+    assert.ok(!table.covers(x, y), `${t.id} stands on the real table`);
+    let near = Infinity;
+    for (const pts of tracks) for (const p of pts) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
+    assert.ok(near >= 100, `${t.id} stands ${Math.round(near)} mm from a real track`);
+  }
+});
+
+test("Bf Neustadt: the table can be drawn instead of photographed: its top in flat pieces in the lab's turquoise", () => {
+  const world = createWorld(json, { seed: 1 }), table = world.getObject("table-ebl");
+  world.elevation.sync();
+  assert.equal(table.spec.surface, "turquoise");
+  const mesh = table.topMesh(), leaves = [];
+  const walk = (n) => (n.kids ? n.kids.forEach(walk) : leaves.push(n));
+  walk(mesh);
+  // few enough pieces to draw every frame while the camera moves; every piece on the table's top
+  assert.ok(leaves.length > 500 && leaves.length < 9000, `${leaves.length} pieces`);
+  let worst = 0, whole = 0;
+  for (const n of leaves) {
+    // (at an edge the pieces take the edge's own heights; the smallest pieces are not cut further, however steep)
+    if (n.low || n.walls || Math.max(n.x1 - n.x0, n.y1 - n.y0) < 16) continue;
+    const cx = (n.x0 + n.x1) / 2, cy = (n.y0 + n.y1) / 2;
+    const corners = n.up.filter((p) => (p[0] === n.x0 || p[0] === n.x1) && (p[1] === n.y0 || p[1] === n.y1));
+    assert.equal(corners.length, 4);
+    worst = Math.max(worst, Math.abs(table.surfaceAt(cx, cy) - corners.reduce((s, p) => s + p[2], 0) / 4));
+    whole++;
+  }
+  assert.ok(whole > 300 && worst <= 0.6 + 1e-6, `${whole} whole pieces lie within ${worst.toFixed(2)} mm of the relief`);
+  // no gap where a large piece meets small ones: every corner of a piece on another whole piece's side is a corner of that one too
+  const whole4 = leaves.filter((n) => !n.walls), corners = new Set();
+  for (const n of whole4) for (const p of n.up) corners.add(`${n.x0},${n.y0}|${p[0]},${p[1]}`);
+  let open = 0;
+  for (const n of whole4) {
+    for (const m of whole4) {
+      if (m === n || m.x1 < n.x0 || m.x0 > n.x1 || m.y1 < n.y0 || m.y0 > n.y1) continue;
+      for (const p of m.up) {
+        const onSide = (p[0] === n.x0 || p[0] === n.x1) ? p[1] > n.y0 && p[1] < n.y1 : (p[1] === n.y0 || p[1] === n.y1) && p[0] > n.x0 && p[0] < n.x1;
+        if (onSide && !corners.has(`${n.x0},${n.y0}|${p[0]},${p[1]}`)) open++;
+      }
+    }
+  }
+  assert.equal(open, 0, "corners of small pieces missing on a large piece's side");
+  // the bridge at Waldhof south and the light rail's deck: sides with the pieces along them
+  assert.ok(leaves.some((n) => n.walls?.some((w) => w.bridge)) && leaves.some((n) => n.walls?.some((w) => w.arcades)));
+});
