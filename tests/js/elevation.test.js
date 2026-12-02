@@ -336,3 +336,116 @@ test("the flyover cuts the photo along a deck's edge, each side on its own deck,
   assert.ok(styles.size > colours.size, "brick and the dark of the arches besides the rim's wood");
   assert.ok(arcades.fills.some((f) => f.path.length > 6), "an opening with its arch");
 });
+
+/**
+ * A real table with a bridge: a strip of board at the track level (x from 850 to 1150) over a deck 100 mm
+ * below it, which the relief has as its second sheet there; the strip's two edges are open below.
+ */
+function bridgeTable(under = true) {
+  const cols = 21, rows = 11, heights = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) heights.push(i >= 9 && i <= 11 ? 0 : -100);
+  const relief = {
+    cell_mm: 100, cols, rows, unit_mm: 1, heights,
+    edges: [{ p: [850, 1000, 0, -100, 850, 0, 0, -100], style: "bridge" }, { p: [1150, 0, 0, -100, 1150, 1000, 0, -100], style: "bridge" }],
+  };
+  if (under) relief.under = [{ col: 7, row: 0, cols: 7, rows, heights: new Array(7 * rows).fill(-100) }];
+  return { id: "survey", type: "tabletop", kind: "physical", position: [1000, 0], width_mm: 2000, depth_mm: 1000, relief };
+}
+
+test("a table's bridge: the ground is its deck; a track that comes in below it runs on under it, on the deck below", () => {
+  const w = world([
+    bridgeTable(),
+    { id: "low", type: "track", track_id: "L", points: [[100, 0], [1900, 0]] },
+    { id: "high", type: "track", track_id: "H", points: [[1000, -400], [1000, 400]] },
+  ]);
+  const el = w.elevation.sync(), table = w.getObject("survey"), low = w.getObject("low"), high = w.getObject("high");
+  // the ground: the lower deck beside the bridge, the bridge's deck on it (the height steps at its edges' lines)
+  assert.deepEqual([500, 849, 851, 1000, 1149, 1151].map((x) => Math.round(el.ground(x, 0))), [-100, -100, 0, 0, 0, -100]);
+  // the deck below: under the bridge and a little beside it, nowhere else
+  assert.equal(el.under(1000, 0), -100);
+  assert.equal(el.under(900, 250), -100);
+  assert.ok(Number.isNaN(el.under(300, 0)) && Number.isNaN(table.underAt(1700, 0)));
+  // the low track passes under it once, from one edge to the other; the track on the bridge stays on it
+  const dives = el.dives(low.geometry.points);
+  assert.equal(dives.length, 1);
+  assert.ok(Math.abs(dives[0][0] - 750) <= 5 && Math.abs(dives[0][1] - 1050) <= 5, `under the bridge from ${dives[0].map(Math.round)} mm of the track`);
+  assert.deepEqual(el.dives(high.geometry.points), []);
+  assert.equal(el.lineLift(high.geometry.points), null);
+  // its heights: no jump along it; beside the track's stretch under the bridge too (a rail, a sleeper's end)
+  const lift = low.liftIn(el);
+  for (let x = 100; x <= 1900; x += 5) assert.equal(lift(x, 0), -100, `the low track at x = ${x}`);
+  assert.equal(lift(852, 8), -100);
+  assert.equal(high.liftIn(el), null);
+  // the bridge for the flyover: its edges are open below; the deck below as cells, the bridge's outline at its deck's height
+  assert.ok(table.reliefWalls(800, -100, 900, 100).every((g) => g.bridge && g.cliff));
+  const { plates, loops } = table.bridges();
+  assert.ok(plates.length >= 30 && plates.every((p) => p.pts.every((q) => q[2] === -100)));
+  assert.equal(loops.length, 1);
+  assert.ok(loops[0].every((q) => q[2] === 0 && q[0] >= 800 - 1e-9 && q[0] <= 1200 + 1e-9), "the outline of the strip, at the track level");
+  // without the second sheet the table has no bridge: the track would jump onto the deck
+  const plain = world([bridgeTable(false), { id: "low", type: "track", points: [[100, 0], [1900, 0]] }]);
+  assert.deepEqual(plain.elevation.sync().dives(plain.getObject("low").geometry.points), []);
+  assert.deepEqual(plain.getObject("survey").bridges().plates, []);
+});
+
+test("a table's bridge in the flyover: the track under it is drawn below it, a train under it behind the bridge's deck, the edge as a board", async () => {
+  const w = world([bridgeTable(), { id: "low", type: "track", track_id: "L", points: [[100, 0], [1900, 0]] }]);
+  const el = w.elevation.sync(), low = w.getObject("low");
+  const { view } = sideView([1000, 0]);
+  view.groundPhoto = [0, -500, 2000, 500]; // (the table's photo shows the real track; under the bridge it cannot)
+  const calls = [];
+  const ctx = new Proxy({ canvas: { width: 1280, height: 720 } }, {
+    get: (o, k) => (k in o ? o[k] : k === "measureText" ? () => ({ width: 10 }) : (...a) => (calls.push([k, ...a]), { addColorStop() {} })),
+    set: (o, k, v) => ((o[k] = v), true),
+  });
+  view.ctx = ctx;
+  // the track queues its stretch under the bridge (sleepers and rails) before the photo's order, the deck below before that
+  view.lift = low.liftIn(el);
+  low.draw(view);
+  const track = view.items.filter((it) => it.layer === 0).map((it) => it.key);
+  assert.ok(track.length >= 3 && track.every((k) => k < -90 && k > -109), `orders ${[...new Set(track)]}`);
+  view.items.length = 0;
+  view.lift = null;
+  w.getObject("survey").draw(view);
+  assert.ok(view.items.length >= 30 && view.items.every((it) => it.key < -105), "the deck under the bridge, below the track's orders");
+  view.items.length = 0;
+  // a train: at the track's heights; while it is under the bridge its drawings are clipped by the bridge's outline
+  view.lift = el.groundLift;
+  let seen = null;
+  const body = () => {
+    seen = view.lift(1000, 0);
+    view.ground(1, () => calls.push(["body"]));
+  };
+  el.along(view, low.geometry.points, 800, 1050, body);
+  assert.equal(seen, -100, "on the deck below");
+  calls.length = 0;
+  view.render();
+  const names = calls.map((c) => c[0]);
+  assert.ok(names.includes("clip") && names.indexOf("clip") < names.indexOf("body"), "behind the bridge's deck");
+  assert.deepEqual(calls.find((c) => c[0] === "clip").slice(1), ["evenodd"]);
+  // away from the bridge: no clip
+  el.along(view, low.geometry.points, 100, 400, body);
+  calls.length = 0;
+  view.render();
+  assert.ok(!calls.some((c) => c[0] === "clip"));
+  // a line that never passes under a bridge is drawn as ever
+  const before = view.lift;
+  el.along(view, [[1000, -400], [1000, 400]], 0, 300, () => assert.equal(view.lift, before));
+  // the bridge's edge in the photo: the board's thickness, not a wall down to the deck below
+  const { drawGroundImage } = await import("../../web/app/flyover.js");
+  const sides = (table) => {
+    const world2 = world([table]), el2 = world2.elevation.sync(), fills = [];
+    const { view: v } = sideView([500, 0]);
+    let path = [];
+    const c2 = {
+      canvas: { width: 1280, height: 720 }, fillStyle: "", strokeStyle: "", lineWidth: 1, save() {}, restore() {}, setTransform() {}, clip() {}, stroke() {}, drawImage() {}, closePath() {},
+      beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, fill() { fills.push(path); },
+    };
+    drawGroundImage(c2, v, { width: 800, height: 400 }, [0, -500, 2000, 500], [{ width: 800, height: 400 }], 0.5, { z: el2.surfaceLift, walls: (...r) => el2.walls(...r) });
+    return Math.max(...fills.filter((p) => p.length === 4).map((p) => Math.abs(p[0][1] - p[3][1])));
+  };
+  const wall = bridgeTable();
+  for (const e of wall.relief.edges) delete e.style;
+  const board = sides(bridgeTable()), full = sides(wall);
+  assert.ok(board > 0 && board < 0.2 * full, `a board of ${board.toFixed(1)} px, a wall would be ${full.toFixed(1)} px high`);
+});

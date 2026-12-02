@@ -281,7 +281,9 @@ export class TrainRegistry {
         const a = t.offset - (t.direction >= 0 ? lenMM : 0), b = a + lenMM;
         const pts = [];
         for (let k = 0; k <= 12; k++) pts.push(track.at(a + ((b - a) * k) / 12).point);
-        body(pts);
+        // (on its track's heights: under a table's bridge on the deck below, behind the bridge's deck)
+        const start = +track.spec.offset_start_mm || 0;
+        this.world.elevation.along(view, track.geometry.points, a - start, b - start, () => body(pts));
       } else if (t.heading != null) {
         // body outline behind the reported position (the train's front) along its heading
         const dx = Math.cos(t.heading), dy = Math.sin(t.heading);

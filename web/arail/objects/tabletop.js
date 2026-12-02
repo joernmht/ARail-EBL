@@ -9,7 +9,9 @@
  * real table surveyed in 3D carries a **relief** (`relief`): the heights of its top on a grid, with
  * holes where there is no table; the ground follows it smoothly from grid point to grid point, and
  * in the flyover the table's photo lies on it (the module itself is then only drawn without a
- * photo). The
+ * photo). Where one deck of the table lies over another (a **bridge**: a track passes under a strip
+ * of board that carries others), the relief has the heights of the deck below as a second sheet
+ * (`relief.under`); a track that comes in under the bridge runs on that one (core/elevation.js). The
  * module's edges reach down 18 mm below its top, or to the module it stands on, so that it reads as
  * a piece of furniture.
  *
@@ -83,7 +85,8 @@ function filled(h, cols, rows) {
 /**
  * The edges of a relief (`relief.edges`: [{p: [x, y, top, below, …], style}] a deck's edge with the heights
  * above (on its left) and below; [{rim: true, p: [x, y, top, …]}] the table's rim, the table on its left; mm
- * from the module's front left corner) as pieces of at most EDGE_PIECE_MM: `segs`; `bins`: the pieces in each
+ * from the module's front left corner; `style` "arcades": its side as brick arches, "bridge": open under the
+ * deck's board, a track passes under it) as pieces of at most EDGE_PIECE_MM: `segs`; `bins`: the pieces in each
  * cell of the grid; `block`: the pieces of deck edges in each cell (the grid points across them do not count
  * there, Tabletop#reliefAt).
  */
@@ -106,7 +109,7 @@ function edgesOf(edges, cell, cols, rows) {
         const t0 = i / parts, t1 = (i + 1) / parts, mix = (o, t) => +p[k - n + o] + (+p[k + o] - +p[k - n + o]) * t;
         const e = {
           ax: mix(0, t0), ay: mix(1, t0), bx: mix(0, t1), by: mix(1, t1), zt0: mix(2, t0), zt1: mix(2, t1), zb0: rim ? NaN : mix(3, t0), zb1: rim ? NaN : mix(3, t1),
-          s0: s + len * t0, s1: s + len * t1, rim, arcades: edge.style === "arcades",
+          s0: s + len * t0, s1: s + len * t1, rim, arcades: edge.style === "arcades", bridge: !rim && edge.style === "bridge",
         };
         // (in every cell its box reaches into: a piece is 50 mm at most, and one missed where it only clips a cell's
         // corner would let the grid points across it count there)
@@ -126,12 +129,37 @@ function edgesOf(edges, cell, cols, rows) {
   return { segs, bins, block };
 }
 
-/** Do the segments p → n and a → b cross (properly)? */
+/**
+ * The second sheet of a relief (`relief.under`: [{col, row, cols, rows, heights}], patches of the grid with the
+ * heights of the deck UNDER the top one, in the relief's unit; null where there is none) as heights at the
+ * relief's grid points (NaN elsewhere), or null without one.
+ */
+function underOf(under, cols, rows, unit) {
+  let u = null;
+  for (const patch of Array.isArray(under) ? under : []) {
+    const c0 = Math.floor(+patch?.col), r0 = Math.floor(+patch?.row), pc = Math.floor(+patch?.cols), pr = Math.floor(+patch?.rows);
+    if (!(c0 >= 0 && r0 >= 0 && pc >= 1 && pr >= 1) || !Array.isArray(patch.heights) || patch.heights.length < pc * pr) continue;
+    u ||= new Float32Array(cols * rows).fill(NaN);
+    for (let j = 0; j < pr && r0 + j < rows; j++) {
+      for (let i = 0; i < pc && c0 + i < cols; i++) {
+        const v = patch.heights[j * pc + i];
+        if (v !== null && v !== undefined && Number.isFinite(+v)) u[(r0 + j) * cols + c0 + i] = +v * unit;
+      }
+    }
+  }
+  return u;
+}
+
+/**
+ * Does the way p → n cross the piece a → b of an edge? p and n on different sides of its line, and the piece
+ * reaching across the way (also where the way passes right through one of the piece's ends: the next piece of the
+ * edge begins there).
+ */
 function crosses(px, py, nx, ny, ax, ay, bx, by) {
   const d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax), d2 = (bx - ax) * (ny - ay) - (by - ay) * (nx - ax);
   if (d1 * d2 >= 0) return false;
   const d3 = (nx - px) * (ay - py) - (ny - py) * (ax - px), d4 = (nx - px) * (by - py) - (ny - py) * (bx - px);
-  return d3 * d4 < 0;
+  return d3 * d4 <= 0;
 }
 
 export class Tabletop extends LayoutObject {
@@ -202,7 +230,8 @@ export class Tabletop extends LayoutObject {
    * height of the top (in `unit_mm`, above the track level) at the grid points, row by row from the
    * module's front left corner (before it is turned), `cell_mm` apart; null where there is no table.
    * `spec.relief.edges` are its edges as lines ({@link edgesOf}): the edges of its decks and its rim.
-   * @returns {{cell: number, cols: number, rows: number, h: Float32Array, fill: Float32Array, min: number, max: number, segs: object[], bins: Map<number, number[]>, block: Map<number, number[]>} | null}
+   * `spec.relief.under` is the deck under a bridge ({@link underOf}).
+   * @returns {{cell: number, cols: number, rows: number, h: Float32Array, fill: Float32Array, under: Float32Array | null, min: number, max: number, segs: object[], bins: Map<number, number[]>, block: Map<number, number[]>} | null}
    */
   relief() {
     const r = this.spec.relief;
@@ -220,7 +249,7 @@ export class Tabletop extends LayoutObject {
           if (h[i] > max) max = h[i];
         }
       }
-      if (min <= max) grid = { cell, cols, rows, h, min, max, fill: filled(h, cols, rows), ...edgesOf(r.edges, cell, cols, rows) };
+      if (min <= max) grid = { cell, cols, rows, h, min, max, fill: filled(h, cols, rows), under: underOf(r.under, cols, rows, unit), ...edgesOf(r.edges, cell, cols, rows) };
     }
     this._relief = { of: r, grid };
     return grid;
@@ -245,7 +274,16 @@ export class Tabletop extends LayoutObject {
     return r ? this._gridAt(r, r.fill, x, y) : NaN;
   }
 
-  _gridAt(r, h, x, y) {
+  /**
+   * The height of the deck UNDER the top one at a layout point (mm), where the relief has one (under a bridge,
+   * `relief.under`); NaN elsewhere. The top deck's edges do not part it: it passes below them.
+   */
+  underAt(x, y) {
+    const r = this.relief();
+    return r?.under ? this._gridAt(r, r.under, x, y, false) : NaN;
+  }
+
+  _gridAt(r, h, x, y, edges = true) {
     const g = this.geometry;
     if (!g) return NaN;
     const dx = x - g.center[0], dy = y - g.center[1], c = Math.cos(g.angle), s = Math.sin(g.angle);
@@ -253,7 +291,7 @@ export class Tabletop extends LayoutObject {
     if (!(u >= 0 && v >= 0 && u <= r.cols - 1 && v <= r.rows - 1)) return NaN;
     const i = Math.min(r.cols - 2, Math.floor(u)), j = Math.min(r.rows - 2, Math.floor(v)), fu = u - i, fv = v - j, k = j * r.cols + i;
     const w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
-    const list = r.block?.get(k);
+    const list = edges ? r.block?.get(k) : null;
     if (!list) {
       // (a grid point with no weight is not asked: the last point before a hole is still table)
       let z = 0;
@@ -295,8 +333,8 @@ export class Tabletop extends LayoutObject {
   /**
    * The pieces of the relief's edges that reach into a rectangle of the layout, for the flyover (which draws the
    * table's photo up to them and their sides): [{a, b: [x, y] layout mm; zt: the heights of the top at a and b;
-   * zb: the heights below, or null at the table's rim; s: the distances along the edge; arcades; cliff: a deck's
-   * edge (not the rim)}], the upper deck or the table on the left of a → b.
+   * zb: the heights below, or null at the table's rim; s: the distances along the edge; arcades; bridge: open
+   * under the deck's board; cliff: a deck's edge (not the rim)}], the upper deck or the table on the left of a → b.
    */
   reliefWalls(x0, y0, x1, y1) {
     const r = this.relief(), g = this.geometry;
@@ -306,7 +344,7 @@ export class Tabletop extends LayoutObject {
       const at = (u, v) => [g.center[0] + (u - g.width / 2) * c - (v - g.depth / 2) * s, g.center[1] + (u - g.width / 2) * s + (v - g.depth / 2) * c];
       this._walls = {
         g, r, stamp: new Int32Array(r.segs.length), n: 0,
-        list: r.segs.map((e) => ({ a: at(e.ax, e.ay), b: at(e.bx, e.by), zt: [e.zt0, e.zt1], zb: e.rim ? null : [e.zb0, e.zb1], s: [e.s0, e.s1], arcades: e.arcades, cliff: !e.rim })),
+        list: r.segs.map((e) => ({ a: at(e.ax, e.ay), b: at(e.bx, e.by), zt: [e.zt0, e.zt1], zb: e.rim ? null : [e.zb0, e.zb1], s: [e.s0, e.s1], arcades: e.arcades, bridge: e.bridge, cliff: !e.rim })),
       };
     }
     const W = this._walls, c = Math.cos(g.angle), s = Math.sin(g.angle);
@@ -430,9 +468,11 @@ export class Tabletop extends LayoutObject {
 
   /**
    * A module with a relief: under the table's photo (the flyover's orthophoto, which lies on the
-   * relief) nothing; without one its top as plates of RELIEF_PLATE_MM, each corner at its height.
+   * relief) only the deck under its bridges (the photo shows the bridge, not what lies below it);
+   * without a photo its top as plates of RELIEF_PLATE_MM, each corner at its height.
    */
   _drawRelief(view) {
+    this._drawUnder(view);
     if (view.groundPhoto) return;
     const r = this.relief(), g = this.geometry, O = ORDER[this.physical ? "physical" : "extension"];
     const s = TABLE_SURFACES[this.spec.surface] || TABLE_SURFACES.grey, n = Math.max(1, Math.round(RELIEF_PLATE_MM / r.cell));
@@ -452,7 +492,117 @@ export class Tabletop extends LayoutObject {
       }
     });
   }
+
+  /**
+   * The bridges of its relief (where the top deck lies over the deck of `relief.under`), cached: `plates`, the
+   * deck below in grid cells ({pts: its corners [x, y, z] layout mm, walls: where it ends under the top deck, each
+   * a face up to that deck}); `loops`, the outline of the top deck over it ([[x, y, z], …] closed, at the deck's
+   * height), for what passes under the bridge to be hidden behind it.
+   * @returns {{plates: object[], loops: number[][][]}}
+   */
+  bridges() {
+    const r = this.relief(), g = this.geometry;
+    if (!r?.under || !g) return NO_BRIDGES;
+    if (this._bridges?.r === r && this._bridges.g === g) return this._bridges;
+    const c = Math.cos(g.angle), sn = Math.sin(g.angle), u = r.under;
+    const at = (i, j) => {
+      const a = i * r.cell - g.width / 2, b = j * r.cell - g.depth / 2;
+      return [g.center[0] + a * c - b * sn, g.center[1] + a * sn + b * c];
+    };
+    const plates = [], on = new Map(), key = (i, j) => j * r.cols + i;
+    for (let j = 0; j + 1 < r.rows; j++) {
+      for (let i = 0; i + 1 < r.cols; i++) {
+        const corners = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], z = corners.map(([a, b]) => u[b * r.cols + a]);
+        if (z.some((v) => v !== v)) continue;
+        // (a cell all in the open is none: the photo shows that; one the bridge's edge runs through is, the photo's
+        // lower deck covers its part in the open)
+        const places = [[i + 0.5, j + 0.5], ...corners].map(([a, b]) => at(a, b));
+        const tops = places.map(([x, y], k) => this.reliefAt(x, y)).filter((t, k) => t - (k ? z[k - 1] : (z[0] + z[1] + z[2] + z[3]) / 4) >= UNDER_CLEAR_MM);
+        if (!tops.length) continue;
+        on.set(key(i, j), Math.max(...tops)); // (the deck's height over this cell: the highest, a place right on its edge's line is neither deck)
+        plates.push({ i, j, pts: corners.map(([a, b], k) => [...at(a, b), z[k]]), walls: [] });
+      }
+    }
+    // where the deck below ends under the top one (no cell beside it, and the table's top beyond lies above it): a wall up to that
+    for (const p of plates) {
+      const sides = [[p.pts[0], p.pts[1], p.i, p.j - 1], [p.pts[1], p.pts[2], p.i + 1, p.j], [p.pts[2], p.pts[3], p.i, p.j + 1], [p.pts[3], p.pts[0], p.i - 1, p.j]];
+      for (const [a, b, ni, nj] of sides) {
+        if (on.has(key(ni, nj))) continue;
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, cx = (p.pts[0][0] + p.pts[2][0]) / 2, cy = (p.pts[0][1] + p.pts[2][1]) / 2;
+        const l = Math.hypot(mx - cx, my - cy) || 1, top = this.reliefAt(mx + ((mx - cx) / l) * 0.2 * r.cell, my + ((my - cy) / l) * 0.2 * r.cell);
+        if (top - (a[2] + b[2]) / 2 >= UNDER_CLEAR_MM) p.walls.push([a, b, [b[0], b[1], top], [a[0], a[1], top]]);
+      }
+    }
+    // the top deck's outline over them: the cells' outer sides, chained (the cells on their left), each grid point at the deck's height
+    const node = (i, j) => {
+      let z = -Infinity;
+      for (const [a, b] of [[i, j], [i - 1, j], [i, j - 1], [i - 1, j - 1]]) if (on.has(key(a, b)) && a >= 0 && b >= 0) z = Math.max(z, on.get(key(a, b)));
+      return [...at(i, j), z];
+    };
+    const next = new Map();
+    for (const p of plates) {
+      const { i, j } = p, sides = [[i, j, i + 1, j, i, j - 1], [i + 1, j, i + 1, j + 1, i + 1, j], [i + 1, j + 1, i, j + 1, i, j + 1], [i, j + 1, i, j, i - 1, j]];
+      for (const [a0, b0, a1, b1, ni, nj] of sides) {
+        if (ni >= 0 && nj >= 0 && on.has(key(ni, nj))) continue;
+        const k = `${a0},${b0}`;
+        if (!next.has(k)) next.set(k, []);
+        next.get(k).push([a1, b1]);
+      }
+    }
+    const loops = [];
+    for (const [start, list] of next) {
+      while (list.length) {
+        const loop = [], [i0, j0] = start.split(",").map(Number);
+        let i = i0, j = j0;
+        for (let guard = 0; guard < 100000; guard++) {
+          const out = next.get(`${i},${j}`);
+          if (!out?.length) break;
+          loop.push(node(i, j));
+          [i, j] = out.pop();
+          if (i === i0 && j === j0) break;
+        }
+        if (loop.length >= 3) loops.push(loop);
+      }
+    }
+    this._bridges = { r, g, plates, loops };
+    return this._bridges;
+  }
+
+  /**
+   * The deck under the bridges (`relief.under`), where the top deck lies over it: plates at its heights, and
+   * walls where it ends inside the table (the board the bridge rests on there). In the ground layer before the
+   * table's photo: the photo's bridge covers them, seen from the side they show under its board.
+   */
+  _drawUnder(view) {
+    if (!view.virtual) return;
+    const O = ORDER[this.physical ? "physical" : "extension"];
+    const fill = (pts, rgb, order) => view.ground(order, (ctx) => {
+      const img = projectFace(view, pts);
+      if (!img) return;
+      ctx.beginPath();
+      img.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+      ctx.closePath();
+      ctx.fillStyle = ctx.strokeStyle = view.dim(rgba(rgb));
+      ctx.lineWidth = 0.75 * (view.px || 1);
+      ctx.fill();
+      ctx.stroke();
+    });
+    view.withLift(null, () => {
+      for (const p of this.bridges().plates) {
+        fill(p.pts, UNDER.top, O.top + 0.01);
+        for (const w of p.walls) fill(w, UNDER.wall, O.top + 0.02);
+      }
+    });
+  }
 }
+
+/** The deck under a bridge and the walls it ends at inside the table (in the bridge's shade), RGB. */
+const UNDER = { top: [84, 150, 132], wall: [112, 88, 60] };
+
+/** A deck this far (mm) above the deck of `relief.under` is a bridge over it. */
+const UNDER_CLEAR_MM = 20;
+
+const NO_BRIDGES = Object.freeze({ plates: Object.freeze([]), loops: Object.freeze([]) });
 
 /** The pieces each side of a sloping module is drawn in. */
 const SLOPE_PIECES = 8;

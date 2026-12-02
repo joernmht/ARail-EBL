@@ -469,6 +469,8 @@ export class World {
     const el = this.elevation.sync();
     const lifts = view.simple ? {} : { street: el.streetLift, ground: el.groundLift };
     const lift = (x) => lifts[x?.elevation ?? x?.constructor?.elevation ?? "street"] ?? null;
+    // (an object may know its heights better than the ground does: a track under a table's bridge)
+    const own = (o) => (!view.simple && typeof o?.liftIn === "function" && o.liftIn(el)) || lift(o);
     const drawn = objects ?? this.objects;
     if (view.simple) {
       // the simple view (core/simple.js): objects flat, what moves as plain blocks
@@ -482,7 +484,7 @@ export class World {
     } else {
       for (const o of drawn) {
         if (!o.geometry || o.shown?.() === false) continue;
-        view.lift = lift(o);
+        view.lift = own(o);
         o.draw(view);
       }
     }
@@ -497,7 +499,7 @@ export class World {
     }
     if (moving) drawWeather(view, view.weather);
     if (view.simple) view.flat = true;
-    view.lift = lift(selected);
+    view.lift = own(selected);
     if (selected && selected.geometry) selected.drawSelection(view);
     view.lift = lifts.street ?? null;
     view.render();

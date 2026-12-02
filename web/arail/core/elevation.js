@@ -18,6 +18,11 @@
  * underpasses) and the ground everywhere else. The view lifts what is drawn by these heights
  * (`World#draw`, `View#lift`): most things by the street level, the railway (tracks, platforms,
  * trains) by the ground, so that trains pass under a bridge; table modules draw their own heights.
+ *
+ * A real table may have a bridge of its own: a deck over another, with a track on each (a relief's
+ * second sheet, objects/tabletop.js). The ground there is the top deck. A track runs on without a
+ * jump: one that comes in at the lower deck's height stays on the lower deck under the bridge
+ * (`lineLift`), and so do its trains.
  * @module arail/core/elevation
  */
 import { polylineAt, polylineLengths, polylineProject } from "./math.js";
@@ -44,6 +49,16 @@ export const CROSSING_NORMS = {
 };
 
 const NO_WALLS = Object.freeze([]);
+const NONE = Object.freeze([]);
+
+/** Spacing (mm) of the points along a track at which it is asked whether it runs under a bridge. */
+const DIVE_STEP = 5;
+
+/** The deck below counts for a track only where it fits the track's height better than the top deck by this (mm). */
+const DIVE_CLEAR = 5;
+
+/** A train this near (mm along its line) to a stretch under a bridge is drawn behind the bridge's deck. */
+const DIVE_NEAR = 60;
 
 /** Heights closer than this (mm) are the same. */
 const EPS = 0.5;
@@ -97,6 +112,9 @@ export class Elevation {
     /** For the view (`View#lift`), null while flat: lift by the street level, by the ground; and by the height the table's photo lies at. */
     this.streetLift = null;
     this.groundLift = null;
+    this.unders = [];
+    this._dives = new WeakMap();
+    this._lifts = new WeakMap();
   }
 
   /** Work the heights out again when objects, the marker map or the scale have changed; returns this. */
@@ -137,6 +155,10 @@ export class Elevation {
     this.modules = modules;
     /** The table modules with a relief (objects/tabletop.js): the flyover lays the table's photo on them. */
     this.reliefs = modules.filter((m) => m.on).map((m) => m.obj);
+    /** Those of them with a deck under a bridge (a second sheet of heights). */
+    this.unders = this.reliefs.filter((o) => typeof o.underAt === "function" && !!o.relief()?.under);
+    this._dives = new WeakMap();
+    this._lifts = new WeakMap();
     this._last = null;
     this.profiles = new Map();
     this.decks = [];
@@ -233,6 +255,135 @@ export class Elevation {
       if (w.length) out = out ? out.concat(w) : w;
     }
     return out || NO_WALLS;
+  }
+
+  /** Height (mm) of the deck under a table's bridge at a point (a relief's second sheet), NaN where there is none. Call `sync()` first. */
+  under(x, y) {
+    for (const o of this.unders) {
+      const h = o.underAt(x, y);
+      if (h === h) return h;
+    }
+    return NaN;
+  }
+
+  /**
+   * Where a line on the railway (a track's points, a rail line's stretch) runs UNDER a table's bridge: the
+   * stretches [from, to] along it (mm) on which it lies on the deck below. A track has no jump in it: along the
+   * line the height goes on from where there is only one deck, and under a bridge it is the deck whose height is
+   * the nearer to the height just before. Empty for most lines. Cached with the heights.
+   * @param {number[][]} points
+   * @returns {number[][]}
+   */
+  dives(points) {
+    this.sync();
+    if (!this.unders.length || !points || points.length < 2) return NONE;
+    const hit = this._dives.get(points);
+    if (hit) return hit;
+    const cum = polylineLengths(points), L = cum[cum.length - 1], n = Math.max(1, Math.ceil(L / DIVE_STEP));
+    const top = [], low = [];
+    let any = false;
+    for (let k = 0; k <= n; k++) {
+      const q = polylineAt(points, (L * k) / n, cum).point, u = this.under(q[0], q[1]);
+      top.push(this.ground(q[0], q[1]));
+      low.push(u);
+      if (u === u) any = true;
+    }
+    let out = NONE;
+    if (any) {
+      // from a place with one deck only, both ways along the line
+      const on = new Array(n + 1).fill(false), start = low.findIndex((u) => u !== u);
+      if (start >= 0) {
+        for (const dir of [1, -1]) {
+          let z = top[start];
+          for (let k = start + dir; k >= 0 && k <= n; k += dir) {
+            // (where the two decks lie at one height, beside the bridge, it is the ground)
+            on[k] = low[k] === low[k] && Math.abs(top[k] - z) - Math.abs(low[k] - z) > DIVE_CLEAR;
+            z = on[k] ? low[k] : top[k];
+          }
+        }
+      }
+      out = [];
+      for (let k = 0; k <= n; ) {
+        if (!on[k]) {
+          k++;
+          continue;
+        }
+        let j = k;
+        while (j < n && on[j + 1]) j++;
+        // (half a step beyond: the samples either side lie in the open)
+        out.push([Math.max(0, (L * (k - 0.5)) / n), Math.min(L, (L * (j + 0.5)) / n)]);
+        k = j + 1;
+      }
+      if (!out.length) out = NONE;
+    }
+    this._dives.set(points, out);
+    return out;
+  }
+
+  /**
+   * The heights a line on the railway is drawn at where it passes under a table's bridge (see `dives`): a lift
+   * `(x, y) => z` for the view (the deck below on those stretches, else the ground), or null when it is the ground
+   * all along (nearly always).
+   */
+  lineLift(points) {
+    const d = this.dives(points);
+    if (!d.length) return null;
+    let lift = this._lifts.get(points);
+    if (!lift) {
+      const cum = polylineLengths(points);
+      lift = (x, y) => {
+        const u = this.under(x, y);
+        if (u !== u) return this.ground(x, y);
+        const s = polylineProject(points, [x, y], cum).s;
+        // (a little beyond the stretch as well: a rail or a sleeper's end beside the track's point where it comes in
+        // under the bridge is under it already; in the open beside the bridge the two decks are one)
+        for (const [a, b] of d) if (s >= a - DIVE_NEAR && s <= b + DIVE_NEAR) return u;
+        return this.ground(x, y);
+      };
+      this._lifts.set(points, lift);
+    }
+    return lift;
+  }
+
+  /**
+   * Draw what runs along a line on the railway (a train: `draw()` queues it on the view) at the line's heights:
+   * where the line passes under a table's bridge (`dives`) on the deck below, and while it is there
+   * (`from` … `to`: the stretch of the line it takes up, mm) hidden behind the bridge's deck. Returns what `draw` returns.
+   */
+  along(view, points, from, to, draw) {
+    const lift = view.lift ? this.lineLift(points) : null;
+    if (!lift) return draw();
+    const lo = Math.min(from, to) - DIVE_NEAR, hi = Math.max(from, to) + DIVE_NEAR;
+    const under = this.dives(points).some(([a, b]) => hi >= a && lo <= b);
+    return view.withLift(lift, () => (under ? view.withClip(this.bridgeClip(view), draw) : draw()));
+  }
+
+  /**
+   * The clip that hides what is under the tables' bridges behind their decks: everything but the decks' outlines
+   * (Tabletop#bridges) in the view's image. `(ctx) => void`, or null when there is no bridge in the picture; worked
+   * out once for a view.
+   */
+  bridgeClip(view) {
+    if (view._bridgeClip !== undefined) return view._bridgeClip;
+    const loops = [];
+    view.withLift(null, () => {
+      for (const o of this.unders) {
+        for (const loop of o.bridges().loops) {
+          const img = view.projectAll(loop);
+          if (img) loops.push(img);
+        }
+      }
+    });
+    view._bridgeClip = loops.length ? (ctx) => {
+      ctx.beginPath();
+      ctx.rect(-1e5, -1e5, 2e5, 2e5);
+      for (const loop of loops) {
+        loop.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+        ctx.closePath();
+      }
+      ctx.clip("evenodd");
+    } : null;
+    return view._bridgeClip;
   }
 
   /** Height (mm) of what people and vehicles move on: a street off the ground there, else the ground. Call `sync()` first. */

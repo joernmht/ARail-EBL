@@ -313,6 +313,9 @@ test("Bf Neustadt: the traffic keeps moving through a morning, nobody waits for 
   // that never moves again would stand from where it stopped to the end of these 900 s)
   assert.ok(longest < 600, `no vehicle stands for good (the longest ${Math.round(longest)} s)`);
   assert.ok(allStanding < 60, `never all cars at a stand for a minute (the longest ${Math.round(allStanding)} s)`);
-  assert.ok((v / n) * 3.6 > 8, `cars at ${((v / n) * 3.6).toFixed(1)} km/h on average through the rush hour`);
-  assert.ok(standing / n < 0.65, `${Math.round((100 * standing) / n)} % of the cars stand`);
+  // (how fast, and how many stand, depends on the draw: with three seeds each, the layout as it was on 2 December 2026
+  // and the one with Waldhof south's tracks gave 6.2 to 9.7 km/h and 58 to 70 % standing, whichever layout; any
+  // change of the layout's objects shifts the draw. The limits hold a gridlock off, not one draw)
+  assert.ok((v / n) * 3.6 > 5.5, `cars at ${((v / n) * 3.6).toFixed(1)} km/h on average through the rush hour`);
+  assert.ok(standing / n < 0.75, `${Math.round((100 * standing) / n)} % of the cars stand`);
 });

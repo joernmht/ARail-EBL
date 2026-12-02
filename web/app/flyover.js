@@ -1049,10 +1049,11 @@ const EDGE_PX = 16;
 
 /**
  * The sides of the table: plywood, its cut edge, the brick of arcades and the dark under their arches (RGB); how
- * far the rim's side reaches down below the table's top or the track level (mm); the arches: one every
- * ARCH.every mm with piers of ARCH.pier, their crown ARCH.crown below the deck, none under a side lower than ARCH.least.
+ * far the rim's side reaches down below the table's top or the track level (mm), and how thick a deck's board
+ * is where it is a bridge (open below); the arches: one every ARCH.every mm with piers of ARCH.pier, their crown
+ * ARCH.crown below the deck, none under a side lower than ARCH.least.
  */
-const SIDE = { wood: [203, 166, 112], cut: [146, 114, 72], brick: [158, 94, 72], dark: [50, 38, 34], rim_mm: 40 };
+const SIDE = { wood: [203, 166, 112], cut: [146, 114, 72], brick: [158, 94, 72], dark: [50, 38, 34], rim_mm: 40, board_mm: 12 };
 const ARCH = { every: 130, pier: 24, crown: 9, least: 28 };
 
 /**
@@ -1080,15 +1081,17 @@ export function segmentInRect(a, b, xa, ya, xb, yb) {
 }
 
 /**
- * Draw the side of a piece of a table's edge (Tabletop#reliefWalls: {a, b, zt, zb, s, arcades}; the upper deck on
- * its left): from the height above down to the height below (the rim: SIDE.rim_mm below the top or the track
- * level), where it faces the camera, as a board of wood, or as arcades of brick with an arch every ARCH.every mm
- * along the edge; and the cut edge of the board on top as a line.
+ * Draw the side of a piece of a table's edge (Tabletop#reliefWalls: {a, b, zt, zb, s, arcades, bridge}; the upper
+ * deck on its left): from the height above down to the height below (the rim: SIDE.rim_mm below the top or the
+ * track level; a bridge: the board's thickness, open below), where it faces the camera, as a board of wood, or as
+ * arcades of brick with an arch every ARCH.every mm along the edge; and the cut edge of the board on top as a line.
  * @param {CanvasRenderingContext2D} ctx @param {View} view @param {object} g
  * @param {(x: number, y: number, h: number) => number[] | null} screen
  * @param {boolean} [rough] while the camera moves: without the lines round the pieces
  */
 function drawSide(ctx, view, g, screen, rough = false) {
+  // a bridge's edge: the deck's board only, open below it (a track passes under)
+  if (g.bridge && g.zb) g = { ...g, arcades: false, zb: [Math.max(g.zb[0], g.zt[0] - SIDE.board_mm), Math.max(g.zb[1], g.zt[1] - SIDE.board_mm)] };
   if (!g.zb && g.arcades && Math.min(g.zt[0], g.zt[1]) >= ARCH.least) {
     // arcades at the table's rim stand on the track level: below it the rim's board
     drawSide(ctx, view, { ...g, zt: [0, 0], arcades: false }, screen, rough);
