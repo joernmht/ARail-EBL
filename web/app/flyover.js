@@ -1048,12 +1048,13 @@ const WALL = 1.5;
 const EDGE_PX = 16;
 
 /**
- * The sides of the table: plywood, its cut edge, the brick of arcades and the dark under their arches (RGB); how
+ * The sides of the table, painted dark turquoise like the lab's: a board, its cut edge, the wall of arcades and the
+ * dark under their arches (RGB); how
  * far the rim's side reaches down below the table's top or the track level (mm), and how thick a deck's board
  * is where it is a bridge (open below); the arches: one every ARCH.every mm with piers of ARCH.pier, their crown
  * ARCH.crown below the deck, none under a side lower than ARCH.least.
  */
-const SIDE = { wood: [203, 166, 112], cut: [146, 114, 72], brick: [158, 94, 72], dark: [50, 38, 34], rim_mm: 40, board_mm: 12 };
+const SIDE = { wood: [18, 100, 108], cut: [9, 70, 77], brick: [13, 84, 93], dark: [5, 34, 40], rim_mm: 40, board_mm: 12 };
 const ARCH = { every: 130, pier: 24, crown: 9, least: 28 };
 
 /**
@@ -1083,8 +1084,8 @@ export function segmentInRect(a, b, xa, ya, xb, yb) {
 /**
  * Draw the side of a piece of a table's edge (Tabletop#reliefWalls: {a, b, zt, zb, s, arcades, bridge}; the upper
  * deck on its left): from the height above down to the height below (the rim: SIDE.rim_mm below the top or the
- * track level; a bridge: the board's thickness, open below), where it faces the camera, as a board of wood, or as
- * arcades of brick with an arch every ARCH.every mm along the edge; and the cut edge of the board on top as a line.
+ * track level; a bridge: the board's thickness, open below), where it faces the camera, as a board, or as
+ * arcades with an arch every ARCH.every mm along the edge; and the cut edge of the board on top as a line.
  * @param {CanvasRenderingContext2D} ctx @param {View} view @param {object} g
  * @param {(x: number, y: number, h: number) => number[] | null} screen
  * @param {boolean} [rough] while the camera moves: without the lines round the pieces
@@ -1389,7 +1390,7 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
     piece(u0, v0, u1, v1, a, b, c, dd, mX - a * mu - c * mv, mY - b * mu - dd * mv);
     ctx.restore();
   };
-  /** The sides of the edges whose middle lies in a cell: boards of wood, or the arcades a raised deck stands on. */
+  /** The sides of the edges whose middle lies in a cell: boards, or the arcades a raised deck stands on. */
   const sides = (segs, xa, ya, xb, yb) => {
     for (const g of segs) {
       const mx = (g.a[0] + g.b[0]) / 2, my = (g.a[1] + g.b[1]) / 2;

@@ -295,7 +295,7 @@ test("a relief's edges are lines: the height steps at a deck's edge, not somewhe
   assert.deepEqual(el.reliefs.map((r) => r.id), ["survey"]);
 });
 
-test("the flyover cuts the photo along a deck's edge, each side on its own deck, and draws the edge's side: wood, or arcades", async () => {
+test("the flyover cuts the photo along a deck's edge, each side on its own deck, and draws the edge's side: a board, or arcades", async () => {
   const { drawGroundImage, segmentInRect } = await import("../../web/app/flyover.js");
   assert.deepEqual(segmentInRect([0, 0], [10, 0], 2, -1, 6, 1), [0.2, 0.6]);
   assert.equal(segmentInRect([0, 5], [10, 5], 2, -1, 6, 1), null);
@@ -324,16 +324,16 @@ test("the flyover cuts the photo along a deck's edge, each side on its own deck,
   assert.ok(lies(893, 100, 0), "below the edge at the track level");
   assert.ok(lies(907, 100, 80), "above it on the deck");
   assert.ok(pieces.some((p) => !p.clipped), "away from the edge whole pieces");
-  // the side of the deck faces the camera: boards of wood, 80 mm high
+  // the side of the deck faces the camera: boards, 80 mm high
   assert.ok(fills.length > 10, `${fills.length} pieces of sides`);
   const colours = new Set(fills.map((f) => f.style));
-  assert.ok(colours.size >= 1 && colours.size <= 3, "the deck's side and the rim's: plain wood");
+  assert.ok(colours.size >= 1 && colours.size <= 3, "the deck's side and the rim's: plain boards");
   const side = fills.find((f) => f.path.length === 4 && Math.abs(Math.abs(f.path[0][1] - f.path[3][1]) - Math.abs(view.project(900, 0, 80)[1] - view.project(900, 0, 0)[1])) < 12);
   assert.ok(side, "from the deck down to the track level");
-  // as arcades: brick, and dark openings under round arches
+  // as arcades: their wall, and dark openings under round arches
   const arcades = draw({ ...DECK_EDGE, style: "arcades" });
   const styles = new Set(arcades.fills.map((f) => f.style));
-  assert.ok(styles.size > colours.size, "brick and the dark of the arches besides the rim's wood");
+  assert.ok(styles.size > colours.size, "the arcades' wall and the dark of the arches besides the rim's board");
   assert.ok(arcades.fills.some((f) => f.path.length > 6), "an opening with its arch");
 });
 

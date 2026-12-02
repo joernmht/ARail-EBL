@@ -85,7 +85,7 @@ function filled(h, cols, rows) {
 /**
  * The edges of a relief (`relief.edges`: [{p: [x, y, top, below, …], style}] a deck's edge with the heights
  * above (on its left) and below; [{rim: true, p: [x, y, top, …]}] the table's rim, the table on its left; mm
- * from the module's front left corner; `style` "arcades": its side as brick arches, "bridge": open under the
+ * from the module's front left corner; `style` "arcades": its side as arches, "bridge": open under the
  * deck's board, a track passes under it) as pieces of at most EDGE_PIECE_MM: `segs`; `bins`: the pieces in each
  * cell of the grid; `block`: the pieces of deck edges in each cell (the grid points across them do not count
  * there, Tabletop#reliefAt).
@@ -597,7 +597,7 @@ export class Tabletop extends LayoutObject {
 }
 
 /** The deck under a bridge and the walls it ends at inside the table (in the bridge's shade), RGB. */
-const UNDER = { top: [84, 150, 132], wall: [112, 88, 60] };
+const UNDER = { top: [84, 150, 132], wall: [11, 72, 80] };
 
 /** A deck this far (mm) above the deck of `relief.under` is a bridge over it. */
 const UNDER_CLEAR_MM = 20;

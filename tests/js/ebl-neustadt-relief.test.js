@@ -135,6 +135,39 @@ test("Bf Neustadt: at Waldhof south the two ramp tracks pass under the strip tha
   for (const id of ["track-strecke-11-part12", "track-strecke-12-part9", "track-strecke-13-part5"]) assert.deepEqual(el.dives(world.getObject(id).geometry.points), [], id);
 });
 
+test("Bf Neustadt: between markers 32 and 33 the raised deck has no jump: its edge is one straight line, its top one slope", () => {
+  // (the survey's height map stepped by 16 mm across the deck there, where two of its stations meet, and its line of
+  // the deck's edge jogged by 35 mm)
+  const world = createWorld(json, { seed: 2 }), el = world.elevation.sync();
+  const [x0, y0] = json.markers.poses[32], [x1, y1] = json.markers.poses[33];
+  assert.ok(x1 - x0 > 300 && Math.abs(y1 - y0) < 20, "the two markers lie along the deck's foot");
+  // the deck's top, 60 mm and 150 mm behind its edge: no step from x = 150 to 950
+  for (const y of [y0 + 110, y0 + 200]) {
+    const h = [];
+    for (let x = x0 - 200; x <= x1 + 200; x += 5) h.push(el.ground(x, y));
+    const { step } = roughness(h);
+    assert.ok(h.every((v) => v > 20), `the raised deck at y = ${Math.round(y)}`);
+    assert.ok(step <= 1, `a step of ${step.toFixed(1)} mm in the deck's top at y = ${Math.round(y)}`);
+  }
+  // its edge there: every point of the relief's edge lines between the markers within 6 mm of one straight line
+  const table = json.objects.find((o) => o.id === "table-ebl"), ox = table.position[0] - table.width_mm / 2, oy = table.position[1] - table.depth_mm / 2;
+  const pts = [];
+  for (const e of table.relief.edges.filter((g) => !g.rim)) {
+    for (let k = 4; k + 4 <= e.p.length; k += 4) {
+      // (a straight edge is two points: places along it, 20 mm apart)
+      const a = e.p.slice(k - 4, k), b = e.p.slice(k, k + 4), n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20));
+      for (let i = 0; i <= n; i++) {
+        const [x, y, top, below] = a.map((v, j) => v + ((b[j] - v) * i) / n);
+        if (y + oy > y0 + 20 && y + oy < y0 + 90 && x + ox >= x0 - 150 && x + ox <= x1 + 150) pts.push([x + ox, y + oy, top - below]);
+      }
+    }
+  }
+  assert.ok(pts.length >= 2 && Math.min(...pts.map((p) => p[0])) < x0 && Math.max(...pts.map((p) => p[0])) > x1, "the edge runs past both markers");
+  const ys = pts.map((p) => p[1]);
+  assert.ok(Math.max(...ys) - Math.min(...ys) <= 12, `the edge's line between y = ${Math.min(...ys).toFixed(0)} and ${Math.max(...ys).toFixed(0)}`);
+  assert.ok(pts.every((p) => p[2] >= 14), "a step all along it");
+});
+
 test("Bf Neustadt: everything that stood on the real table still stands on a table module, with each module on", () => {
   // (the relief has holes where there is no table, and ends up to a grid cell inside the survey's rim: signals beside
   // the tracks, platforms, houses and the street under the back deck must not fall into one)
