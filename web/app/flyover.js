@@ -755,7 +755,8 @@ export class Flyover {
     if (table) drawTable(view, table, { surface: "grey" });
     if (!simple) this._drawOrtho(view, night);
     drawGrid(view, this._gridBounds(), world.layout.grid.size_mm);
-    if (app.display.flyMarkers !== false) this._drawMarkers(view);
+    // the stickers lie on the table: on a raised or sunk module at its level, as the photo
+    if (app.display.flyMarkers !== false) this._drawMarkers(view, world.elevation?.sync?.().groundLift ?? null);
     world.draw(view, { selected: app.showing("build") ? app.editor.selected : null });
     app.editor.drawOverlay(ctx, view);
     app.terminal.drawOverlay(ctx, view);
@@ -877,7 +878,11 @@ export class Flyover {
     view.groundPhoto = b;
     // Drawn into a canvas of its own and kept while the camera stands still: roughly (three
     // pixels) while the camera moves, exactly once it stops.
-    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}`;
+    // on the ground's heights (raised, sunk and sloping table modules, a table's relief): the photo lies where the
+    // tracks drawn on it are lifted to
+    const el = this.app.world.elevation?.sync?.() ?? null, lift = el && !el.flat ? el.surfaceLift : null;
+    const walls = lift && el.reliefs.length ? (xa, ya, xb, yb) => el.walls(xa, ya, xb, yb) : null;
+    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}|${lift ? `${this.app.world.objectsVersion}/${this.app.world.map.version}/${this.app.world.scale}` : ""}`;
     const moving = key !== this._lastPoseKey;
     this._lastPoseKey = key;
     const cache = (entry.cache ||= { canvas: document.createElement("canvas"), key: null, exact: false });
@@ -889,7 +894,7 @@ export class Flyover {
       const g = cache.canvas.getContext("2d");
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
-      drawGroundImage(g, view, entry.img, b, entry.levels, moving ? 3 : 0.5);
+      drawGroundImage(g, view, entry.img, b, entry.levels, moving ? 3 : 0.5, lift ? { z: lift, rough: moving, walls } : undefined);
       cache.key = key;
       cache.exact = !moving;
     }
@@ -904,12 +909,15 @@ export class Flyover {
   }
 
   /** The marker stickers: black squares on white paper, with their IDs. */
-  _drawMarkers(view) {
+  _drawMarkers(view, lift = null) {
     const map = this.app.world.map;
     const st = this.app.editor.surveyState;
     const seen = new Set(st?.running ? st.progress?.visible || [] : []);
     for (const id of map.ids()) {
       const e = map.get(id), s = map.sizeOf(id);
+      // (a sticker is flat: all of it at the height of the table under its middle, also beside a deck's edge)
+      const h = lift ? lift(e.x, e.y) : 0;
+      view.lift = h ? () => h : null;
       const at = (dx, dy) => [e.x + dx * Math.cos(e.theta) - dy * Math.sin(e.theta), e.y + dx * Math.sin(e.theta) + dy * Math.cos(e.theta)];
       const sq = (h) => [at(-h, -h), at(h, -h), at(h, h), at(-h, h)];
       view.polygon(sq(0.7 * s), { fill: "#ffffff", order: -70, stroke: seen.has(id) ? OVERLAY.tracked : null, width: 2.5 });
@@ -935,6 +943,7 @@ export class Flyover {
         }
       });
     }
+    view.lift = null;
   }
 }
 
@@ -1029,48 +1038,225 @@ function clipSegment(view, [a, b]) {
   return da < NEAR ? [c, b] : [a, c];
 }
 
+/** The largest piece (image px) the photo is drawn in on a ground with heights, and the smallest one it is split into. */
+const SURFACE_PX = 128, SURFACE_MIN_PX = 10;
+
+/** A piece of the photo that rises by more than this share of its own size is a wall: not drawn. */
+const WALL = 1.5;
+
+/** The largest piece (image px) at a deck's edge: it is cut along the edge there. */
+const EDGE_PX = 16;
+
 /**
- * Draw an image lying on the layout plane in perspective. The image is split into cells,
- * recursively and only where needed: a cell is drawn with one affine transform when that is
- * within `tolerance` of the true perspective at its corners; otherwise it is split in four.
- * A plan view is a single piece, an oblique view gets small pieces only near the camera. Each
- * piece overlaps its neighbours by a pixel (no seams) and is taken from a smaller copy of the
- * image when it is drawn much smaller (no aliasing). Image row 0 is at ymax, column 0 at xmin.
+ * The sides of the table, painted dark turquoise like the lab's: a board, its cut edge, the wall of arcades and the
+ * dark under their arches (RGB); how
+ * far the rim's side reaches down below the table's top or the track level (mm), and how thick a deck's board
+ * is where it is a bridge (open below); the arches: one every ARCH.every mm with piers of ARCH.pier, their crown
+ * ARCH.crown below the deck, none under a side lower than ARCH.least.
+ */
+const SIDE = { wood: [18, 100, 108], cut: [9, 70, 77], brick: [13, 84, 93], dark: [5, 34, 40], rim_mm: 40, board_mm: 12 };
+const ARCH = { every: 130, pier: 24, crown: 9, least: 28 };
+
+/**
+ * The part of a segment a → b inside a rectangle: [t0, t1] along it, or null (Liang–Barsky).
+ * @param {number[]} a @param {number[]} b
+ */
+export function segmentInRect(a, b, xa, ya, xb, yb) {
+  let t0 = 0, t1 = 1;
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  for (const [p, q] of [[-dx, a[0] - xa], [dx, xb - a[0]], [-dy, a[1] - ya], [dy, yb - a[1]]]) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return null;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return null;
+      if (r < t1) t1 = r;
+    }
+  }
+  return t1 > t0 ? [t0, t1] : null;
+}
+
+/**
+ * Draw the side of a piece of a table's edge (Tabletop#reliefWalls: {a, b, zt, zb, s, arcades, bridge}; the upper
+ * deck on its left): from the height above down to the height below (the rim: SIDE.rim_mm below the top or the
+ * track level; a bridge: the board's thickness, open below), where it faces the camera, as a board, or as
+ * arcades with an arch every ARCH.every mm along the edge; and the cut edge of the board on top as a line.
+ * @param {CanvasRenderingContext2D} ctx @param {View} view @param {object} g
+ * @param {(x: number, y: number, h: number) => number[] | null} screen
+ * @param {boolean} [rough] while the camera moves: without the lines round the pieces
+ */
+function drawSide(ctx, view, g, screen, rough = false) {
+  // a bridge's edge: the deck's board only, open below it (a track passes under)
+  if (g.bridge && g.zb) g = { ...g, arcades: false, zb: [Math.max(g.zb[0], g.zt[0] - SIDE.board_mm), Math.max(g.zb[1], g.zt[1] - SIDE.board_mm)] };
+  if (!g.zb && g.arcades && Math.min(g.zt[0], g.zt[1]) >= ARCH.least) {
+    // arcades at the table's rim stand on the track level: below it the rim's board
+    drawSide(ctx, view, { ...g, zt: [0, 0], arcades: false }, screen, rough);
+    g = { ...g, zb: [0, 0] };
+  }
+  const zb = g.zb || [Math.min(g.zt[0], 0) - SIDE.rim_mm, Math.min(g.zt[1], 0) - SIDE.rim_mm];
+  const A = screen(g.a[0], g.a[1], g.zt[0]), B = screen(g.b[0], g.b[1], g.zt[1]);
+  if (!A || !B) return;
+  const px = view.px || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const C = screen(g.b[0], g.b[1], zb[1]), D = screen(g.a[0], g.a[1], zb[0]);
+  const high = Math.max(g.zt[0] - zb[0], g.zt[1] - zb[1]);
+  // (the upper deck lies on the left of a → b: the side faces right; seen from there its corners run clockwise)
+  if (C && D && high > 0.5 && (A[0] * B[1] - B[0] * A[1] + B[0] * C[1] - C[0] * B[1] + C[0] * D[1] - D[0] * C[1] + D[0] * A[1] - A[0] * D[1]) > 0) {
+    const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1], l = Math.hypot(dx, dy) || 1;
+    const k = typeof view.light === "function" ? view.light([dy / l, -dx / l, 0]) * 0.95 : 0.85;
+    const tone = (rgb) => (typeof view.dim === "function" ? view.dim(rgba(rgb.map((v) => v * k))) : rgba(rgb.map((v) => v * k)));
+    const arcades = g.arcades && Math.min(g.zt[0] - zb[0], g.zt[1] - zb[1]) >= ARCH.least;
+    ctx.beginPath();
+    ctx.moveTo(A[0], A[1]);
+    ctx.lineTo(B[0], B[1]);
+    ctx.lineTo(C[0], C[1]);
+    ctx.lineTo(D[0], D[1]);
+    ctx.closePath();
+    ctx.fillStyle = tone(arcades ? SIDE.brick : SIDE.wood);
+    ctx.fill();
+    // (the same colour round it: no hairline between two pieces of a side; not while the camera moves)
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 0.75 * px;
+    if (!rough) ctx.stroke();
+    if (arcades) {
+      // the openings: upright to the springing, a round arch above; by the distance along the edge, so that the
+      // arches run on from one piece of the side to the next
+      const n = Math.max(1, Math.ceil(l / (rough ? 12 : 5))), w = (ARCH.every - ARCH.pier) / 2, top = [], bottom = [];
+      const flush = () => {
+        if (top.length > 1) {
+          ctx.beginPath();
+          top.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+          for (let i = bottom.length - 1; i >= 0; i--) ctx.lineTo(bottom[i][0], bottom[i][1]);
+          ctx.closePath();
+          ctx.fillStyle = ctx.strokeStyle = tone(SIDE.dark);
+          ctx.fill();
+          if (!rough) ctx.stroke();
+        }
+        top.length = bottom.length = 0;
+      };
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, s = g.s[0] + (g.s[1] - g.s[0]) * t, x = g.a[0] + dx * t, y = g.a[1] + dy * t;
+        const low = zb[0] + (zb[1] - zb[0]) * t, up = g.zt[0] + (g.zt[1] - g.zt[0]) * t;
+        const u = ((((s % ARCH.every) + ARCH.every) % ARCH.every) - ARCH.every / 2) / w;
+        if (Math.abs(u) >= 1) {
+          flush();
+          continue;
+        }
+        const P = screen(x, y, low + (up - low - ARCH.crown) * (0.5 + 0.5 * Math.sqrt(1 - u * u))), Q = screen(x, y, low);
+        if (!P || !Q) {
+          flush();
+          continue;
+        }
+        top.push(P);
+        bottom.push(Q);
+      }
+      flush();
+    }
+  }
+  // the board's cut edge
+  if (rough) return;
+  ctx.beginPath();
+  ctx.moveTo(A[0], A[1]);
+  ctx.lineTo(B[0], B[1]);
+  ctx.strokeStyle = typeof view.dim === "function" ? view.dim(rgba(SIDE.cut)) : rgba(SIDE.cut);
+  ctx.lineWidth = 1.25 * px;
+  ctx.stroke();
+}
+
+/**
+ * Draw an image lying on the layout in perspective. The image is split into cells, recursively and
+ * only where needed: a cell is drawn with one affine transform when that is within `tolerance` of
+ * the true perspective at its corners; otherwise it is split. A plan view is a single piece, an
+ * oblique view gets small pieces only near the camera. Each piece overlaps its neighbours by a
+ * pixel (no seams) and is taken from a smaller copy of the image when it is drawn much smaller
+ * (no aliasing). Image row 0 is at ymax, column 0 at xmin.
+ *
+ * With heights (`z`: one height, or the height of each point: the ground with its raised, sunk and
+ * sloping table modules and a table's relief, core/elevation.js) the image lies on them: a cell is
+ * also split until it is flat within the tolerance at points inside it (never larger than
+ * SURFACE_PX), the pieces are drawn from the far ones to the near ones, so that a deck hides what
+ * lies behind its edge, and a piece steeper than WALL (the side of a deck) is left out.
  * @param {CanvasRenderingContext2D} ctx
  * @param {View} view
  * @param {HTMLImageElement | HTMLCanvasElement} img
  * @param {number[]} bounds [xmin, ymin, xmax, ymax] mm
  * @param {Array<HTMLImageElement | HTMLCanvasElement>} [levels] the image and copies of half, quarter, ... the size ({@link mipmaps})
  * @param {number} [tolerance=0.5] largest deviation from the true perspective (canvas px)
+ * @param {{z?: number | ((x: number, y: number) => number), rough?: boolean, walls?: ((x0: number, y0: number, x1: number, y1: number) => object[]) | null}} [on]
+ *   the height it lies at (mm; 0: the track level), or of each of its points; rough: in larger pieces (while the
+ *   camera moves); walls: the table's edges that reach into a rectangle of the layout (Tabletop#reliefWalls: a
+ *   deck's edge with the heights above and below, the table's rim), for a relief: at a deck's edge a piece is cut
+ *   along the edge and each part drawn on its own deck, and the edges' sides are drawn (wood, or arcades)
  */
-export function drawGroundImage(ctx, view, img, bounds, levels = [img], tolerance = 0.5) {
+export function drawGroundImage(ctx, view, img, bounds, levels = [img], tolerance = 0.5, { z = 0, rough = false, walls = null } = {}) {
   const [x0, y0, x1, y1] = bounds;
   const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height;
   if (!IW || !IH) return;
   const W = ctx.canvas.width, H = ctx.canvas.height;
-  const NEAR = 2, MAX_DEPTH = 7;
+  const surface = typeof z === "function", zAt = surface ? z : () => z;
+  const NEAR = 2, MAX_DEPTH = surface ? 14 : 7;
+  const LARGEST = rough ? 2 * SURFACE_PX : SURFACE_PX, SMALLEST = rough ? 4 * SURFACE_MIN_PX : SURFACE_MIN_PX, EDGE = EDGE_PX;
+  const at = (u, v) => [x0 + ((x1 - x0) * u) / IW, y1 - ((y1 - y0) * v) / IH];
   const project = (u, v) => {
-    const x = x0 + ((x1 - x0) * u) / IW, y = y1 - ((y1 - y0) * v) / IH;
-    return view.depth(x, y, 0) > NEAR ? view.project(x, y, 0) : null;
+    const [x, y] = at(u, v), h = zAt(x, y);
+    return view.depth(x, y, h) > NEAR ? view.project(x, y, h) : null;
   };
+  const INSIDE = [0.25, 0.5, 0.75];
   const cell = (u0, v0, u1, v1, depth) => {
     const src = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
     const dst = src.map(([u, v]) => project(u, v));
+    const du_ = u1 - u0, dv_ = v1 - v0;
     const split = () => {
       if (depth >= MAX_DEPTH) return;
       const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
-      cell(u0, v0, um, vm, depth + 1);
-      cell(um, v0, u1, vm, depth + 1);
-      cell(u0, vm, um, v1, depth + 1);
-      cell(um, vm, u1, v1, depth + 1);
+      // (on heights a long cell is halved along its length only: its pieces must get small both ways; on a plane it
+      // is cut in four as ever, MAX_DEPTH times)
+      const parts = surface && du_ > 2 * dv_ ? [[u0, v0, um, v1], [um, v0, u1, v1]] : surface && dv_ > 2 * du_ ? [[u0, v0, u1, vm], [u0, vm, u1, v1]]
+        : [[u0, v0, um, vm], [um, v0, u1, vm], [u0, vm, um, v1], [um, vm, u1, v1]];
+      if (surface) {
+        // the far ones first: what is nearer covers them
+        const far = (c) => {
+          const [x, y] = at((c[0] + c[2]) / 2, (c[1] + c[3]) / 2);
+          return view.depth(x, y, zAt(x, y));
+        };
+        parts.sort((p, q) => far(q) - far(p));
+      }
+      for (const c of parts) cell(c[0], c[1], c[2], c[3], depth + 1);
     };
     const n = dst.filter(Boolean).length;
-    if (!n) return; // depth is linear: all corners behind the camera = all of the cell
+    if (!n) {
+      // (depth is linear on a plane: all corners behind the camera = all of the cell; on heights only a small cell is)
+      if (surface && Math.max(du_, dv_) > LARGEST) split();
+      return;
+    }
     if (n < 4) return split();
     const xs = dst.map((p) => p[0]), ys = dst.map((p) => p[1]);
-    if (Math.max(...xs) < 0 || Math.min(...xs) > W || Math.max(...ys) < 0 || Math.min(...ys) > H) return;
+    if (Math.max(...xs) < 0 || Math.min(...xs) > W || Math.max(...ys) < 0 || Math.min(...ys) > H) {
+      if (surface && Math.max(du_, dv_) > 4 * LARGEST) split(); // (heights inside a large cell may reach into the picture)
+      return;
+    }
+    if (surface && Math.max(du_, dv_) > LARGEST) return split();
+    // the table's edges in this cell (a relief's, core/elevation.js): at a deck's edge the cell is cut down to EDGE
+    // and drawn in two halves, each on its own deck; an edge's side is drawn with the cell it lies in
+    const [xa, yb] = at(u0, v0), [xb, ya] = at(u1, v1);
+    const segs = walls ? walls(xa, ya, xb, yb) : null;
+    // (while the camera moves the photo is not cut along the edges: whole pieces, the edges' sides over them)
+    const cliffs = segs?.length && !rough ? segs.filter((g) => g.cliff && segmentInRect(g.a, g.b, xa, ya, xb, yb)) : null;
+    if (cliffs?.length) {
+      if (Math.max(du_, dv_) > EDGE && depth < MAX_DEPTH) return split();
+      const chord = chordOf(cliffs, xa, ya, xb, yb);
+      half(u0, v0, u1, v1, chord, -1);
+      sides(segs, xa, ya, xb, yb);
+      half(u0, v0, u1, v1, chord, 1);
+      return;
+    }
     // least-squares affine map of the four corners (a rectangle: the fit decouples)
-    const mu = (u0 + u1) / 2, mv = (v0 + v1) / 2, hu = (u1 - u0) / 2, hv = (v1 - v0) / 2;
+    const mu = (u0 + u1) / 2, mv = (v0 + v1) / 2, hu = du_ / 2, hv = dv_ / 2;
     const sign = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     const fit = (i) => {
       const mean = dst.reduce((s, p) => s + p[i], 0) / 4;
@@ -1079,8 +1265,35 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
       return [du, dv, mean - du * mu - dv * mv];
     };
     const [a, c, e] = fit(0), [b, d, f] = fit(1);
-    const err = Math.max(...src.map(([u, v], k) => Math.hypot(a * u + c * v + e - dst[k][0], b * u + d * v + f - dst[k][1])));
-    if (err > tolerance && depth < MAX_DEPTH) return split();
+    const off = (u, v, p) => Math.hypot(a * u + c * v + e - p[0], b * u + d * v + f - p[1]);
+    const err = Math.max(...src.map(([u, v], k) => off(u, v, dst[k])));
+    if (err > tolerance && depth < MAX_DEPTH && (!surface || Math.max(du_, dv_) > SMALLEST)) return split();
+    if (surface && Math.max(du_, dv_) > SMALLEST && depth < MAX_DEPTH) {
+      // flat inside as well? (a step or a slope between its corners)
+      for (const fu of INSIDE) {
+        for (const fv of INSIDE) {
+          const u = u0 + fu * du_, v = v0 + fv * dv_, p = project(u, v);
+          if (!p || off(u, v, p) > tolerance) return split();
+        }
+      }
+    }
+    let wall = false;
+    if (surface) {
+      // a step the relief has no edge for (steeper than WALL): the photo shows no wall, a piece stretched over one
+      // is a smear; left out, what lies behind shows
+      let zmin = Infinity, zmax = -Infinity;
+      for (const [u, v] of src) {
+        const [x, y] = at(u, v), h = zAt(x, y);
+        zmin = Math.min(zmin, h);
+        zmax = Math.max(zmax, h);
+      }
+      wall = zmax - zmin > WALL * Math.min((du_ * (x1 - x0)) / IW, (dv_ * (y1 - y0)) / IH);
+    }
+    if (!wall) piece(u0, v0, u1, v1, a, b, c, d, e, f);
+    if (segs?.length) sides(segs, xa, ya, xb, yb);
+  };
+  /** Draw the image's cell under an affine map (from the copy of the image that fits its size on the screen). */
+  const piece = (u0, v0, u1, v1, a, b, c, d, e, f) => {
     // pixels on the screen per image pixel: pick the copy of the image to draw from
     const scale = Math.sqrt(Math.abs(a * d - b * c)) || 1e-9;
     const level = Math.max(0, Math.min(levels.length - 1, Math.floor(Math.log2(1 / scale))));
@@ -1088,6 +1301,102 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
     const sx = Math.max(0, u0 - pad), sy = Math.max(0, v0 - pad), sw = Math.min(IW, u1 + pad) - sx, sh = Math.min(IH, v1 + pad) - sy;
     ctx.setTransform(a * k, b * k, c * k, d * k, e, f);
     ctx.drawImage(levels[level], sx / k, sy / k, sw / k, sh / k, sx / k, sy / k, sw / k, sh / k);
+  };
+  const uOf = (x) => ((x - x0) * IW) / (x1 - x0), vOf = (y) => ((y1 - y) * IH) / (y1 - y0);
+  const screen = (x, y, h) => (view.depth(x, y, h) > NEAR ? view.project(x, y, h) : null);
+  /**
+   * The straight line that stands for the deck's edge in a cell: from where its pieces come into the cell to
+   * where they leave it, the upper deck on its left. {p, q, pieces}
+   */
+  const chordOf = (cliffs, xa, ya, xb, yb) => {
+    const pieces = [];
+    for (const g of cliffs) {
+      const t = segmentInRect(g.a, g.b, xa, ya, xb, yb);
+      if (!t) continue;
+      const p = [g.a[0] + (g.b[0] - g.a[0]) * t[0], g.a[1] + (g.b[1] - g.a[1]) * t[0]], q = [g.a[0] + (g.b[0] - g.a[0]) * t[1], g.a[1] + (g.b[1] - g.a[1]) * t[1]];
+      pieces.push({ g, p, q, t, len: Math.hypot(q[0] - p[0], q[1] - p[1]) });
+    }
+    const main = pieces.reduce((m, x) => (x.len > m.len ? x : m), pieces[0]);
+    const dir = main.len > 1e-9 ? [(main.q[0] - main.p[0]) / main.len, (main.q[1] - main.p[1]) / main.len] : [1, 0];
+    let p = main.p, q = main.q, lo = Infinity, hi = -Infinity;
+    for (const x of pieces) {
+      for (const e of [x.p, x.q]) {
+        const s = e[0] * dir[0] + e[1] * dir[1];
+        if (s < lo) [lo, p] = [s, e];
+        if (s > hi) [hi, q] = [s, e];
+      }
+    }
+    return { p, q, dir, pieces };
+  };
+  /** The height of the upper (side 1) or lower (−1) deck at a point on a deck's edge: the nearest piece's. */
+  const onEdge = (chord, x, y, side) => {
+    let best = null;
+    for (const c of chord.pieces) {
+      const ax = c.g.a[0], ay = c.g.a[1], dx = c.g.b[0] - ax, dy = c.g.b[1] - ay, l2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+      const d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+      if (!best || d < best.d) best = { d, t, g: c.g };
+    }
+    const h = side > 0 ? best.g.zt : best.g.zb;
+    return h[0] + (h[1] - h[0]) * best.t;
+  };
+  /** One side of a cell cut by a deck's edge, on that deck's heights: clipped to its part of the cell. */
+  const half = (u0, v0, u1, v1, chord, side) => {
+    const padU = 0.75, [xa, yb] = at(u0 - padU, v0 - padU), [xb, ya] = at(u1 + padU, v1 + padU);
+    const { p, dir } = chord;
+    const d = (x, y) => side * (dir[0] * (y - p[1]) - dir[1] * (x - p[0])); // > 0 on this side (the left of the edge is above)
+    const rect = [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], poly = [];
+    for (let i = 0; i < 4; i++) {
+      const A = rect[i], B = rect[(i + 1) % 4], da = d(A[0], A[1]), db = d(B[0], B[1]);
+      if (da >= 0) poly.push({ x: A[0], y: A[1], edge: false });
+      if (da >= 0 !== db >= 0) {
+        const t = da / (da - db);
+        poly.push({ x: A[0] + (B[0] - A[0]) * t, y: A[1] + (B[1] - A[1]) * t, edge: true });
+      }
+    }
+    if (poly.length < 3) return;
+    const pts = [];
+    for (const q of poly) {
+      // a corner well inside this side has the ground's height there; on the edge, and beside it, the edge's own
+      const h = q.edge || d(q.x, q.y) < 3 ? onEdge(chord, q.x, q.y, side) : zAt(q.x, q.y);
+      const sc = screen(q.x, q.y, h);
+      if (!sc) return;
+      pts.push({ u: uOf(q.x), v: vOf(q.y), X: sc[0], Y: sc[1] });
+    }
+    // least-squares affine map of its corners
+    const n = pts.length, mu = pts.reduce((s, q) => s + q.u, 0) / n, mv = pts.reduce((s, q) => s + q.v, 0) / n;
+    let Suu = 0, Svv = 0, Suv = 0, SuX = 0, SvX = 0, SuY = 0, SvY = 0, mX = 0, mY = 0;
+    for (const q of pts) {
+      const du = q.u - mu, dv = q.v - mv;
+      Suu += du * du;
+      Svv += dv * dv;
+      Suv += du * dv;
+      SuX += du * q.X;
+      SvX += dv * q.X;
+      SuY += du * q.Y;
+      SvY += dv * q.Y;
+      mX += q.X / n;
+      mY += q.Y / n;
+    }
+    const det = Suu * Svv - Suv * Suv;
+    if (!(Math.abs(det) > 1e-9)) return;
+    const a = (SuX * Svv - SvX * Suv) / det, c = (SvX * Suu - SuX * Suv) / det, b = (SuY * Svv - SvY * Suv) / det, dd = (SvY * Suu - SuY * Suv) / det;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    pts.forEach((q, i) => (i ? ctx.lineTo(q.X, q.Y) : ctx.moveTo(q.X, q.Y)));
+    ctx.closePath();
+    ctx.clip();
+    piece(u0, v0, u1, v1, a, b, c, dd, mX - a * mu - c * mv, mY - b * mu - dd * mv);
+    ctx.restore();
+  };
+  /** The sides of the edges whose middle lies in a cell: boards, or the arcades a raised deck stands on. */
+  const sides = (segs, xa, ya, xb, yb) => {
+    for (const g of segs) {
+      const mx = (g.a[0] + g.b[0]) / 2, my = (g.a[1] + g.b[1]) / 2;
+      if (mx < xa || mx >= xb || my < ya || my >= yb) continue;
+      drawSide(ctx, view, g, screen, rough);
+    }
   };
   ctx.save();
   cell(0, 0, IW, IH, 0);

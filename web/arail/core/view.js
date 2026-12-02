@@ -120,6 +120,8 @@ export class View {
     this.groundPhoto = null;
     /** Rectangles of labels drawn so far (labels avoid overlapping each other). */
     this.placed = [];
+    /** Set by `withClip`: the clip of the drawings queued meanwhile, or null. */
+    this.clip = null;
     /**
      * Height (mm) added to every point drawn, `(x, y) => z`, or null: things on a raised table module
      * or on a bridge are drawn up there (core/elevation.js). `World#draw` sets it for each object.
@@ -320,7 +322,36 @@ export class View {
    * @param {((ctx: CanvasRenderingContext2D, view: View) => void) & {plain?: boolean}} draw
    */
   add(layer, key, draw) {
+    // (within `withClip`: each drawing behind the clip, with a canvas state of its own)
+    const clip = this.clip;
+    if (clip) {
+      this.items.push({
+        layer, key, seq: this.seq++, plain: false,
+        draw: (ctx, view) => {
+          ctx.save();
+          clip(ctx);
+          draw(ctx, view);
+          ctx.restore();
+        },
+      });
+      return;
+    }
     this.items.push({ layer, key, seq: this.seq++, draw, plain: draw.plain === true });
+  }
+
+  /**
+   * Queue what `draw` draws behind a clip: `clip(ctx)` sets the canvas' clipping region (image px) before each of
+   * its drawings (a train under a table's bridge is hidden behind the bridge's deck, core/elevation.js). Returns
+   * what `draw` returns.
+   */
+  withClip(clip, draw) {
+    const before = this.clip;
+    this.clip = clip || before;
+    try {
+      return draw();
+    } finally {
+      this.clip = before;
+    }
   }
 
   ground(order, draw) {

@@ -370,7 +370,11 @@ makes it a bridge. New crossings of streets and railways are built over or under
 Table modules lie at a **level** (`level_mm`): the height of their top above the track level, the top
 of the real table. Houses, streets and the rest are built on table modules and stand at their level;
 in a layout with table modules, what stands off them is a problem, and the editors do not place it
-there. A street follows the modules it runs on (`web/arail/core/elevation.js`):
+there. A module's top may also **slope** from its level to the one at its far end (`level_end_mm`: a
+ramp of the table), and a real table surveyed in 3D carries a **relief** (`relief`: its heights on a
+grid, with holes where there is no table): the ground is then the height of the module's top at each
+point, and where modules overlap the highest top there counts. A street follows the modules it runs
+on (`web/arail/core/elevation.js`):
 
 - from one level to another it climbs at most at its **gradient**: 8 % (RASt 06), 6 % with tram tracks
   and on footpaths (DIN 18040-3); the ramp lies on the lower side, so 80 mm in H0 take 1.0 m (8 %) or

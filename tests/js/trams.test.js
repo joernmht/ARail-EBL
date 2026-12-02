@@ -480,8 +480,10 @@ test("Bf Neustadt: two tram lines from loop to loop, line 2 through the pedestri
     }
   }
   assert.deepEqual(w.getObject("tram-stop-markt").geometry.sides.map((sd) => sd.side), ["right"]);
-  // everything at the track level, the loops on town modules of their own
-  assert.equal(w.elevation.sync().flat, true);
+  // the tram lines at the track level, the loops on town modules of their own (the real table has decks above and
+  // below it since its levels come from the 3D survey; the town round it lies at the track level)
+  const el = w.elevation.sync();
+  for (const l of lines) for (const p of l.circuit.points) assert.equal(el.ground(p[0], p[1]), 0, `${l.id} at ${p.map(Math.round)}`);
   // the kinds of stops: on the road, raised roads, curb extensions (Brückenstraße, the Markt)
   assert.deepEqual([...new Set(w.objects.filter((x) => x.type === "tram-stop").map((x) => x.kind()))].sort(), ["cape", "raised", "road"]);
   // lights at the stops where people cross the road to the tram: in Bahnhofstraße the car lane (3.5 m),
