@@ -182,9 +182,13 @@ export class Tabletop extends LayoutObject {
     if (g) card.rows.push(["Size", `${Math.round(g.width)} × ${Math.round(g.depth)} mm`]);
     const [level, end] = this.levels();
     const said = (l) => (l ? `${round1(Math.abs(l))} mm ${l > 0 ? "above" : "below"} the track level` : "the track level");
-    if (this.relief()) card.rows.push(["Level", `a relief from a 3D survey, from ${said(level)} to ${said(end)}`]);
+    // (each row a text of its own: the app translates them one by one)
+    if (this.relief()) card.rows.push(["Level", "a relief from a 3D survey"], ["Lowest point", said(level)], ["Highest point", said(end)]);
     else if (level === end) card.rows.push(["Level", said(level)]);
-    else card.rows.push(["Level", `from ${said(level)} to ${said(end)}${g ? ` (a slope of ${round1((100 * Math.abs(end - level)) / g.width)} %)` : ""}`]);
+    else {
+      card.rows.push(["Level", said(level)], ["Level at its far end", said(end)]);
+      if (g) card.rows.push(["Slope", `${round1((100 * Math.abs(end - level)) / g.width)} %`]);
+    }
     return card;
   }
 

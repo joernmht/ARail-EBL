@@ -32,7 +32,7 @@ export class YardBoard {
   /** The modules of the layout that are on while the game is on the table (LiveScene). */
   static layers = ["hump"];
   /** Where the camera may look ([x0, y0, x1, y1], layout mm): the module Hump yard, in the aisle in front of Waldhof. */
-  static area = [10050, -2380, 16850, -770];
+  static area = [10050, -2380, 16950, -640];
   /** What the parts of the picture are called here (LiveScene.show). */
   static parts = [["west", "The tracks"], ["platforms", "Switches and retarders"], ["east", "The hump"], ["all", "Whole yard"]];
 

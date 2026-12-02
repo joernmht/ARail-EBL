@@ -10,6 +10,7 @@ import test from "node:test";
 import { CD, Camera, FlyCamera, HumpYardObject, OVERLAY, TASK_PUSH, View, createWorld, pickBoxes, registry, standardYard, toRad, validateLayout } from "../../web/arail/index.js";
 import { withLayers } from "../../web/arail/core/layers.js";
 import { DE } from "../../web/arail/i18n/de.js";
+import { YardBoard } from "../../web/game/yard.js";
 import { readJSON } from "./helpers.js";
 
 const W = 1280, H = 720;
@@ -93,6 +94,15 @@ test("Bf Neustadt's module Hump yard: in the aisle in front of Waldhof, its push
   near(Math.hypot(x0 - last[0], y0 - last[1]), 0, 30, "the push track begins where the lead ends");
   near(table.spec.level_mm + g.z(yard.height([yard.root], 0)), 0, 6, "and at the table's level");
   assert.ok(g.z(yard.height([yard.root], yard.crest_m)) > g.z(yard.height([yard.root], 0)), "the crest above it");
+  // the yard master's game switches on this module alone (YardBoard.layers), without Waldhof's table and track 5:
+  // the lead lies on its own module from its first point on, and the game's camera sees all of it
+  const alone = createWorld(json, { seed: 7 });
+  alone.setLayers(YardBoard.layers);
+  for (const id of ["hump-yard", "table-hump", "track-hump-lead", "table-hump-lead"]) assert.deepEqual(alone.problemsOf(alone.getObject(id)), [], `${id} with the module alone`);
+  assert.equal(alone.getObject("track-iw5"), null);
+  assert.ok(alone.elevation.sync().onModules(lp), "every point of the lead on a table module");
+  const [ax0, ay0, ax1, ay1] = YardBoard.area;
+  for (const [x, y] of lp) assert.ok(x >= ax0 && x <= ax1 && y >= ay0 && y <= ay1, `the game looks at the lead's point ${Math.round(x)}, ${Math.round(y)}`);
   // off by default: Bf Neustadt without the module has no hump
   assert.equal(createWorld(json, { seed: 7 }).getObject("hump-yard"), null);
 });

@@ -810,7 +810,7 @@
     {
       "id": "sbahn",
       "name": "S-Bahn",
-      "description": "The S-Bahn (the lab's light rail, Stadtbahn) on its strip along the windows, from Pirna to Heidenau: the S 10 runs on track 2 and turns at Heidenau. The strip lies at the level of the table along Bf Neustadt and Heidenau, above the NBS in front of it, and rises to about 55 mm at the Pirna end, here in steps (estimated from the photos); its tracks and platforms are drawn after them.",
+      "description": "The S-Bahn (the lab's light rail, Stadtbahn) on its strip along the windows, from Pirna to Heidenau: the S 10 runs on track 2 and turns at Heidenau. The strip lies at the level of the table along Bf Neustadt and Heidenau and rises on a ramp to about 80 mm at the Pirna end (the table's relief from the 3D survey), where its deck stands on arcades; its tracks and platforms are drawn after the photos.",
       "enabled": true,
       "objects": [
         {"id": "track-sb-1", "type": "track", "name": "S-Bahn, track 1", "track_id": "SB 1", "points": [[-450, 926.3], [-125, 928.2], [275, 930.6], [300, 930.8], [650, 929], [1000, 927.1], [1200, 926.2], [1350, 925.6], [1750.1, 923.8], [2000.1, 922.7], [2106.7, 922.1], [2266.6, 921.2], [2399.8, 920.4], [2799.6, 915.6], [3199.9, 905.9], [3600, 897], [4000, 885], [4400.2, 871.5], [4800, 862.1], [5200, 855.7], [5600, 846.9], [6100, 840.9]]},
@@ -1097,7 +1097,7 @@
       "description": "A hump yard (Ablaufberg) on a virtual table module in the aisle in front of Waldhof, fed by a lead from Waldhof's track 5: a locomotive pushes train after train over the crest, the cuts roll through the main retarder, the switches and their group retarders into six classification tracks, and full tracks leave as new trains. The retarders glow while they brake; a band on each wagon shows how well it rolls. See docs/hump-yard.md.",
       "enabled": false,
       "objects": [
-        {"id": "table-hump-lead", "type": "tabletop", "name": "Hump yard lead module", "position": [16663.8, -1145], "width_mm": 527.5, "depth_mm": 990},
+        {"id": "table-hump-lead", "type": "tabletop", "name": "Hump yard lead module", "position": [16553.8, -1145], "width_mm": 747.5, "depth_mm": 990},
         {"id": "track-hump-lead", "type": "track", "name": "Hump yard lead", "track_id": "HL", "virtual": true, "points": [[16200, -665], [16430, -665], [16487.1, -668.7], [16543.2, -679.9], [16597.4, -698.3], [16648.8, -723.6], [16696.3, -755.4], [16739.4, -793.1], [16777.1, -836.2], [16808.9, -883.8], [16834.2, -935.1], [16852.6, -989.3], [16863.8, -1045.4], [16867.5, -1102.5], [16863.8, -1159.6], [16852.6, -1215.7], [16834.2, -1269.9], [16808.9, -1321.2], [16777.1, -1368.8], [16739.4, -1411.9], [16696.3, -1449.6], [16648.8, -1481.4], [16597.4, -1506.7], [16543.2, -1525.1], [16487.1, -1536.3], [16430, -1540], [16430, -1540]]},
         {"id": "table-hump", "type": "tabletop", "name": "Hump yard module", "position": [13400, -1572], "width_mm": 6100, "depth_mm": 600, "level_mm": -45},
         {"id": "hump-yard", "type": "hump-yard", "name": "Hump yard Waldhof", "position": [15332, -1540], "rotation_deg": 180}

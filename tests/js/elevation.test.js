@@ -164,7 +164,8 @@ test("a table module slopes from its level to the one at its far end: a ramp of 
   assert.equal(el.flat, false);
   assert.deepEqual([900, 1000, 1500, 1800, 2000, 2500].map((x) => el.ground(x, 0)), [0, 0, 25, 40, 50, 50], "no step from the table up the ramp onto the deck");
   assert.deepEqual(w.getObject("ramp").levels(), [0, 50]);
-  assert.match(Object.fromEntries(w.getObject("ramp").card().rows).Level, /^from the track level to 50 mm above the track level \(a slope of 5 %\)$/);
+  const card = Object.fromEntries(w.getObject("ramp").card().rows);
+  assert.deepEqual([card.Level, card["Level at its far end"], card.Slope], ["the track level", "50 mm above the track level", "5 %"]);
   // turned by 180 degrees it climbs the other way
   const back = world([TABLE, module("ramp", 1000, 2000, 0, { level_end_mm: 50, rotation_deg: 180 })]).elevation.sync();
   assert.ok(Math.abs(back.ground(1200, 0) - 40) < 1e-9);
@@ -214,7 +215,8 @@ test("a table module with a relief: the ground follows the heights of its grid, 
   assert.equal(el.ground(1700, 0), 0);
   assert.equal(el.onModules([[1700, 0]]), false, "what stands in a hole stands on no table module");
   assert.equal(el.onModules([[1400, 0]]), true);
-  assert.match(Object.fromEntries(o.card().rows).Level, /^a relief from a 3D survey, from the track level to 60 mm above the track level$/);
+  const card = Object.fromEntries(o.card().rows);
+  assert.deepEqual([card.Level, card["Lowest point"], card["Highest point"]], ["a relief from a 3D survey", "the track level", "60 mm above the track level"]);
 });
 
 test("the flyover lays the orthophoto on the ground's heights, and draws the far pieces first", async () => {
