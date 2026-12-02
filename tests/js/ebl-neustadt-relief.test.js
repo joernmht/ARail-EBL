@@ -1,0 +1,99 @@
+// Bf Neustadt (web/layouts/ebl-neustadt.json): the real table with its relief from the 3D survey, and the
+// railway on it. A track has no step in it: trains run smoothly over the table's ramps and decks.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { createWorld } from "../../web/arail/index.js";
+
+const json = JSON.parse(readFileSync(new URL("../../web/layouts/ebl-neustadt.json", import.meta.url), "utf8"));
+
+/** Along a track every 5 mm: [x, y]. */
+function along(points, step = 5) {
+  const out = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let s = 0; s < len; s += step) out.push([a[0] + ((b[0] - a[0]) * s) / len, a[1] + ((b[1] - a[1]) * s) / len]);
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+/** The largest step from one sample to the next, and the steepest gradient over 100 mm (20 samples), of heights along a track. */
+function roughness(h) {
+  let step = 0, gradient = 0;
+  for (let i = 1; i < h.length; i++) step = Math.max(step, Math.abs(h[i] - h[i - 1]));
+  for (let i = 20; i < h.length; i++) gradient = Math.max(gradient, Math.abs(h[i] - h[i - 20]) / 100);
+  return { step, gradient };
+}
+
+/** No more than this from one point of a track to the next, 5 mm on (mm), and no steeper than this over 100 mm. */
+const STEP_MM = 2, GRADIENT = 0.08;
+
+test("Bf Neustadt: the real table is one module with a relief; every real track lies on it and runs without a step", () => {
+  const world = createWorld(json, { seed: 2 });
+  const table = world.getObject("table-ebl");
+  assert.ok(table?.relief(), "the table's heights from the 3D survey");
+  const [low, high] = table.levels();
+  assert.ok(low < -120 && high > 100, `Waldhof south's lower deck and the back deck: ${low} .. ${high} mm`);
+  const [x0, y0, x1, y1] = [table.geometry.center[0] - table.geometry.width / 2, table.geometry.center[1] - table.geometry.depth / 2, table.geometry.center[0] + table.geometry.width / 2, table.geometry.center[1] + table.geometry.depth / 2];
+  const real = world.objects.filter((o) => o.type === "track" && !o.spec.virtual && o.geometry);
+  let on = 0, length = 0;
+  for (const t of real) {
+    const pts = along(t.geometry.points).filter(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+    if (pts.length < 2) continue; // Waldhof's tracks beyond the survey
+    on++;
+    length += (pts.length - 1) * 5;
+    const off = pts.find(([x, y]) => !table.covers(x, y));
+    assert.equal(off, undefined, `${t.id}: on the table at ${off?.map(Math.round)}`);
+    const { step, gradient } = roughness(pts.map(([x, y]) => table.levelAt(x, y)));
+    assert.ok(step <= STEP_MM, `${t.id}: a step of ${step.toFixed(1)} mm in 5 mm of track`);
+    assert.ok(gradient <= GRADIENT, `${t.id}: ${(gradient * 100).toFixed(1)} % over 100 mm`);
+  }
+  assert.ok(on >= 140 && length > 140000, `${on} tracks, ${Math.round(length / 1000)} m on the table`);
+});
+
+test("Bf Neustadt: as the layout opens, and with each of its modules on, no track has a step in the ground under it", () => {
+  // (a virtual module laid over the real table covers it, as on the table: the depot of the module Operations
+  // lies over tracks of the back deck's ramp; those are left out where they run under it)
+  const ids = json.layers.filter((l) => l.enabled === false).map((l) => l.id);
+  for (const extra of [null, ...ids]) {
+    const world = createWorld(json, { seed: 2 });
+    if (extra) world.setLayers([...world.layers().filter((l) => l.enabled).map((l) => l.id), extra]);
+    const el = world.elevation.sync();
+    const table = world.getObject("table-ebl");
+    for (const t of world.objects.filter((o) => o.type === "track" && o.geometry)) {
+      const h = [];
+      for (const [x, y] of along(t.geometry.points)) {
+        if (!t.spec.virtual && table.covers(x, y) && Math.abs(el.ground(x, y) - table.levelAt(x, y)) > 1e-6) {
+          h.length = 0; // under a virtual module on the real table: the stretch before it is checked, a new one begins
+          continue;
+        }
+        h.push(el.ground(x, y));
+        if (h.length > 1) assert.ok(Math.abs(h[h.length - 1] - h[h.length - 2]) <= STEP_MM, `${extra ?? "default"}: ${t.id} steps by ${Math.abs(h[h.length - 1] - h[h.length - 2]).toFixed(1)} mm at ${Math.round(x)}, ${Math.round(y)}`);
+      }
+    }
+  }
+});
+
+test("Bf Neustadt: tracks meet end to end at the turnouts, and the RB 30 comes in over real tracks", () => {
+  const world = createWorld(json, { seed: 2 });
+  const real = world.objects.filter((o) => o.type === "track" && !o.spec.virtual && o.geometry);
+  const ends = real.flatMap((t) => [t.geometry.points[0], t.geometry.points.at(-1)].map((p) => ({ id: t.id, p })));
+  const meeting = ends.filter((e) => ends.some((f) => f.id !== e.id && Math.hypot(f.p[0] - e.p[0], f.p[1] - e.p[1]) <= 2));
+  assert.ok(meeting.length >= 150, `${meeting.length} of ${ends.length} track ends meet another track's end`);
+  // the drawings of the main line that did not follow the rails are gone
+  for (const id of ["track-w1", "track-w2", "track-nbs-waldhof", "track-nbs-ost"]) assert.equal(world.getObject(id), null, id);
+  const line = world.getObject("line-rb30");
+  assert.deepEqual(line.problems(), []);
+  const tracks = line.spec.tracks.map((id) => world.getObject(id));
+  assert.ok(tracks.every(Boolean));
+  assert.equal(tracks[0].id, "track-iw2");
+  assert.equal(tracks.at(-1).id, "track-g2");
+  // from the east end of the surveyed table into G2 without a gap
+  const stretch = line.geometry.stretches.at(-1).points;
+  assert.ok(stretch[0][0] > 12000 || stretch.at(-1)[0] > 12000, "from the east end of the picture");
+  const el = world.elevation.sync();
+  const { step } = roughness(along(stretch).map(([x, y]) => el.ground(x, y)));
+  assert.ok(step <= STEP_MM, `the RB 30's way: a step of ${step.toFixed(1)} mm`);
+});

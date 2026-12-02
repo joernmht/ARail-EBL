@@ -3,8 +3,15 @@
  * the track level, the top of the real table (z = 0). Houses, streets and the rest are built on
  * table modules and stand at their level (core/elevation.js); streets climb from one level to
  * another on ramps, and between two raised modules they span what lies lower as a bridge (a street
- * over the tracks needs the clearance and its deck: 77 mm in H0). The module's edges reach down
- * 18 mm below its top, or to the module it stands on, so that it reads as a piece of furniture.
+ * over the tracks needs the clearance and its deck: 77 mm in H0). With a level at its far end
+ * (`level_end_mm`) its top slopes evenly along its width, from its level at one end to that one at
+ * the other: a ramp of the table (the ground there, and what stands on it, follows the slope). A
+ * real table surveyed in 3D carries a **relief** (`relief`): the heights of its top on a grid, with
+ * holes where there is no table; the ground follows it smoothly from grid point to grid point, and
+ * in the flyover the table's photo lies on it (the module itself is then only drawn without a
+ * photo). The
+ * module's edges reach down 18 mm below its top, or to the module it stands on, so that it reads as
+ * a piece of furniture.
  *
  * Two kinds:
  * - `extension`: a virtual table module beside the real table (or on it, raised). It is drawn in the
@@ -68,6 +75,10 @@ export class Tabletop extends LayoutObject {
       key: "level_mm", label: "Level", type: "number", unit: "mm", min: -500, max: 500, step: 1, default: 0, presets: LEVELS_MM,
       help: "Height of the top above the track level (the top of the real table). Streets climb from one level to another at 8 % at most (6 % with tram tracks). A street over a railway needs 6.7 m: 77 mm in H0.",
     },
+    {
+      key: "level_end_mm", label: "Level at its far end", type: "number", unit: "mm", min: -500, max: 500, step: 1,
+      help: "Empty: the top is flat at its level. Else the top slopes evenly along the module's width, from its level at one end (the left one before it is turned) to this one at the other: a ramp.",
+    },
   ];
 
   /** It draws its heights itself (core/elevation.js). */
@@ -87,14 +98,90 @@ export class Tabletop extends LayoutObject {
     const g = this.geometry;
     card.rows.push(["Kind", this.physical ? "real table" : "virtual extension"]);
     if (g) card.rows.push(["Size", `${Math.round(g.width)} × ${Math.round(g.depth)} mm`]);
-    const level = this.groundLevel();
-    card.rows.push(["Level", level ? `${Math.abs(level)} mm ${level > 0 ? "above" : "below"} the track level` : "the track level"]);
+    const [level, end] = this.levels();
+    const said = (l) => (l ? `${round1(Math.abs(l))} mm ${l > 0 ? "above" : "below"} the track level` : "the track level");
+    if (this.relief()) card.rows.push(["Level", `a relief from a 3D survey, from ${said(level)} to ${said(end)}`]);
+    else if (level === end) card.rows.push(["Level", said(level)]);
+    else card.rows.push(["Level", `from ${said(level)} to ${said(end)}${g ? ` (a slope of ${round1((100 * Math.abs(end - level)) / g.width)} %)` : ""}`]);
     return card;
   }
 
-  /** Height of its top above the track level (mm): what stands on it stands there (core/elevation.js). */
+  /** Height of its top above the track level (mm): what stands on it stands there (core/elevation.js); at its first end when it slopes. */
   groundLevel() {
     return Number(this.spec.level_mm) || 0;
+  }
+
+  /**
+   * Its relief, or null: `spec.relief` = {cell_mm, cols, rows, unit_mm, heights} with `heights` the
+   * height of the top (in `unit_mm`, above the track level) at the grid points, row by row from the
+   * module's front left corner (before it is turned), `cell_mm` apart; null where there is no table.
+   * @returns {{cell: number, cols: number, rows: number, h: Float32Array, min: number, max: number} | null}
+   */
+  relief() {
+    const r = this.spec.relief;
+    if (this._relief && this._relief.of === r) return this._relief.grid;
+    let grid = null;
+    const cols = Math.floor(+r?.cols), rows = Math.floor(+r?.rows), cell = +r?.cell_mm;
+    if (r && cols >= 2 && rows >= 2 && cell > 0 && Array.isArray(r.heights) && r.heights.length >= cols * rows) {
+      const unit = +r.unit_mm > 0 ? +r.unit_mm : 1, h = new Float32Array(cols * rows);
+      let min = Infinity, max = -Infinity;
+      for (let i = 0; i < h.length; i++) {
+        const v = r.heights[i];
+        h[i] = v === null || v === undefined || !Number.isFinite(+v) ? NaN : +v * unit;
+        if (h[i] === h[i]) {
+          if (h[i] < min) min = h[i];
+          if (h[i] > max) max = h[i];
+        }
+      }
+      if (min <= max) grid = { cell, cols, rows, h, min, max };
+    }
+    this._relief = { of: r, grid };
+    return grid;
+  }
+
+  /** The height of its relief at a layout point (mm), or NaN: off its grid or in a hole of it (or without a relief). */
+  reliefAt(x, y) {
+    const r = this.relief(), g = this.geometry;
+    if (!r || !g) return NaN;
+    const dx = x - g.center[0], dy = y - g.center[1], c = Math.cos(g.angle), s = Math.sin(g.angle);
+    const u = (dx * c + dy * s + g.width / 2) / r.cell, v = (dy * c - dx * s + g.depth / 2) / r.cell;
+    if (!(u >= 0 && v >= 0 && u <= r.cols - 1 && v <= r.rows - 1)) return NaN;
+    const i = Math.min(r.cols - 2, Math.floor(u)), j = Math.min(r.rows - 2, Math.floor(v)), fu = u - i, fv = v - j, k = j * r.cols + i;
+    // (a grid point with no weight is not asked: the last point before a hole is still table)
+    let z = 0;
+    if ((1 - fu) * (1 - fv) > 0) z += r.h[k] * (1 - fu) * (1 - fv);
+    if (fu * (1 - fv) > 0) z += r.h[k + 1] * fu * (1 - fv);
+    if ((1 - fu) * fv > 0) z += r.h[k + r.cols] * (1 - fu) * fv;
+    if (fu * fv > 0) z += r.h[k + r.cols + 1] * fu * fv;
+    return z;
+  }
+
+  /** Is there table at a layout point of its footprint? Not in a hole of its relief. */
+  covers(x, y) {
+    if (!this.relief()) return true;
+    const h = this.reliefAt(x, y);
+    return h === h;
+  }
+
+  /** The heights of its top at its two ends along its width (mm): its level and the one at its far end; the same twice when it is flat. With a relief: its lowest and its highest point. */
+  levels() {
+    const r = this.relief();
+    if (r) return [r.min, r.max];
+    const a = this.groundLevel(), e = this.spec.level_end_mm;
+    const b = e === undefined || e === null || e === "" || !Number.isFinite(Number(e)) ? a : Number(e);
+    return [a, b];
+  }
+
+  /** Height of its top at a layout point (mm): its level, or on its slope (beyond its ends as at them). */
+  levelAt(x, y) {
+    if (this.relief()) {
+      const h = this.reliefAt(x, y);
+      return h === h ? h : this.groundLevel();
+    }
+    const [a, b] = this.levels(), g = this.geometry;
+    if (a === b || !g) return a;
+    const t = ((x - g.center[0]) * Math.cos(g.angle) + (y - g.center[1]) * Math.sin(g.angle)) / g.width + 0.5;
+    return a + (b - a) * Math.max(0, Math.min(1, t));
   }
 
   footprint() {
@@ -127,30 +214,62 @@ export class Tabletop extends LayoutObject {
 
   draw(view) {
     if (this.physical && !view.virtual) return; // the real table is in the camera image
-    const g = this.geometry, level = this.groundLevel(), el = this.world.elevation.sync();
-    // the levels of the modules from the lowest: the order this one is drawn in
+    if (this.relief()) return this._drawRelief(view);
+    const g = this.geometry, [l0, l1] = this.levels(), el = this.world.elevation.sync();
+    const top = Math.max(l0, l1), level = l0 === l1 ? l0 : (x, y) => this.levelAt(x, y);
+    // the levels of the modules from the lowest (the highest point of each): the order this one is drawn in
     const levels = [...new Set(el.modules.map((m) => m.level))].sort((a, b) => a - b);
     // each edge reaches down to a lower module beside or under it (it stands on that), else the
     // plate's thickness below the track level or its top, whichever is lower
     const out = this.mm(0.1);
     const base = (a, b) => {
       const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      const here = this.levelAt(mx, my);
       let z = -Infinity;
       for (const side of [1, -1]) {
         const x = mx + (side * dy * out) / l, y = my - (side * dx * out) / l;
         for (const m of el.modules) {
-          if (m.obj === this || m.level >= level - 1e-6 || !pointInPolygon([x, y], m.fp)) continue;
-          z = Math.max(z, m.level);
+          const h = m.z ? m.z(x, y) : m.level;
+          if (m.obj === this || !(h < here - 1e-6) || !pointInPolygon([x, y], m.fp)) continue;
+          z = Math.max(z, h);
           break;
         }
       }
-      return z > -Infinity ? z : Math.min(level, 0) - TABLE_THICKNESS_MM;
+      return z > -Infinity ? z : Math.min(here, 0) - TABLE_THICKNESS_MM;
     };
     drawTable(view, g.footprint, {
-      surface: this.spec.surface, alpha: view.virtual ? 1 : 0.94, kind: this.physical ? "physical" : "extension", level, base, rank: levels.indexOf(level),
+      surface: this.spec.surface, alpha: view.virtual ? 1 : 0.94, kind: this.physical ? "physical" : "extension", level, base, rank: levels.indexOf(top),
+    });
+  }
+
+  /**
+   * A module with a relief: under the table's photo (the flyover's orthophoto, which lies on the
+   * relief) nothing; without one its top as plates of RELIEF_PLATE_MM, each corner at its height.
+   */
+  _drawRelief(view) {
+    if (view.groundPhoto) return;
+    const r = this.relief(), g = this.geometry, O = ORDER[this.physical ? "physical" : "extension"];
+    const s = TABLE_SURFACES[this.spec.surface] || TABLE_SURFACES.grey, n = Math.max(1, Math.round(RELIEF_PLATE_MM / r.cell));
+    const c = Math.cos(g.angle), sn = Math.sin(g.angle);
+    const at = (i, j) => {
+      const u = i * r.cell - g.width / 2, v = j * r.cell - g.depth / 2;
+      return [g.center[0] + u * c - v * sn, g.center[1] + u * sn + v * c];
+    };
+    view.withLift((x, y) => this.levelAt(x, y), () => {
+      for (let j = 0; j + 1 < r.rows; j += n) {
+        for (let i = 0; i + 1 < r.cols; i += n) {
+          const i1 = Math.min(r.cols - 1, i + n), j1 = Math.min(r.rows - 1, j + n);
+          const corners = [[i, j], [i1, j], [i1, j1], [i, j1]];
+          if (corners.some(([a, b]) => r.h[b * r.cols + a] !== r.h[b * r.cols + a])) continue; // a hole
+          view.polygon(corners.map(([a, b]) => at(a, b)), { z: 0, fill: s.top, order: O.top, snow: 1 });
+        }
+      }
     });
   }
 }
+
+/** The size (mm) of the plates a relief is drawn in where no photo shows the table. */
+const RELIEF_PLATE_MM = 200;
 
 /**
  * Draw a table: its top as a plate at its level and the edges that face the camera down to the
@@ -159,8 +278,8 @@ export class Tabletop extends LayoutObject {
  * are drawn as given (no lift).
  * @param {import("../core/view.js").View} view
  * @param {number[][]} footprint corners of the top (layout mm)
- * @param {{surface?: string, alpha?: number, thickness?: number, kind?: "physical" | "extension", level?: number,
- *   base?: ((a: number[], b: number[]) => number) | null, rank?: number}} [options] level: height of the top (mm);
+ * @param {{surface?: string, alpha?: number, thickness?: number, kind?: "physical" | "extension", level?: number | ((x: number, y: number) => number),
+ *   base?: ((a: number[], b: number[]) => number) | null, rank?: number}} [options] level: height of the top (mm), or of each point of a sloping top;
  *   base: the height an edge from a to b reaches down to; rank: the place of the level among the levels of the layout (0 = the lowest)
  */
 export function drawTable(view, footprint, { surface = "grey", alpha = 1, thickness = TABLE_THICKNESS_MM, kind = "physical", level = 0, base = null, rank = 0 } = {}) {
@@ -169,18 +288,20 @@ export function drawTable(view, footprint, { surface = "grey", alpha = 1, thickn
   const n = footprint.length;
   const ccw = signedArea(footprint) > 0 ? 1 : -1;
   const edge = parseColor(s.edge);
+  const zAt = typeof level === "function" ? level : () => level;
   view.withLift(null, () => {
     for (let i = 0; i < n; i++) {
       const a = footprint[i], b = footprint[(i + 1) % n];
       const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
       if (!(l > 0)) continue;
-      const z0 = base ? base(a, b) : level - thickness;
-      if (!(z0 < level)) continue;
+      const za = zAt(a[0], a[1]), zb = zAt(b[0], b[1]);
+      const z0 = base ? base(a, b) : Math.min(za, zb) - thickness;
+      if (!(z0 < Math.max(za, zb))) continue;
       const normal = [(ccw * dy) / l, (-ccw * dx) / l, 0];
-      const centre = view.cam((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (level + z0) / 2);
+      const centre = view.cam((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ((za + zb) / 2 + z0) / 2);
       const nc = view.normalToCamera(normal);
       if (nc[0] * centre[0] + nc[1] * centre[1] + nc[2] * centre[2] >= 0) continue; // faces away
-      const img = projectFace(view, [[a[0], a[1], level], [b[0], b[1], level], [b[0], b[1], z0], [a[0], a[1], z0]]);
+      const img = projectFace(view, [[a[0], a[1], za], [b[0], b[1], zb], [b[0], b[1], z0], [a[0], a[1], z0]]);
       if (!img) continue;
       const k = view.light(normal) * 0.92;
       view.ground(O.edge + up, (ctx) => {
@@ -192,7 +313,10 @@ export function drawTable(view, footprint, { surface = "grey", alpha = 1, thickn
         ctx.fill();
       });
     }
-    view.polygon(footprint, { z: level, fill: s.top, alpha, stroke: s.edge, width: 1, order: O.top + up, snow: 1 });
+    const plate = { fill: s.top, alpha, stroke: s.edge, width: 1, order: O.top + up, snow: 1 };
+    // a sloping top: each corner at its height
+    if (typeof level === "function") view.withLift(level, () => view.polygon(footprint, { ...plate, z: 0 }));
+    else view.polygon(footprint, { ...plate, z: level });
   });
 }
 

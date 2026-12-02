@@ -547,10 +547,10 @@ export const WORLD = [
         attributes: ["CROSSING_NORMS — clearances 4.70 m (street) and 5.70 m (electrified railway, 4.90 m without), decks 1.0 and 1.5 m, gradients 8 % (with trams and on footpaths 6 %) and 12.5 ‰"],
         operations: ["streetGradient(info) — the steepest a street climbs", "spread(S, z, g, dir) — heights spread at most at gradient g", "hull(S, z, base, dir) — straight from where it stands on the ground to where it stands again", "deck(road, pts, cum, S, z, ground, half)", "deckHeight(d, x, y)", "interpolate(X, Y, v)"],
       },
-      { name: "Tabletop", file: "web/arail/objects/tabletop.js", kind: "class", extends: "LayoutObject", role: "A table module at its level: a real table or a virtual extension.", attributes: ["physical: boolean — kind physical, a real table", "real: boolean — a real table"], operations: ["groundLevel() — the height of its top above the track level", "card() — kind, size, level", "draw(view) — its top at its level, its edges down to the module beside it or its thickness"] },
+      { name: "Tabletop", file: "web/arail/objects/tabletop.js", kind: "class", extends: "LayoutObject", role: "A table module at its level: a real table or a virtual extension. Its top is flat, slopes from its level to the one at its far end (a ramp), or follows a relief: the heights of a real table from a 3D survey on a grid, with holes where there is no table.", attributes: ["physical: boolean — kind physical, a real table", "real: boolean — a real table"], operations: ["groundLevel() — the height of its top above the track level (at its first end when it slopes)", "levels() — the heights of its two ends; with a relief its lowest and its highest point", "levelAt(x, y) — the height of its top at a point: its level, on its slope, or between the grid points of its relief", "relief() — its relief as a grid of heights, or null", "reliefAt(x, y) — the height of its relief at a point, NaN in a hole of it", "covers(x, y) — is there table at a point of its footprint (not in a hole of its relief)", "card() — kind, size, level", "draw(view) — its top at its level (each corner at its height on a slope), its edges down to the module beside it or its thickness; with a relief nothing under the table's photo, else its top as plates"] },
     ],
     relations: [
-      { from: "Elevation", to: "Tabletop", kind: "uses", label: "groundLevel()" },
+      { from: "Elevation", to: "Tabletop", kind: "uses", label: "levels(), levelAt(), covers()" },
       { from: "Elevation", to: "Road", kind: "uses", label: "roadInfo()" },
       { from: "Road", to: "Elevation", kind: "uses", label: "its profile: walls, decks, problems" },
       { from: "RoadNetwork", to: "Elevation", kind: "uses", label: "crossingAt()" },
@@ -574,6 +574,8 @@ export const WORLD = [
     }],
     parameters: [
       { key: "level_mm", default: "0", meaning: "Table module: the height of its top above the track level (mm); 80 mm lets a street in H0 pass over the tracks." },
+      { key: "level_end_mm", default: "", meaning: "Table module: the level at its far end (mm); the top slopes evenly along the module's width from level_mm to it (a ramp). Empty: flat." },
+      { key: "relief", default: "", meaning: "Table module: the heights of a real table from a 3D survey, {cell_mm, cols, rows, unit_mm, heights}: the height of the top at grid points cell_mm apart, row by row from the module's front left corner, null where there is no table. The ground follows it between the grid points." },
     ],
     rules: [
       "Where table modules overlap, the highest is the ground; off the modules it is the track level (z = 0).",

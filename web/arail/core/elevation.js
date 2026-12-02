@@ -84,7 +84,7 @@ export class Elevation {
   /** @param {import("./world.js").World} world */
   constructor(world) {
     this.world = world;
-    /** The table modules, the highest first: [{obj, level, fp, box}]. */
+    /** The table modules, the highest first: [{obj, level, low, z, on, fp, box}] (level, low: its highest and lowest point; z: its height at a point while it slopes or has a relief, else null; on: whether there is table at a point of a relief, else null). */
     this.modules = [];
     /** @type {Map<string, Profile>} */
     this.profiles = new Map();
@@ -118,12 +118,19 @@ export class Elevation {
       const xs = fp.map((p) => p[0]), ys = fp.map((p) => p[1]);
       const g = o.geometry, rect = g.center && g.width > 0 && g.depth > 0 && Number.isFinite(g.angle)
         ? { cx: g.center[0], cy: g.center[1], c: Math.cos(g.angle), s: Math.sin(g.angle), hw: g.width / 2, hd: g.depth / 2 } : null;
-      modules.push({ obj: o, level: +o.groundLevel() || 0, fp, rect, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+      // a sloping module (a ramp): its height at each point; `level` its highest, `low` its lowest
+      const ends = typeof o.levels === "function" ? o.levels().map((v) => +v || 0) : [+o.groundLevel() || 0];
+      const level = Math.max(...ends), low = Math.min(...ends);
+      // (a module with a relief has holes, no table there: its height is NaN in them)
+      const relief = typeof o.reliefAt === "function" && typeof o.relief === "function" && !!o.relief();
+      const z = relief ? (x, y) => o.reliefAt(x, y) : level - low >= EPS && typeof o.levelAt === "function" ? (x, y) => o.levelAt(x, y) : null;
+      const on = relief ? (x, y) => o.covers(x, y) : null;
+      modules.push({ obj: o, level, low, z, on, fp, rect, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
     }
     modules.sort((a, b) => b.level - a.level);
     // a module no higher one overlaps is the ground wherever it is (the last one found is asked first)
     modules.forEach((m, i) => {
-      m.alone = modules.slice(0, i).every((h) => h.level === m.level || h.box[0] > m.box[2] || h.box[2] < m.box[0] || h.box[1] > m.box[3] || h.box[3] < m.box[1]);
+      m.alone = modules.slice(0, i).every((h) => (h.level === m.level && !h.z && !m.z) || h.box[0] > m.box[2] || h.box[2] < m.box[0] || h.box[1] > m.box[3] || h.box[3] < m.box[1]);
     });
     this.modules = modules;
     this._last = null;
@@ -157,7 +164,7 @@ export class Elevation {
       this.profiles.set(o.id, p);
       this.decks.push(...p.decks);
     }
-    this.flat = !this.decks.length && modules.every((m) => Math.abs(m.level) < EPS);
+    this.flat = !this.decks.length && modules.every((m) => Math.abs(m.level) < EPS && Math.abs(m.low) < EPS);
     this.streetLift = this.flat ? null : (x, y) => this.street(x, y);
     this.groundLift = this.flat ? null : (x, y) => this.ground(x, y);
   }
@@ -178,15 +185,25 @@ export class Elevation {
   ground(x, y) {
     // what is drawn comes in runs of points close together: the module found last first
     const last = this._last;
-    if (last && last.alone && onModule(last, x, y)) return last.level;
+    if (last && last.alone && !last.z && onModule(last, x, y)) return last.level;
+    // the highest top there: the modules come by their highest point, a sloping one or a relief may lie lower here
+    let best = null, z = 0;
     for (const m of this.modules) {
+      if (best && m.level <= z) break;
       const b = m.box;
-      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && onModule(m, x, y)) {
-        this._last = m;
-        return m.level;
+      if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+      // (a relief answers both at once: its height, or NaN in a hole and off its grid)
+      if (m.on ? !inRect(m, x, y) : !onModule(m, x, y)) continue;
+      const h = m.z ? m.z(x, y) : m.level;
+      if (h !== h) continue;
+      if (!best || h > z) {
+        best = m;
+        z = h;
       }
     }
-    return 0;
+    if (!best) return 0;
+    this._last = best;
+    return z;
   }
 
   /** Height (mm) of what people and vehicles move on: a street off the ground there, else the ground. Call `sync()` first. */
@@ -355,7 +372,8 @@ export class Elevation {
     // (a street drawn up to the edge of a module ends on it)
     const G = S.map((s) => {
       const q = polylineAt(pts, s, cum).point;
-      return this.moduleAt(q[0], q[1], 0.5)?.level ?? 0;
+      const m = this.moduleAt(q[0], q[1], 0.5);
+      return m ? (m.z ? this.ground(q[0], q[1]) : m.level) : 0;
     });
     const lo = G.slice(), hi = G.map(() => Infinity);
     for (const r of asked) {
@@ -365,6 +383,9 @@ export class Elevation {
         if (r.max != null) hi[k] = Math.min(hi[k], r.max);
       }
     }
+    // (where the street must lie below the ground, under a track on a raised table, the ground does not hold it up:
+    // else it would climb onto the table behind the track and come down from there)
+    for (let k = 0; k < N; k++) if (hi[k] < lo[k]) lo[k] = hi[k];
     // up: the street climbs at most at its gradient to what holds it up; where it cannot come down
     // to the ground between two higher parts, it runs straight from one to the other
     let z = lo.slice();
@@ -499,11 +520,19 @@ export function interpolate(X, Y, v) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** Is (x, y) on a module: in its rectangle (a table module) or its footprint? */
-function onModule(m, x, y) {
+/** Is (x, y) in the module's rectangle (or polygon), whatever its relief says? */
+function inRect(m, x, y) {
   const r = m.rect;
   if (!r) return inside(m.fp, x, y);
   const dx = x - r.cx, dy = y - r.cy;
   return Math.abs(dx * r.c + dy * r.s) <= r.hw && Math.abs(dy * r.c - dx * r.s) <= r.hd;
+}
+
+function onModule(m, x, y) {
+  const r = m.rect;
+  if (!r) return inside(m.fp, x, y) && (!m.on || m.on(x, y));
+  const dx = x - r.cx, dy = y - r.cy;
+  return Math.abs(dx * r.c + dy * r.s) <= r.hw && Math.abs(dy * r.c - dx * r.s) <= r.hd && (!m.on || m.on(x, y));
 }
 
 /** Is (x, y) inside the polygon (even-odd)? No arrays: it is asked for every point drawn. */

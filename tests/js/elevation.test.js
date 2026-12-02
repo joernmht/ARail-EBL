@@ -158,34 +158,71 @@ test("houses, streets and the rest are built on table modules", () => {
   assert.deepEqual(free.problemsOf(free.getObject("off")), []);
 });
 
-test("the flyover lays the orthophoto on the table's levels: each raised or sunk module carries its part at its height, lowest first", async () => {
-  const { orthoLevels, drawOrthoOnLevels } = await import("../../web/app/flyover.js");
-  const bounds = [0, -1000, 6000, 1000];
-  const w = world([TABLE, module("trench", 500, 1000, -40), module("plateau", 1000, 2000, 80), module("hill", 1500, 1800, 120), module("far", 9000, 9500, 50)]);
+test("a table module slopes from its level to the one at its far end: a ramp of the table", () => {
+  const w = world([TABLE, module("ramp", 1000, 2000, 0, { level_end_mm: 50 }), module("deck", 2000, 3000, 50)]);
   const el = w.elevation.sync();
-  const raised = orthoLevels(el, bounds);
-  assert.deepEqual(raised.map((m) => m.level), [-40, 80, 120], "the modules the photo reaches, lowest first (not the one beyond it)");
-  assert.deepEqual(orthoLevels(world([TABLE]).elevation.sync(), bounds), [], "all at the track level: drawn as one");
-  // drawn into a canvas that records what is drawn where: the trench, the track level round the modules (even-odd: the
-  // modules left out), the plateau, the hill; each piece of a module's part lies where its height puts it
-  const { view } = sideView([1300, 0]);
-  const img = { width: 600, height: 200 }, clips = [], pieces = [];
+  assert.equal(el.flat, false);
+  assert.deepEqual([900, 1000, 1500, 1800, 2000, 2500].map((x) => el.ground(x, 0)), [0, 0, 25, 40, 50, 50], "no step from the table up the ramp onto the deck");
+  assert.deepEqual(w.getObject("ramp").levels(), [0, 50]);
+  assert.match(Object.fromEntries(w.getObject("ramp").card().rows).Level, /^from the track level to 50 mm above the track level \(a slope of 5 %\)$/);
+  // turned by 180 degrees it climbs the other way
+  const back = world([TABLE, module("ramp", 1000, 2000, 0, { level_end_mm: 50, rotation_deg: 180 })]).elevation.sync();
+  assert.ok(Math.abs(back.ground(1200, 0) - 40) < 1e-9);
+});
+
+test("a table module with a relief: the ground follows the heights of its grid, with holes where there is no table", () => {
+  // 5 x 3 grid points 500 mm apart on a module of 2000 x 1000 from x = 0, y = -500: a ramp along x, a hole at its far end
+  const heights = [0, 10, 20, 30, null, 0, 10, 20, 30, null, 0, 10, 20, 30, null];
+  const relief = { id: "survey", type: "tabletop", kind: "physical", position: [1000, 0], width_mm: 2000, depth_mm: 1000, relief: { cell_mm: 500, cols: 5, rows: 3, unit_mm: 2, heights } };
+  const w = world([relief, module("plateau", 600, 900, 30)]);
+  const el = w.elevation.sync(), o = w.getObject("survey");
+  assert.equal(el.flat, false);
+  assert.deepEqual(o.levels(), [0, 60]);
+  assert.deepEqual([0, 250, 500, 1250, 1500].map((x) => el.ground(x, 100)), [0, 10, 20, 50, 60], "between the grid points the heights run evenly");
+  assert.equal(el.ground(700, 0), 30, "a flat module on it counts where it is higher (the relief is at 28 there)");
+  assert.ok(Math.abs(el.ground(880, 0) - 35.2) < 1e-9, "and the relief where that is higher");
+  assert.equal(o.covers(1400, 0), true);
+  assert.equal(o.covers(1700, 0), false, "a hole: no table");
+  assert.equal(el.ground(1700, 0), 0);
+  assert.equal(el.onModules([[1700, 0]]), false, "what stands in a hole stands on no table module");
+  assert.equal(el.onModules([[1400, 0]]), true);
+  assert.match(Object.fromEntries(o.card().rows).Level, /^a relief from a 3D survey, from the track level to 60 mm above the track level$/);
+});
+
+test("the flyover lays the orthophoto on the ground's heights, and draws the far pieces first", async () => {
+  const { drawGroundImage } = await import("../../web/app/flyover.js");
+  const bounds = [0, -1000, 6000, 1000];
+  const w = world([TABLE, module("trench", 500, 1000, -40), module("ramp", 1000, 2000, 0, { level_end_mm: 80 }), module("plateau", 2000, 3000, 80)]);
+  const el = w.elevation.sync();
+  const { view } = sideView([1700, 0]);
+  const img = { width: 600, height: 200 }, pieces = [];
   let T = [1, 0, 0, 1, 0, 0];
   const ctx = {
-    canvas: { width: 1280, height: 720 }, save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {},
-    clip(rule = "nonzero") { clips.push(rule); },
+    canvas: { width: 1280, height: 720 }, save() {}, restore() {},
     setTransform(...t) { T = t; },
-    drawImage(_i, _sx, _sy, _sw, _sh, dx, dy, dw, dh) { pieces.push({ clip: clips.length - 1, T, r: [dx, dy, dx + dw, dy + dh] }); },
+    drawImage(_i, _sx, _sy, _sw, _sh, dx, dy, dw, dh) { pieces.push({ T, r: [dx, dy, dx + dw, dy + dh] }); },
   };
-  drawOrthoOnLevels(ctx, view, img, bounds, [img], 0.5, raised);
-  assert.deepEqual(clips, ["nonzero", "evenodd", "nonzero", "nonzero"]);
-  for (const [i, m] of [[0, raised[0]], [2, raised[1]], [3, raised[2]]]) {
-    const cx = (m.box[0] + m.box[2]) / 2, cy = 0, u = (cx / 6000) * 600, v = ((1000 - cy) / 2000) * 200;
-    const piece = pieces.find((p) => p.clip === i && p.r[0] <= u && u <= p.r[2] && p.r[1] <= v && v <= p.r[3]);
-    assert.ok(piece, `level ${m.level}: its middle is drawn`);
-    const [a, b, c, d, e, f] = piece.T, want = view.project(cx, cy, m.level);
-    assert.ok(Math.hypot(a * u + c * v + e - want[0], b * u + d * v + f - want[1]) < 1.5, `level ${m.level}: at its height`);
-    const flat = view.project(cx, cy, 0);
-    assert.ok(Math.hypot(want[0] - flat[0], want[1] - flat[1]) > 5, `level ${m.level}: not where the track level would put it`);
+  drawGroundImage(ctx, view, img, bounds, [img], 0.5, { z: el.groundLift });
+  // every piece lies where the ground's height puts its middle: in the trench, on the ramp, on the plateau, on the table
+  const where = (x, y) => {
+    const u = (x / 6000) * 600, v = ((1000 - y) / 2000) * 200;
+    const last = pieces.findLast((p) => p.r[0] <= u && u <= p.r[2] && p.r[1] <= v && v <= p.r[3]);
+    assert.ok(last, `drawn at ${x}, ${y}`);
+    const [a, b, c, d, e, f] = last.T;
+    return [a * u + c * v + e, b * u + d * v + f];
+  };
+  for (const [x, y] of [[750, 100], [1500, -200], [1900, 300], [2500, 0], [300, 0]]) {
+    const got = where(x, y), want = view.project(x, y, el.ground(x, y));
+    assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 1.5, `at ${x}, ${y}: on the ground's height ${el.ground(x, y)}`);
   }
+  const flat = view.project(2500, 0, 0), up = where(2500, 0);
+  assert.ok(Math.hypot(up[0] - flat[0], up[1] - flat[1]) > 5, "the plateau's part is not where the track level would put it");
+  // far to near: the camera stands in front (y < 0), so of two pieces of the same column the one further back comes first
+  const mid = (p) => (p.r[1] + p.r[3]) / 2, col = pieces.filter((p) => p.r[0] <= 250 && 250 <= p.r[2]);
+  assert.ok(col.length >= 2);
+  for (let i = 1; i < col.length; i++) assert.ok(mid(col[i]) >= mid(col[i - 1]) - 1e-9, "image rows from the back of the table to its front");
+  // on a plane nothing changes: one height, the pieces as before
+  const plain = [];
+  drawGroundImage({ ...ctx, drawImage: (...a) => plain.push(a) }, view, img, bounds, [img], 0.5);
+  assert.ok(plain.length > 0 && plain.length < pieces.length);
 });
