@@ -1082,8 +1082,9 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
     const split = () => {
       if (depth >= MAX_DEPTH) return;
       const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
-      // (a long cell is halved along its length only)
-      const parts = du_ > 2 * dv_ ? [[u0, v0, um, v1], [um, v0, u1, v1]] : dv_ > 2 * du_ ? [[u0, v0, u1, vm], [u0, vm, u1, v1]]
+      // (on heights a long cell is halved along its length only: its pieces must get small both ways; on a plane it
+      // is cut in four as ever, MAX_DEPTH times)
+      const parts = surface && du_ > 2 * dv_ ? [[u0, v0, um, v1], [um, v0, u1, v1]] : surface && dv_ > 2 * du_ ? [[u0, v0, u1, vm], [u0, vm, u1, v1]]
         : [[u0, v0, um, vm], [um, v0, u1, vm], [u0, vm, um, v1], [um, vm, u1, v1]];
       if (surface) {
         // the far ones first: what is nearer covers them

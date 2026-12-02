@@ -221,8 +221,16 @@ test("the flyover lays the orthophoto on the ground's heights, and draws the far
   const mid = (p) => (p.r[1] + p.r[3]) / 2, col = pieces.filter((p) => p.r[0] <= 250 && 250 <= p.r[2]);
   assert.ok(col.length >= 2);
   for (let i = 1; i < col.length; i++) assert.ok(mid(col[i]) >= mid(col[i - 1]) - 1e-9, "image rows from the back of the table to its front");
-  // on a plane nothing changes: one height, the pieces as before
+  // on a plane nothing changes: one height, every cell cut in four (each piece has the image's shape, 3 : 1, also
+  // of a long image), never halved along its length as on heights
   const plain = [];
-  drawGroundImage({ ...ctx, drawImage: (...a) => plain.push(a) }, view, img, bounds, [img], 0.5);
-  assert.ok(plain.length > 0 && plain.length < pieces.length);
+  drawGroundImage({ ...ctx, drawImage: (_i, sx, sy, sw, sh) => plain.push([sx, sy, sw, sh]) }, view, img, bounds, [img], 0.5);
+  assert.ok(plain.length > 0);
+  const inner = plain.filter(([sx, sy, sw, sh]) => sx > 2 && sy > 2 && sx + sw < 598 && sy + sh < 198);
+  assert.ok(inner.length > 0);
+  for (const [, , sw, sh] of inner) {
+    // (a piece overlaps its neighbours by a screen pixel: the cell is what is left without that)
+    const sizes = [1, 2, 4, 8, 16, 32, 64, 128].map((n) => [600 / n, 200 / n]);
+    assert.ok(sizes.some(([w, h]) => sw >= w && sw < w + 12 && sh >= h && sh < h + 12), `a piece of ${sw.toFixed(1)} x ${sh.toFixed(1)} px is a quarter of a quarter of the image`);
+  }
 });

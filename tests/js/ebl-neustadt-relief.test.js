@@ -97,3 +97,23 @@ test("Bf Neustadt: tracks meet end to end at the turnouts, and the RB 30 comes i
   const { step } = roughness(along(stretch).map(([x, y]) => el.ground(x, y)));
   assert.ok(step <= STEP_MM, `the RB 30's way: a step of ${step.toFixed(1)} mm`);
 });
+
+test("Bf Neustadt: everything that stood on the real table still stands on a table module, with each module on", () => {
+  // (the relief has holes where there is no table, and ends up to a grid cell inside the survey's rim: signals beside
+  // the tracks, platforms, houses and the street under the back deck must not fall into one)
+  const ids = json.layers.filter((l) => l.enabled === false).map((l) => l.id);
+  for (const extra of [null, ...ids]) {
+    const world = createWorld(json, { seed: 2 });
+    if (extra) world.setLayers([...world.layers().filter((l) => l.enabled).map((l) => l.id), extra]);
+    world.step(0.05);
+    const off = world.objects.filter((o) => world.problemsOf(o).some((t) => /^Not on a table module/.test(t))).map((o) => o.id);
+    assert.deepEqual(off, [], `${extra ?? "as it opens"}: not on a table module`);
+    // and the street under the back deck has nothing wrong with its heights
+    assert.deepEqual(world.problemsOf(world.getObject("road-brueckenstrasse-nord")), [], extra ?? "as it opens");
+  }
+  const all = createWorld(json, { seed: 2 }), table = all.getObject("table-ebl");
+  all.setLayers([...all.layers().filter((l) => l.enabled).map((l) => l.id), "infrastructure"]);
+  const real = all.objects.filter((o) => (o.type === "signal" || o.type === "switch") && o.spec.real);
+  assert.ok(real.length >= 45, `${real.length} signals and switches of the real railway`);
+  for (const o of real) assert.ok(table.covers(...o.geometry.pos ?? o.geometry.center ?? o.spec.position), `${o.id} on the table`);
+});
