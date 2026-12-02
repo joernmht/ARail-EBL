@@ -136,7 +136,7 @@ export class Track extends LayoutObject {
       const bed = this.spec.virtual || !view.tops;
       if (hidden.length) {
         for (const part of hidden.open) this._drawTrack(view, part, 4, bed);
-        for (const part of hidden) this._drawTrack(view, part, UNDER_ORDER, bed);
+        for (const part of hidden) this._drawTrack(view, part, UNDER_ORDER, false); // (under a bridge: the bare deck)
       } else this._drawTrack(view, g, 4, bed);
     } else for (const part of hidden) this._drawTrack(view, part, UNDER_ORDER, false);
     // View → Track systems: the track coloured by one of its systems, and where it changes
@@ -221,21 +221,19 @@ export class Track extends LayoutObject {
       // (at the heights the track is drawn at, each sleeper at the height under its middle, remembered: the view's
       // lift is another by the time this is drawn)
       const quads = this._sleepers(g), zs = this._sleeperHeights(g, view.lift);
-      // a sleeper off the image is left out (by one of its corners, with its length to spare)
-      const margin = 3 * k * view.m(SLEEPER.length_m) + 20 * view.px;
       view.ground(order + 1, (ctx) => {
         ctx.beginPath();
         view.withLift(null, () => {
           for (let i = 0; i < quads.length; i++) {
             const quad = quads[i], z = zs ? zs[i] : 0;
-            if (!view.inImage(quad[0][0], quad[0][1], z, margin)) continue;
             const img = [];
             for (const q of quad) {
               const p = view.project(q[0], q[1], z);
               if (!p) break;
               img.push(p);
             }
-            if (img.length < 4) continue;
+            // (a sleeper all of whose corners lie off the image on one side is left out)
+            if (img.length < 4 || view.offImage(img)) continue;
             // no closePath(): fill() closes each sleeper itself (see fillPolygons in road.js)
             img.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
           }

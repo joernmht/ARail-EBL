@@ -923,7 +923,9 @@ export class Flyover {
     if (!tops.length) return;
     view.tops = new Set(tops);
     const c = this.app.canvas, w = this.app.world;
-    const key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${w.objectsVersion}/${w.map.version}/${w.scale}|${view.px}`;
+    // (at night darker, as the table's photo: only what is drawn of the table, not the blank space round it)
+    const dark = night > 0.01 ? Math.round(0.62 * Math.min(1, night) * 50) / 50 : 0;
+    const key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${w.objectsVersion}/${w.map.version}/${w.scale}|${view.px}|${dark}`;
     const cache = (this._tops ||= { canvas: document.createElement("canvas"), key: null });
     if (cache.key !== key) {
       if (cache.canvas.width !== c.width || cache.canvas.height !== c.height) {
@@ -934,16 +936,19 @@ export class Flyover {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
       for (const o of tops) drawTableTop(g, view, o.topMesh(), (TABLE_SURFACES[o.spec.surface] || TABLE_SURFACES.grey).top);
+      if (dark) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = "source-atop";
+        g.fillStyle = `rgba(0,10,39,${dark})`;
+        g.fillRect(0, 0, c.width, c.height);
+        g.globalCompositeOperation = "source-over";
+      }
       cache.key = key;
     }
     view.ground(-90, (ctx) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(cache.canvas, 0, 0);
     });
-    if (night > 0.01) {
-      // as the table's photo is darkened at night
-      for (const o of tops) view.polygon(o.geometry.footprint, { fill: `rgba(0,10,39,${(0.62 * Math.min(1, night)).toFixed(3)})`, emissive: true, order: -89 });
-    }
   }
 
   /** The marker stickers: black squares on white paper, with their IDs. */

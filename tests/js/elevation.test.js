@@ -510,18 +510,42 @@ test("on a real table the flyover draws itself a track lies on the bare board, a
   const el = w.elevation.sync(), low = w.getObject("low"), table = w.getObject("survey");
   const draw = (tops) => {
     const { view } = sideView([1000, 0]);
-    const shape = view.shape.bind(view), colours = new Set();
-    view.shape = (pts, closed, style) => (colours.add(style.fill || style.stroke), shape(pts, closed, style));
+    const shape = view.shape.bind(view), colours = new Set(), under = new Set();
+    view.shape = (pts, closed, style) => {
+      colours.add(style.fill || style.stroke);
+      if (style.order < -90) under.add(style.fill || style.stroke);
+      return shape(pts, closed, style);
+    };
     view.tops = tops;
     view.lift = low.liftIn(el);
     low.draw(view);
-    return { orders: view.items.filter((it) => it.layer === 0).map((it) => it.key), colours };
+    return { orders: view.items.filter((it) => it.layer === 0).map((it) => it.key), colours, under };
   };
   // no photo (groundPhoto unset): all of the track is drawn; its stretch under the bridge before the table's top (−90)
   const bare = draw(new Set([table]));
   assert.ok(bare.orders.some((k) => k < -90 && k > -109) && bare.orders.some((k) => k >= 4), `orders ${[...new Set(bare.orders)].sort((a, b) => a - b)}`);
-  // no ballast on the board; a ballast bed where the flyover does not draw the table
-  assert.ok(!bare.colours.has("#8d8880") && draw(null).colours.has("#8d8880"));
+  // no ballast on the board; a ballast bed where the flyover does not draw the table, but never under the bridge
+  const bedded = draw(null);
+  assert.ok(!bare.colours.has("#8d8880") && bedded.colours.has("#8d8880"));
+  assert.ok(bedded.under.size > 0 && !bedded.under.has("#8d8880"), "no bed under the bridge; its rails are there");
+  // sleepers: every one that reaches into the picture is drawn, also right in front of the camera on a long track
+  {
+    const long = world([TABLE, { id: "t", type: "track", track_id: "G1", points: [[100, 0], [5900, 0]] }]).getObject("t");
+    const camera = new Camera(1280, 720), cam = new FlyCamera({ target: [400, 0], distance: 260, yaw: 0, pitch: toRad(20) });
+    const { H, focal, pose } = cam.homography(1280, 720);
+    camera.setManualFocal(focal);
+    const v = new View({ ctx: null, camera, H, pose, scale: 87, virtual: true });
+    let quads = 0, path = 0;
+    v.ctx = { beginPath() { path = 0; }, moveTo() { path++; }, lineTo() {}, fill() { quads += path; }, save() {}, restore() {}, setTransform() {}, stroke() {}, closePath() {}, clip() {}, fillStyle: "", strokeStyle: "", lineWidth: 1, globalAlpha: 1, canvas: { width: 1280, height: 720 } };
+    long._drawTrack(v, long.geometry);
+    v.render();
+    // counted by hand: the sleepers with a corner inside the picture
+    const inside = long._sleepers(long.geometry).filter((q) => q.some((p) => {
+      const s = v.depth(p[0], p[1], 0) > 2 ? v.project(p[0], p[1], 0) : null;
+      return s && s[0] >= 0 && s[0] <= 1280 && s[1] >= 0 && s[1] <= 720;
+    })).length;
+    assert.ok(inside > 10 && quads >= inside, `${quads} sleepers drawn, ${inside} reach into the picture`);
+  }
   // the heights of its points are looked up once per lift
   const g = low.geometry.hidden.parts.open[0], lift = low.liftIn(el);
   assert.equal(low._solid(g, lift), low._solid(g, lift));
