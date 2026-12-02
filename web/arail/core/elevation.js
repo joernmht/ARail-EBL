@@ -373,19 +373,32 @@ export class Elevation {
     const G = S.map((s) => {
       const q = polylineAt(pts, s, cum).point;
       const m = this.moduleAt(q[0], q[1], 0.5);
-      return m ? (m.z ? this.ground(q[0], q[1]) : m.level) : 0;
+      if (!m) return 0;
+      if (!m.z) return m.level;
+      if (onModule(m, q[0], q[1])) return this.ground(q[0], q[1]);
+      // just off the edge of a sloping module or a relief: its height a little way in (a millimetre towards its middle)
+      const c = m.rect ? [m.rect.cx, m.rect.cy] : [(m.box[0] + m.box[2]) / 2, (m.box[1] + m.box[3]) / 2];
+      const d = Math.hypot(c[0] - q[0], c[1] - q[1]) || 1, x = q[0] + (c[0] - q[0]) / d, y = q[1] + (c[1] - q[1]) / d;
+      const h = m.z(x, y);
+      return h === h ? Math.max(h, this.ground(x, y)) : this.ground(q[0], q[1]);
     });
     const lo = G.slice(), hi = G.map(() => Infinity);
     for (const r of asked) {
       for (let k = 0; k < N; k++) {
-        if (S[k] < r.s0 - 1e-6 || S[k] > r.s1 + 1e-6) continue;
-        if (r.min != null) lo[k] = Math.max(lo[k], r.min);
-        if (r.max != null) hi[k] = Math.min(hi[k], r.max);
+        if (S[k] < r.s0 - 1e-6 || S[k] > r.s1 + 1e-6 || r.max == null) continue;
+        hi[k] = Math.min(hi[k], r.max);
       }
     }
-    // (where the street must lie below the ground, under a track on a raised table, the ground does not hold it up:
-    // else it would climb onto the table behind the track and come down from there)
+    // (where the street must lie below the ground, under a track on a raised table, the GROUND does not hold it up:
+    // else it would climb onto the table behind the track and come down from there. What a crossing asks as the
+    // least height still holds it up, as before)
     for (let k = 0; k < N; k++) if (hi[k] < lo[k]) lo[k] = hi[k];
+    for (const r of asked) {
+      for (let k = 0; k < N; k++) {
+        if (S[k] < r.s0 - 1e-6 || S[k] > r.s1 + 1e-6 || r.min == null) continue;
+        lo[k] = Math.max(lo[k], r.min);
+      }
+    }
     // up: the street climbs at most at its gradient to what holds it up; where it cannot come down
     // to the ground between two higher parts, it runs straight from one to the other
     let z = lo.slice();

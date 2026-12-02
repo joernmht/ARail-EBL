@@ -881,7 +881,7 @@ export class Flyover {
     // on the ground's heights (raised, sunk and sloping table modules, a table's relief): the photo lies where the
     // tracks drawn on it are lifted to
     const el = this.app.world.elevation?.sync?.() ?? null, lift = el && !el.flat ? el.groundLift : null;
-    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}|${lift ? this.app.world.objectsVersion : ""}`;
+    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}|${lift ? `${this.app.world.objectsVersion}/${this.app.world.map.version}/${this.app.world.scale}` : ""}`;
     const moving = key !== this._lastPoseKey;
     this._lastPoseKey = key;
     const cache = (entry.cache ||= { canvas: document.createElement("canvas"), key: null, exact: false });

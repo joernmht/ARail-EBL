@@ -237,7 +237,12 @@ export class Tabletop extends LayoutObject {
       }
       return z > -Infinity ? z : Math.min(here, 0) - TABLE_THICKNESS_MM;
     };
-    drawTable(view, g.footprint, {
+    // (the sides of a sloping module in pieces: each reaches down to what lies beside it there)
+    const footprint = l0 === l1 ? g.footprint : g.footprint.flatMap((a, i) => {
+      const b = g.footprint[(i + 1) % g.footprint.length];
+      return Array.from({ length: SLOPE_PIECES }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / SLOPE_PIECES, a[1] + ((b[1] - a[1]) * k) / SLOPE_PIECES]);
+    });
+    drawTable(view, footprint, {
       surface: this.spec.surface, alpha: view.virtual ? 1 : 0.94, kind: this.physical ? "physical" : "extension", level, base, rank: levels.indexOf(top),
     });
   }
@@ -267,6 +272,9 @@ export class Tabletop extends LayoutObject {
     });
   }
 }
+
+/** The pieces each side of a sloping module is drawn in. */
+const SLOPE_PIECES = 8;
 
 /** The size (mm) of the plates a relief is drawn in where no photo shows the table. */
 const RELIEF_PLATE_MM = 200;

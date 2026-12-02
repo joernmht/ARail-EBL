@@ -170,6 +170,34 @@ test("a table module slopes from its level to the one at its far end: a ramp of 
   assert.ok(Math.abs(back.ground(1200, 0) - 40) < 1e-9);
 });
 
+test("a street that ends at the edge of a sloping module ends on it, at its height there", () => {
+  const road = { id: "r", type: "road", name: "Ramp Street", points: [[1300, 0], [2000, 0]] };
+  const w = world([TABLE, module("ramp", 1000, 2000, 0, { level_end_mm: 50 }), road]);
+  const el = w.elevation.sync(), p = el.profile("r");
+  assert.ok(Math.abs(p.z.at(-1) - 50) < 0.5, `it ends at ${p.z.at(-1).toFixed(1)} mm, the ramp's top`);
+  assert.ok(Math.abs(p.z[0] - 15) < 0.5);
+  assert.deepEqual(w.problemsOf(w.getObject("r")).filter((t) => /above the ground|below the ground/.test(t)), []);
+});
+
+test("an underpass below a raised table module: the street stays below the track and does not climb onto the module", () => {
+  // an embankment 80 mm wide and 90 mm high with a track on it; the street passes under it
+  const TRACK = { id: "t", type: "track", track_id: "G1", points: [[2500, -900], [2500, 900]] };
+  const road = { id: "r", type: "road", name: "Main", points: [[500, 0], [5500, 0]] };
+  const under = { id: "x", type: "rail-crossing", kind: "under", road: "r", position: [2500, 0] };
+  const w = world([TABLE, module("bank", 2460, 2540, 90), TRACK, road, under]);
+  const el = w.elevation.sync();
+  const [c] = el.trackCrossings("r");
+  assert.deepEqual([c.track, c.kind], ["t", "under"]);
+  assert.ok(c.rails === 90 && c.street <= 90 - c.need + 1e-6, `the street ${c.street.toFixed(1)} mm, the rails 90, ${c.need.toFixed(1)} needed`);
+  const p = el.profile("r");
+  assert.ok(Math.max(...p.z) <= 90 - c.need + 1e-6, `never on the embankment (its highest point ${Math.max(...p.z).toFixed(1)} mm)`);
+  assert.ok(Math.abs(p.z[0]) < 1e-6 && Math.abs(p.z.at(-1)) < 1e-6, "at the track level at both ends");
+  assert.deepEqual(w.problemsOf(w.getObject("r")), []);
+  // without the underpass the street runs onto the embankment and into the track
+  const into = world([TABLE, module("bank", 2460, 2540, 90), TRACK, road]);
+  assert.ok(Math.max(...into.elevation.sync().profile("r").z) > 80);
+});
+
 test("a table module with a relief: the ground follows the heights of its grid, with holes where there is no table", () => {
   // 5 x 3 grid points 500 mm apart on a module of 2000 x 1000 from x = 0, y = -500: a ramp along x, a hole at its far end
   const heights = [0, 10, 20, 30, null, 0, 10, 20, 30, null, 0, 10, 20, 30, null];
