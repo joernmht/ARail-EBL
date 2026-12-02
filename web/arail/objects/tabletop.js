@@ -52,6 +52,88 @@ const ORDER = { physical: { edge: -110, top: -109.4, step: 1.2, levels: 9 }, ext
 /** The levels of table modules to choose from (mm), by default: the track level and those of bridges over the tracks in H0. */
 const LEVELS_MM = [0, 40, 80];
 
+const NONE = Object.freeze([]);
+
+/** The longest piece (mm) an edge of a relief is cut into: each piece's side is drawn with the photo round it. */
+const EDGE_PIECE_MM = 50;
+
+/** A relief's heights with its holes filled from their rims (each hole point takes the nearest table point's height). */
+function filled(h, cols, rows) {
+  const out = Float32Array.from(h);
+  let front = [];
+  for (let k = 0; k < out.length; k++) if (out[k] === out[k]) front.push(k);
+  while (front.length) {
+    const next = [];
+    for (const k of front) {
+      const i = k % cols, j = (k - i) / cols;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, b = j + dj;
+        if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
+        const n = b * cols + a;
+        if (out[n] === out[n]) continue;
+        out[n] = out[k];
+        next.push(n);
+      }
+    }
+    front = next;
+  }
+  return out;
+}
+
+/**
+ * The edges of a relief (`relief.edges`: [{p: [x, y, top, below, …], style}] a deck's edge with the heights
+ * above (on its left) and below; [{rim: true, p: [x, y, top, …]}] the table's rim, the table on its left; mm
+ * from the module's front left corner) as pieces of at most EDGE_PIECE_MM: `segs`; `bins`: the pieces in each
+ * cell of the grid; `block`: the pieces of deck edges in each cell (the grid points across them do not count
+ * there, Tabletop#reliefAt).
+ */
+function edgesOf(edges, cell, cols, rows) {
+  const segs = [], bins = new Map(), block = new Map();
+  const put = (map, k, q) => {
+    const list = map.get(k);
+    if (!list) map.set(k, [q]);
+    else list.push(q);
+  };
+  for (const edge of Array.isArray(edges) ? edges : []) {
+    const rim = !!edge?.rim, n = rim ? 3 : 4, p = edge?.p;
+    if (!Array.isArray(p) || p.length < 2 * n) continue;
+    let s = 0;
+    for (let k = n; k + n <= p.length; k += n) {
+      const ax = +p[k - n], ay = +p[k - n + 1], bx = +p[k], by = +p[k + 1], len = Math.hypot(bx - ax, by - ay);
+      if (!(len > 0)) continue;
+      const parts = Math.max(1, Math.ceil(len / EDGE_PIECE_MM));
+      for (let i = 0; i < parts; i++) {
+        const t0 = i / parts, t1 = (i + 1) / parts, mix = (o, t) => +p[k - n + o] + (+p[k + o] - +p[k - n + o]) * t;
+        const e = {
+          ax: mix(0, t0), ay: mix(1, t0), bx: mix(0, t1), by: mix(1, t1), zt0: mix(2, t0), zt1: mix(2, t1), zb0: rim ? NaN : mix(3, t0), zb1: rim ? NaN : mix(3, t1),
+          s0: s + len * t0, s1: s + len * t1, rim, arcades: edge.style === "arcades",
+        };
+        // (in every cell its box reaches into: a piece is 50 mm at most, and one missed where it only clips a cell's
+        // corner would let the grid points across it count there)
+        const q = segs.push(e) - 1;
+        const ia = Math.max(0, Math.floor(Math.min(e.ax, e.bx) / cell)), ib = Math.min(cols - 2, Math.floor(Math.max(e.ax, e.bx) / cell));
+        const ja = Math.max(0, Math.floor(Math.min(e.ay, e.by) / cell)), jb = Math.min(rows - 2, Math.floor(Math.max(e.ay, e.by) / cell));
+        for (let cj = ja; cj <= jb; cj++) {
+          for (let ci = ia; ci <= ib; ci++) {
+            put(bins, cj * cols + ci, q);
+            if (!rim) put(block, cj * cols + ci, q);
+          }
+        }
+      }
+      s += len;
+    }
+  }
+  return { segs, bins, block };
+}
+
+/** Do the segments p → n and a → b cross (properly)? */
+function crosses(px, py, nx, ny, ax, ay, bx, by) {
+  const d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax), d2 = (bx - ax) * (ny - ay) - (by - ay) * (nx - ax);
+  if (d1 * d2 >= 0) return false;
+  const d3 = (nx - px) * (ay - py) - (ny - py) * (ax - px), d4 = (nx - px) * (by - py) - (ny - py) * (bx - px);
+  return d3 * d4 < 0;
+}
+
 export class Tabletop extends LayoutObject {
   static type = "tabletop";
   static label = "Table module";
@@ -115,7 +197,8 @@ export class Tabletop extends LayoutObject {
    * Its relief, or null: `spec.relief` = {cell_mm, cols, rows, unit_mm, heights} with `heights` the
    * height of the top (in `unit_mm`, above the track level) at the grid points, row by row from the
    * module's front left corner (before it is turned), `cell_mm` apart; null where there is no table.
-   * @returns {{cell: number, cols: number, rows: number, h: Float32Array, min: number, max: number} | null}
+   * `spec.relief.edges` are its edges as lines ({@link edgesOf}): the edges of its decks and its rim.
+   * @returns {{cell: number, cols: number, rows: number, h: Float32Array, fill: Float32Array, min: number, max: number, segs: object[], bins: Map<number, number[]>, block: Map<number, number[]>} | null}
    */
   relief() {
     const r = this.spec.relief;
@@ -133,27 +216,121 @@ export class Tabletop extends LayoutObject {
           if (h[i] > max) max = h[i];
         }
       }
-      if (min <= max) grid = { cell, cols, rows, h, min, max };
+      if (min <= max) grid = { cell, cols, rows, h, min, max, fill: filled(h, cols, rows), ...edgesOf(r.edges, cell, cols, rows) };
     }
     this._relief = { of: r, grid };
     return grid;
   }
 
-  /** The height of its relief at a layout point (mm), or NaN: off its grid or in a hole of it (or without a relief). */
+  /**
+   * The height of its relief at a layout point (mm), or NaN: off its grid or in a hole of it (or without a relief).
+   * Beside a deck's edge (`relief.edges`) only the grid points on the same side of the edge count: the height
+   * steps at the edge's line, not somewhere in the grid's cell.
+   */
   reliefAt(x, y) {
-    const r = this.relief(), g = this.geometry;
-    if (!r || !g) return NaN;
+    const r = this.relief();
+    return r ? this._gridAt(r, r.h, x, y) : NaN;
+  }
+
+  /**
+   * As {@link Tabletop#reliefAt}, with the holes of the relief filled from their rims: the height the table's
+   * photo lies at (the flyover), so that the table's rim is the photo's own outline, not the grid's.
+   */
+  surfaceAt(x, y) {
+    const r = this.relief();
+    return r ? this._gridAt(r, r.fill, x, y) : NaN;
+  }
+
+  _gridAt(r, h, x, y) {
+    const g = this.geometry;
+    if (!g) return NaN;
     const dx = x - g.center[0], dy = y - g.center[1], c = Math.cos(g.angle), s = Math.sin(g.angle);
-    const u = (dx * c + dy * s + g.width / 2) / r.cell, v = (dy * c - dx * s + g.depth / 2) / r.cell;
+    const pu = dx * c + dy * s + g.width / 2, pv = dy * c - dx * s + g.depth / 2, u = pu / r.cell, v = pv / r.cell;
     if (!(u >= 0 && v >= 0 && u <= r.cols - 1 && v <= r.rows - 1)) return NaN;
     const i = Math.min(r.cols - 2, Math.floor(u)), j = Math.min(r.rows - 2, Math.floor(v)), fu = u - i, fv = v - j, k = j * r.cols + i;
-    // (a grid point with no weight is not asked: the last point before a hole is still table)
-    let z = 0;
-    if ((1 - fu) * (1 - fv) > 0) z += r.h[k] * (1 - fu) * (1 - fv);
-    if (fu * (1 - fv) > 0) z += r.h[k + 1] * fu * (1 - fv);
-    if ((1 - fu) * fv > 0) z += r.h[k + r.cols] * (1 - fu) * fv;
-    if (fu * fv > 0) z += r.h[k + r.cols + 1] * fu * fv;
-    return z;
+    const w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
+    const list = r.block?.get(k);
+    if (!list) {
+      // (a grid point with no weight is not asked: the last point before a hole is still table)
+      let z = 0;
+      if (w00 > 0) z += h[k] * w00;
+      if (w10 > 0) z += h[k + 1] * w10;
+      if (w01 > 0) z += h[k + r.cols] * w01;
+      if (w11 > 0) z += h[k + r.cols + 1] * w11;
+      return z;
+    }
+    // a deck's edge runs through this cell: the grid points the straight way to which crosses it lie on the other deck
+    let z = 0, w = 0;
+    const node = (wt, di, dj) => {
+      if (!(wt > 0)) return;
+      const nu = (i + di) * r.cell, nv = (j + dj) * r.cell;
+      for (const q of list) {
+        const e = r.segs[q];
+        if (crosses(pu, pv, nu, nv, e.ax, e.ay, e.bx, e.by)) return;
+      }
+      z += h[k + di + dj * r.cols] * wt;
+      w += wt;
+    };
+    node(w00, 0, 0);
+    node(w10, 1, 0);
+    node(w01, 0, 1);
+    node(w11, 1, 1);
+    if (w > 0) return z / w;
+    // every grid point lies across an edge: the nearest edge's own height on this side (above on its left)
+    let best = null;
+    for (const q of list) {
+      const e = r.segs[q], ex = e.bx - e.ax, ey = e.by - e.ay, l2 = ex * ex + ey * ey || 1;
+      const t = Math.max(0, Math.min(1, ((pu - e.ax) * ex + (pv - e.ay) * ey) / l2));
+      const d = Math.hypot(pu - e.ax - t * ex, pv - e.ay - t * ey);
+      if (!best || d < best.d) best = { d, t, e, left: ex * (pv - e.ay) - ey * (pu - e.ax) > 0 };
+    }
+    const e = best.e;
+    return best.left ? e.zt0 + (e.zt1 - e.zt0) * best.t : e.zb0 + (e.zb1 - e.zb0) * best.t;
+  }
+
+  /**
+   * The pieces of the relief's edges that reach into a rectangle of the layout, for the flyover (which draws the
+   * table's photo up to them and their sides): [{a, b: [x, y] layout mm; zt: the heights of the top at a and b;
+   * zb: the heights below, or null at the table's rim; s: the distances along the edge; arcades; cliff: a deck's
+   * edge (not the rim)}], the upper deck or the table on the left of a → b.
+   */
+  reliefWalls(x0, y0, x1, y1) {
+    const r = this.relief(), g = this.geometry;
+    if (!r?.segs.length || !g) return NONE;
+    if (this._walls?.g !== g || this._walls.r !== r) {
+      const c = Math.cos(g.angle), s = Math.sin(g.angle);
+      const at = (u, v) => [g.center[0] + (u - g.width / 2) * c - (v - g.depth / 2) * s, g.center[1] + (u - g.width / 2) * s + (v - g.depth / 2) * c];
+      this._walls = {
+        g, r, stamp: new Int32Array(r.segs.length), n: 0,
+        list: r.segs.map((e) => ({ a: at(e.ax, e.ay), b: at(e.bx, e.by), zt: [e.zt0, e.zt1], zb: e.rim ? null : [e.zb0, e.zb1], s: [e.s0, e.s1], arcades: e.arcades, cliff: !e.rim })),
+      };
+    }
+    const W = this._walls, c = Math.cos(g.angle), s = Math.sin(g.angle);
+    let ua = Infinity, ub = -Infinity, va = Infinity, vb = -Infinity;
+    for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+      const dx = x - g.center[0], dy = y - g.center[1], u = dx * c + dy * s + g.width / 2, v = dy * c - dx * s + g.depth / 2;
+      ua = Math.min(ua, u);
+      ub = Math.max(ub, u);
+      va = Math.min(va, v);
+      vb = Math.max(vb, v);
+    }
+    const i0 = Math.max(0, Math.floor(ua / r.cell)), i1 = Math.min(r.cols - 2, Math.floor(ub / r.cell)), j0 = Math.max(0, Math.floor(va / r.cell)), j1 = Math.min(r.rows - 2, Math.floor(vb / r.cell));
+    if (i1 < i0 || j1 < j0) return NONE;
+    let out = NONE;
+    const mark = ++W.n;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const list = r.bins.get(j * r.cols + i);
+        if (!list) continue;
+        for (const q of list) {
+          if (W.stamp[q] === mark) continue;
+          W.stamp[q] = mark;
+          if (out === NONE) out = [];
+          out.push(W.list[q]);
+        }
+      }
+    }
+    return out;
   }
 
   /** Is there table at a layout point of its footprint? Not in a hole of its relief. */

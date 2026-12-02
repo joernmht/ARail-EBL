@@ -43,6 +43,8 @@ export const CROSSING_NORMS = {
   railGradient: 0.0125,
 };
 
+const NO_WALLS = Object.freeze([]);
+
 /** Heights closer than this (mm) are the same. */
 const EPS = 0.5;
 
@@ -92,7 +94,7 @@ export class Elevation {
     this.decks = [];
     /** True while everything lies at the track level (nothing to lift). */
     this.flat = true;
-    /** For the view (`View#lift`), null while flat: lift by the street level, by the ground. */
+    /** For the view (`View#lift`), null while flat: lift by the street level, by the ground; and by the height the table's photo lies at. */
     this.streetLift = null;
     this.groundLift = null;
   }
@@ -133,6 +135,8 @@ export class Elevation {
       m.alone = modules.slice(0, i).every((h) => (h.level === m.level && !h.z && !m.z) || h.box[0] > m.box[2] || h.box[2] < m.box[0] || h.box[1] > m.box[3] || h.box[3] < m.box[1]);
     });
     this.modules = modules;
+    /** The table modules with a relief (objects/tabletop.js): the flyover lays the table's photo on them. */
+    this.reliefs = modules.filter((m) => m.on).map((m) => m.obj);
     this._last = null;
     this.profiles = new Map();
     this.decks = [];
@@ -167,6 +171,7 @@ export class Elevation {
     this.flat = !this.decks.length && modules.every((m) => Math.abs(m.level) < EPS && Math.abs(m.low) < EPS);
     this.streetLift = this.flat ? null : (x, y) => this.street(x, y);
     this.groundLift = this.flat ? null : (x, y) => this.ground(x, y);
+    this.surfaceLift = this.flat ? null : (x, y) => this.surface(x, y);
   }
 
   /* ---------------------------------------------------------------- the ground */
@@ -204,6 +209,30 @@ export class Elevation {
     if (!best) return 0;
     this._last = best;
     return z;
+  }
+
+  /**
+   * Height (mm) the table's photo lies at (the flyover): the ground, and in a hole of a relief the height of the
+   * hole's rim (the table's edge is then the photo's own outline, not the grid's). Call `sync()` first.
+   */
+  surface(x, y) {
+    for (const o of this.reliefs) {
+      const r = o.reliefAt(x, y);
+      if (r === r) break;
+      const s = o.surfaceAt(x, y);
+      if (s === s) return s;
+    }
+    return this.ground(x, y);
+  }
+
+  /** The pieces of the reliefs' edges that reach into a rectangle of the layout (Tabletop#reliefWalls). */
+  walls(x0, y0, x1, y1) {
+    let out = null;
+    for (const o of this.reliefs) {
+      const w = o.reliefWalls(x0, y0, x1, y1);
+      if (w.length) out = out ? out.concat(w) : w;
+    }
+    return out || NO_WALLS;
   }
 
   /** Height (mm) of what people and vehicles move on: a street off the ground there, else the ground. Call `sync()` first. */

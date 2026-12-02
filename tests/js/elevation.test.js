@@ -262,3 +262,75 @@ test("the flyover lays the orthophoto on the ground's heights, and draws the far
     assert.ok(sizes.some(([w, h]) => sw >= w && sw < w + 12 && sh >= h && sh < h + 12), `a piece of ${sw.toFixed(1)} x ${sh.toFixed(1)} px is a quarter of a quarter of the image`);
   }
 });
+
+/** A real table of 2000 x 1000 from x = 0, y = -500 with a relief: track level on the left, a deck 80 mm up on the right (a hole at its far end). */
+function deckTable(edges) {
+  const row = [0, 0, 80, 80, null];
+  return { id: "survey", type: "tabletop", kind: "physical", position: [1000, 0], width_mm: 2000, depth_mm: 1000, relief: { cell_mm: 500, cols: 5, rows: 3, unit_mm: 1, heights: [...row, ...row, ...row], edges } };
+}
+/** The deck's edge at x = 900, the deck (on its left) towards +x; and the table's rim along its front. */
+const DECK_EDGE = { p: [900, 1000, 80, 0, 900, 0, 80, 0] }, RIM = { rim: true, p: [0, 0, 0, 1500, 0, 80] };
+
+test("a relief's edges are lines: the height steps at a deck's edge, not somewhere in the grid's cell", () => {
+  const plain = world([deckTable()]).elevation.sync();
+  assert.ok(Math.abs(plain.ground(850, 0) - 56) < 1e-6, "without the edge the grid's cell is a ramp of 500 mm");
+  const w = world([deckTable([DECK_EDGE, RIM])]), el = w.elevation.sync(), o = w.getObject("survey");
+  assert.deepEqual([250, 850, 899, 901, 950, 1250].map((x) => Math.round(el.ground(x, 100) * 1e6) / 1e6), [0, 0, 0, 80, 80, 80]);
+  // the pieces of its edges for the flyover: the deck's edge with the heights above and below, the rim with none below
+  // (all pieces in the grid's cells a rectangle reaches into)
+  const at = o.reliefWalls(850, 50, 950, 150).filter((g) => g.cliff);
+  assert.ok(at.length >= 1 && at.every((g) => g.zt[0] === 80 && g.zb[0] === 0 && Math.abs(g.a[0] - 900) < 1e-9));
+  assert.ok(at.every((g) => g.a[1] > g.b[1]), "the deck on its left");
+  const rim = o.reliefWalls(100, -520, 300, -480).filter((g) => !g.cliff);
+  assert.ok(rim.length >= 1 && rim.every((g) => g.zb === null));
+  assert.equal(o.reliefWalls(100, 100, 300, 300).length, 0);
+  assert.ok(o.relief().segs.every((g) => Math.hypot(g.bx - g.ax, g.by - g.ay) <= 50 + 1e-9), "in pieces of 50 mm at most");
+  // in a hole the table's photo lies at the height of the hole's rim; the ground is the track level there
+  assert.equal(o.covers(1800, 0), false);
+  assert.equal(el.ground(1800, 0), 0);
+  assert.equal(el.surface(1800, 0), 80);
+  assert.equal(el.surface(1250, 0), 80);
+  assert.deepEqual(el.reliefs.map((r) => r.id), ["survey"]);
+});
+
+test("the flyover cuts the photo along a deck's edge, each side on its own deck, and draws the edge's side: wood, or arcades", async () => {
+  const { drawGroundImage, segmentInRect } = await import("../../web/app/flyover.js");
+  assert.deepEqual(segmentInRect([0, 0], [10, 0], 2, -1, 6, 1), [0.2, 0.6]);
+  assert.equal(segmentInRect([0, 5], [10, 5], 2, -1, 6, 1), null);
+  const draw = (edge) => {
+    const w = world([deckTable([edge, RIM])]), el = w.elevation.sync();
+    const { view } = sideView([500, 0]); // the camera stands on the lower side of the edge
+    const img = { width: 800, height: 400 }, bounds = [0, -500, 2000, 500], pieces = [], fills = [];
+    let T = [1, 0, 0, 1, 0, 0], clipped = false, path = [];
+    const stack = [];
+    const ctx = {
+      canvas: { width: 1280, height: 720 }, fillStyle: "", strokeStyle: "", lineWidth: 1,
+      save() { stack.push(clipped); }, restore() { clipped = stack.pop(); },
+      setTransform(...t) { T = t; }, beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, closePath() {},
+      clip() { clipped = true; }, stroke() {}, fill() { fills.push({ style: this.fillStyle, path }); },
+      drawImage(_i, _sx, _sy, _sw, _sh, dx, dy, dw, dh) { pieces.push({ T, clipped, r: [dx, dy, dx + dw, dy + dh] }); },
+    };
+    drawGroundImage(ctx, view, img, bounds, [img], 0.5, { z: el.surfaceLift, walls: (...r) => el.walls(...r) });
+    return { view, pieces, fills };
+  };
+  const { view, pieces, fills } = draw(DECK_EDGE);
+  // right beside the edge a piece of the photo lies at the track level on one side and 80 mm up on the other
+  const lies = (x, y, h) => {
+    const u = (x / 2000) * 800, v = ((500 - y) / 1000) * 400, want = view.project(x, y, h);
+    return pieces.some((p) => p.clipped && p.r[0] <= u && u <= p.r[2] && p.r[1] <= v && v <= p.r[3] && Math.hypot(p.T[0] * u + p.T[2] * v + p.T[4] - want[0], p.T[1] * u + p.T[3] * v + p.T[5] - want[1]) < 1.5);
+  };
+  assert.ok(lies(893, 100, 0), "below the edge at the track level");
+  assert.ok(lies(907, 100, 80), "above it on the deck");
+  assert.ok(pieces.some((p) => !p.clipped), "away from the edge whole pieces");
+  // the side of the deck faces the camera: boards of wood, 80 mm high
+  assert.ok(fills.length > 10, `${fills.length} pieces of sides`);
+  const colours = new Set(fills.map((f) => f.style));
+  assert.ok(colours.size >= 1 && colours.size <= 3, "the deck's side and the rim's: plain wood");
+  const side = fills.find((f) => f.path.length === 4 && Math.abs(Math.abs(f.path[0][1] - f.path[3][1]) - Math.abs(view.project(900, 0, 80)[1] - view.project(900, 0, 0)[1])) < 12);
+  assert.ok(side, "from the deck down to the track level");
+  // as arcades: brick, and dark openings under round arches
+  const arcades = draw({ ...DECK_EDGE, style: "arcades" });
+  const styles = new Set(arcades.fills.map((f) => f.style));
+  assert.ok(styles.size > colours.size, "brick and the dark of the arches besides the rim's wood");
+  assert.ok(arcades.fills.some((f) => f.path.length > 6), "an opening with its arch");
+});
