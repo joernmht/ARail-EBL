@@ -23,14 +23,15 @@ import { RAIL_CONDITIONS } from "../rail/dynamics.js";
 
 /** Prototype dimensions (m) and colours of the track drawn in the flyover. */
 const BED = { width_m: 4.2, color: "#8d8880" };
-const SLEEPER = { length_m: 2.6, width_m: 0.26, spacing_m: 0.65, color: "#aaa69d", bare: "#2f3a36" };
-const RAIL = { gauge_m: 1.435, head_m: 0.072, color: "#5b5f64" };
+const SLEEPER = { length_m: 2.6, width_m: 0.26, spacing_m: 0.65, color: "#aaa69d", bare: "#2f3a36", band: [47, 58, 54] };
+const RAIL = { gauge_m: 1.435, head_m: 0.072, color: "#5b5f64", bare: "#b4bac0" };
 
 /**
  * Ground order of a track's stretch under a table's bridge: after the deck below the bridge (objects/tabletop.js,
  * −109.4), before the table's photo (−90), which shows the bridge over it.
  */
 const UNDER_ORDER = -105;
+const NONE = Object.freeze([]);
 
 export class Track extends LayoutObject {
   static type = "track";
@@ -100,26 +101,45 @@ export class Track extends LayoutObject {
     return this.geometry ? el.lineLift(this.geometry.points) : null;
   }
 
-  /** Its stretches under a table's bridge, as geometries of their own ({points, lengths, total}); cached with the heights. */
+  /**
+   * Its stretches under a table's bridge, as geometries of their own ({points, lengths, total}), and `open`, the
+   * stretches between them; cached with the heights.
+   */
   _hidden(g) {
     const el = this.world.elevation, dives = el.dives(g.points);
     if (g.hidden?.of === dives) return g.hidden.parts;
-    const parts = dives.map(([a, b]) => {
+    const part = ([a, b]) => {
       const pts = [polylineAt(g.points, a, g.lengths).point];
       for (let i = 1; i < g.points.length - 1; i++) if (g.lengths[i] > a + 1e-6 && g.lengths[i] < b - 1e-6) pts.push(g.points[i]);
       pts.push(polylineAt(g.points, b, g.lengths).point);
       const lengths = polylineLengths(pts);
       return { points: pts, lengths, total: lengths[lengths.length - 1] };
-    });
+    };
+    const parts = dives.map(part), between = [];
+    let from = 0;
+    for (const [a, b] of dives) {
+      if (a > from + 1e-6) between.push([from, a]);
+      from = b;
+    }
+    if (g.total > from + 1e-6) between.push([from, g.total]);
+    parts.open = between.map(part);
     g.hidden = { of: dives, parts };
     return parts;
   }
 
   draw(view) {
     const g = this.geometry;
-    if (this.spec.virtual || !view.showsReal(g.points)) this._drawTrack(view, g);
-    // under a table's bridge the photo shows the bridge: the track below it is drawn, before the photo (the bridge covers it)
-    else if (view.virtual && view.lift) for (const part of this._hidden(g)) this._drawTrack(view, part, UNDER_ORDER, false);
+    // under a table's bridge the table's top (its photo, or drawn) shows the bridge: the track below it is drawn before that (the bridge covers it)
+    const hidden = !this.spec.virtual && view.virtual && view.lift ? this._hidden(g) : NONE;
+    if (this.spec.virtual || !view.showsReal(g.points)) {
+      // (on a real table whose top the flyover draws, `view.tops`, the track lies on the bare board, as in the lab:
+      // by the table under the track's middle)
+      const bed = this.spec.virtual || !this._onTop(view, g);
+      if (hidden.length) {
+        for (const part of hidden.open) this._drawTrack(view, part, 4, bed);
+        for (const part of hidden) this._drawTrack(view, part, UNDER_ORDER, false); // (under a bridge: the bare deck)
+      } else this._drawTrack(view, g, 4, bed);
+    } else for (const part of hidden) this._drawTrack(view, part, UNDER_ORDER, false);
     // View → Track systems: the track coloured by one of its systems, and where it changes
     const shown = this.world.settings.trackSystems;
     if (shown === COMPATIBILITY) drawCompatibilityBand(view, this, this.world.compatibilityTrain?.consist);
@@ -150,23 +170,81 @@ export class Track extends LayoutObject {
     return out;
   }
 
-  /** The real track, for a virtual camera: ballast bed, sleepers (when large enough on screen), rails. */
+  /** Does its middle lie on a table whose top the view's camera draws itself (`view.tops`)? */
+  _onTop(view, g) {
+    if (!view.tops?.size) return false;
+    const [x, y] = polylineAt(g.points, g.total / 2, g.lengths).point;
+    for (const o of view.tops) if (o.covers(x, y) && o.inOutline(x, y) !== false) return true;
+    return false;
+  }
+
+  /** The height each sleeper lies at under a lift (the ground's, or the track's own under a bridge), cached with the geometry and the lift; null without one. */
+  _sleeperHeights(g, lift) {
+    if (!lift) return null;
+    if (g.sleeperZ?.of === lift) return g.sleeperZ.z;
+    const quads = this._sleepers(g), z = new Float32Array(quads.length);
+    for (let i = 0; i < quads.length; i++) {
+      const q = quads[i];
+      z[i] = lift((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2) || 0;
+    }
+    g.sleeperZ = { of: lift, z };
+    return z;
+  }
+
+  /**
+   * The heights of its points under a lift (the ground's, or the track's own under a bridge), cached with the
+   * geometry and the lift, and what is drawn along it at them: `line(pts)`, a line beside it ([x, y] for each of
+   * its points) as [x, y, z]; `ribbon(pts, width)`, the outline of a ribbon along such a line. Both sides of the
+   * track lie at the height under its middle (a rail beside a deck's edge does not drop off it).
+   */
+  _solid(g, lift) {
+    if (g.solid?.of === lift) return g.solid;
+    const z = g.points.map((p) => lift(p[0], p[1]) || 0);
+    const line = (pts) => pts.map((p, i) => [p[0], p[1], z[i]]);
+    const ribbon = (pts, width) => {
+      const l = offsetLine(pts, width / 2), r = offsetLine(pts, -width / 2);
+      return line(l).concat(line(r).reverse());
+    };
+    g.solid = { of: lift, z, line, ribbon };
+    return g.solid;
+  }
+
+  /**
+   * The real track, for a virtual camera: ballast bed, sleepers (when large enough on screen), rails. Without a
+   * bed (on a real table's bare board): from afar the sleepers as one dark band.
+   */
   _drawTrack(view, g, order = 4, bed = true) {
+    // on heights (a table's relief): every point of the track at the height under it, remembered ({@link Track#_solid})
+    const solid = view.lift ? this._solid(g, view.lift) : null;
+    const ribbon = (line, width, style) => {
+      if (!(solid && view.shape(solid.ribbon(line, width), true, style))) view.ribbon(line, width, style);
+    };
     // (a real table's track lies on the bare board: under its bridge no ballast either)
-    if (bed) view.ribbon(g.points, view.m(BED.width_m), { fill: BED.color, order, snow: 1 });
+    if (bed) ribbon(g.points, view.m(BED.width_m), { fill: BED.color, order, snow: 1 });
     const mid = polylineAt(g.points, g.total / 2, g.lengths).point;
     const k = view.pxPerMM(mid[0], mid[1], 0);
-    if (k * view.m(SLEEPER.spacing_m) >= 2.5 * view.px) {
-      const quads = this._sleepers(g), lift = view.lift;
+    const sleepers = k * view.m(SLEEPER.spacing_m) >= 2.5 * view.px;
+    // (from afar, without ballast: the sleepers as one dark band, as a track looks on the board)
+    if (!bed && !sleepers) ribbon(g.points, view.m(SLEEPER.length_m), { fill: rgba(SLEEPER.band, 0.5), order, snow: 1 });
+    if (sleepers) {
+      // (at the heights the track is drawn at, each sleeper at the height under its middle, remembered: the view's
+      // lift is another by the time this is drawn)
+      const quads = this._sleepers(g), zs = this._sleeperHeights(g, view.lift);
       view.ground(order + 1, (ctx) => {
         ctx.beginPath();
-        // (at the heights the track is drawn at: the view's lift is another by the time this is drawn)
-        view.withLift(lift, () => {
-          for (const quad of quads) {
-            const img = view.projectAll(quad);
-            if (!img) continue;
+        view.withLift(null, () => {
+          for (let i = 0; i < quads.length; i++) {
+            const quad = quads[i], z = zs ? zs[i] : 0;
+            const img = [];
+            for (const q of quad) {
+              const p = view.project(q[0], q[1], z);
+              if (!p) break;
+              img.push(p);
+            }
+            // (a sleeper all of whose corners lie off the image on one side is left out)
+            if (img.length < 4 || view.offImage(img)) continue;
             // no closePath(): fill() closes each sleeper itself (see fillPolygons in road.js)
-            img.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+            img.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
           }
         });
         ctx.fillStyle = view.dim(view.tone(bed ? SLEEPER.color : SLEEPER.bare));
@@ -175,10 +253,13 @@ export class Track extends LayoutObject {
     }
     // the rail heads as ribbons (right in perspective, also with the camera close to one end of
     // the track) and a hairline on them, so that they never vanish in the distance
+    // (on the bare board the rails shine over the dark sleepers)
+    const steel = bed ? RAIL.color : RAIL.bare;
     for (const side of [1, -1]) {
       const rail = offsetLine(g.points, (side * view.m(RAIL.gauge_m)) / 2);
-      view.ribbon(rail, view.m(RAIL.head_m * 1.6), { fill: RAIL.color, order: order + 2 });
-      view.line(rail, { stroke: RAIL.color, width: 0.8, order: order + 2 });
+      ribbon(rail, view.m(RAIL.head_m * 1.6), { fill: steel, order: order + 2 });
+      const hair = { stroke: steel, width: 0.8, order: order + 2 };
+      if (!(solid && view.shape(solid.line(rail), false, hair))) view.line(rail, hair);
     }
   }
 }

@@ -118,6 +118,11 @@ export class View {
      * flyover's orthophoto): there the real lab is visible as in the camera view, see `showsReal`.
      */
     this.groundPhoto = null;
+    /**
+     * The table modules whose tops the virtual camera draws itself, on their reliefs up to their rims (the
+     * flyover without the table's photo, app/flyover.js): they do not draw their tops again. A Set, or null.
+     */
+    this.tops = null;
     /** Rectangles of labels drawn so far (labels avoid overlapping each other). */
     this.placed = [];
     /** Set by `withClip`: the clip of the drawings queued meanwhile, or null. */
@@ -428,6 +433,33 @@ export class View {
     const draw = plain((ctx) => this._path(ctx, pts, true, style), !style.dash);
     if (style.layer === "overlay") this.overlay(draw, style.order ?? 0);
     else this.ground(style.order ?? 0, draw);
+  }
+
+  /**
+   * A polygon or a polyline in space, each point with its own height ([x, y, z] mm, as given: not lifted), in the
+   * ground layer: for what knows its heights already (a track's rails along a relief; no height is looked up
+   * while it is drawn). False, and nothing drawn, when a point of it lies behind the camera: the caller then
+   * draws it the other way ({@link View#polygon}, {@link View#line}, which cut it off there).
+   * @param {number[][]} points [x, y, z]
+   * @param {boolean} closed a polygon (filled), else a line
+   * @param {object} [style] as for {@link View#polygon}
+   */
+  shape(points, closed, style = {}) {
+    const before = this.lift;
+    this.lift = null;
+    const pts = [];
+    for (const p of points) {
+      const q = this.depth(p[0], p[1], p[2]) >= NEAR_MM ? this.project(p[0], p[1], p[2]) : null;
+      if (!q) {
+        this.lift = before;
+        return false;
+      }
+      pts.push(q);
+    }
+    this.lift = before;
+    if (this.offImage(pts, this._margin(style))) return true;
+    this.ground(style.order ?? 0, plain((ctx) => this._path(ctx, pts, closed, style), !style.dash));
+    return true;
   }
 
   /**

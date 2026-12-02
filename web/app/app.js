@@ -139,7 +139,7 @@ export class App {
     this.feed = null;
     this.feedUrl = params.get("feed") || storage.get("arail.feedUrl", "ws://localhost:8765/feed");
     this.activeTab = "overview";
-    this.display = { markers: false, opacity: 1, gridInCamera: false, flyMarkers: true, ...storage.get("arail.display", {}) };
+    this.display = { markers: false, opacity: 1, gridInCamera: false, flyMarkers: true, flyPhoto: true, ...storage.get("arail.display", {}) };
     /** "camera": the camera image (or photo, video) with AR; "flyover": the virtual camera (see flyover.js). */
     this.mode = "camera";
     /** The app's modules that are on, per layout (see _appModulesKey); also kept in the browser. */

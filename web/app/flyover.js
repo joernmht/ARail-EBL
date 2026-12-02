@@ -6,7 +6,7 @@
 // Navigation: mouse, touch, keyboard and on-screen buttons. In Build the editor works as in the
 // camera view, and placed or dragged things snap to the grid.
 import {
-  CD, CD_LIGHT, FONT, OVERLAY, PITCH_MAX, Camera, FlyCamera, SimpleView, View, applyH, defaultTableBounds, drawTable, gridLines, hasPhysicalTable, inv3, orthoOf, rgba, surfacePoint, toRad,
+  CD, CD_LIGHT, FONT, OVERLAY, PITCH_MAX, TABLE_SURFACES, Camera, FlyCamera, SimpleView, View, applyH, defaultTableBounds, drawTable, gridLines, hasPhysicalTable, inv3, orthoOf, rgba, segmentInRect, surfacePoint, toRad,
 } from "../arail/index.js";
 import { $, pageLayout, pulse, reducedMotion, stageMaxHeight, storage, toast } from "./ui.js";
 import { tr } from "./i18n.js";
@@ -753,7 +753,8 @@ export class Flyover {
     view.placed.push(...app.hudRects); // the labels keep clear of the HUD
     const table = this._defaultTable(); // table modules draw themselves (world.draw)
     if (table) drawTable(view, table, { surface: "grey" });
-    if (!simple) this._drawOrtho(view, night);
+    // the real table: its photo, or (Settings → View, or while there is no photo) drawn: its top on its relief
+    if (!simple && !(app.display.flyPhoto !== false && this._drawOrtho(view, night))) this._drawTops(view, night);
     drawGrid(view, this._gridBounds(), world.layout.grid.size_mm);
     // the stickers lie on the table: on a raised or sunk module at its level, as the photo
     if (app.display.flyMarkers !== false) this._drawMarkers(view, world.elevation?.sync?.().groundLift ?? null);
@@ -873,7 +874,7 @@ export class Flyover {
   /** The orthophoto of the table, in perspective, as a mesh of small affine pieces. */
   _drawOrtho(view, night) {
     const o = orthoOf(this.app.world.layout), entry = this.orthophoto();
-    if (!entry) return;
+    if (!entry) return false;
     const b = o.bounds_mm;
     view.groundPhoto = b;
     // Drawn into a canvas of its own and kept while the camera stands still: roughly (three
@@ -906,6 +907,48 @@ export class Flyover {
       // as the view darkens the camera image at night
       view.polygon([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], { fill: `rgba(0,10,39,${(0.62 * Math.min(1, night)).toFixed(3)})`, emissive: true, order: -89 });
     }
+    return true;
+  }
+
+  /**
+   * The real table drawn instead of photographed: the top of every table module with a relief and a rim, in its
+   * surface's colour, on the relief's heights, cut along the decks' edges and the rim, with the edges' sides
+   * (wood, arcades) as under the photo ({@link drawTableTop}). The tracks, platforms and signals on it draw
+   * themselves (no photo shows them: View#showsReal). Flat pieces worked out once (Tabletop#topMesh), no
+   * picture: drawn exactly while the camera moves, too.
+   */
+  _drawTops(view, night) {
+    const el = this.app.world.elevation?.sync?.() ?? null;
+    const tops = (el?.reliefs || []).filter((o) => o.topMesh());
+    if (!tops.length) return;
+    view.tops = new Set(tops);
+    const c = this.app.canvas, w = this.app.world;
+    // (at night darker, as the table's photo: only what is drawn of the table, not the blank space round it)
+    const dark = night > 0.01 ? Math.round(0.62 * Math.min(1, night) * 50) / 50 : 0;
+    const key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${w.objectsVersion}/${w.map.version}/${w.scale}|${view.px}|${dark}`;
+    const cache = (this._tops ||= { canvas: document.createElement("canvas"), key: null });
+    if (cache.key !== key) {
+      if (cache.canvas.width !== c.width || cache.canvas.height !== c.height) {
+        cache.canvas.width = c.width;
+        cache.canvas.height = c.height;
+      }
+      const g = cache.canvas.getContext("2d");
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, c.width, c.height);
+      for (const o of tops) drawTableTop(g, view, o.topMesh(), (TABLE_SURFACES[o.spec.surface] || TABLE_SURFACES.grey).top);
+      if (dark) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = "source-atop";
+        g.fillStyle = `rgba(0,10,39,${dark})`;
+        g.fillRect(0, 0, c.width, c.height);
+        g.globalCompositeOperation = "source-over";
+      }
+      cache.key = key;
+    }
+    view.ground(-90, (ctx) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(cache.canvas, 0, 0);
+    });
   }
 
   /** The marker stickers: black squares on white paper, with their IDs. */
@@ -1058,30 +1101,6 @@ const SIDE = { wood: [18, 100, 108], cut: [9, 70, 77], brick: [13, 84, 93], dark
 const ARCH = { every: 130, pier: 24, crown: 9, least: 28 };
 
 /**
- * The part of a segment a → b inside a rectangle: [t0, t1] along it, or null (Liang–Barsky).
- * @param {number[]} a @param {number[]} b
- */
-export function segmentInRect(a, b, xa, ya, xb, yb) {
-  let t0 = 0, t1 = 1;
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  for (const [p, q] of [[-dx, a[0] - xa], [dx, xb - a[0]], [-dy, a[1] - ya], [dy, yb - a[1]]]) {
-    if (p === 0) {
-      if (q < 0) return null;
-      continue;
-    }
-    const r = q / p;
-    if (p < 0) {
-      if (r > t1) return null;
-      if (r > t0) t0 = r;
-    } else {
-      if (r < t0) return null;
-      if (r < t1) t1 = r;
-    }
-  }
-  return t1 > t0 ? [t0, t1] : null;
-}
-
-/**
  * Draw the side of a piece of a table's edge (Tabletop#reliefWalls: {a, b, zt, zb, s, arcades, bridge}; the upper
  * deck on its left): from the height above down to the height below (the rim: SIDE.rim_mm below the top or the
  * track level; a bridge: the board's thickness, open below), where it faces the camera, as a board, or as
@@ -1166,6 +1185,111 @@ function drawSide(ctx, view, g, screen, rough = false) {
   ctx.strokeStyle = typeof view.dim === "function" ? view.dim(rgba(SIDE.cut)) : rgba(SIDE.cut);
   ctx.lineWidth = 1.25 * px;
   ctx.stroke();
+}
+
+/**
+ * Draw a table's top in one colour from its flat pieces (Tabletop#topMesh: a tree of rectangles of the layout, a
+ * piece of the top in each leaf, at a deck's edge or the rim cut along it, with the edge's pieces): from the far
+ * ones to the near ones, so that a deck hides what lies behind its edge, each edge's side (wood, arcades:
+ * {@link drawSide}) after the two decks' parts beside it. What lies off the image is left out.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {View} view
+ * @param {object} mesh the tree's root ({x0, y0, x1, y1, z0, z1, kids} or a leaf {low, up, walls})
+ * @param {string} colour of the top
+ */
+export function drawTableTop(ctx, view, mesh, colour) {
+  if (!mesh) return;
+  const W = ctx.canvas.width, H = ctx.canvas.height, NEAR = 2;
+  const screen = (x, y, h) => (view.depth(x, y, h) > NEAR ? view.project(x, y, h) : null);
+  ctx.save();
+  // the pieces gathered into one path, filled (and stroked a pixel wide: no seams) before an edge's side is drawn
+  let path = false;
+  const flush = () => {
+    if (!path) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = ctx.strokeStyle = colour;
+    ctx.lineWidth = 1;
+    ctx.lineJoin = "round";
+    ctx.fill();
+    ctx.stroke();
+    path = false;
+  };
+  const add = (poly) => {
+    // (cut off where it passes behind the camera: Sutherland-Hodgman against the near plane)
+    let pts = poly;
+    const d = poly.map((p) => view.depth(p[0], p[1], p[2]));
+    if (d.some((v) => v <= NEAR)) {
+      const cut = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], da = d[i], db = d[(i + 1) % poly.length];
+        if (da > NEAR) cut.push(a);
+        if (da > NEAR !== db > NEAR) {
+          const t = (NEAR + 1e-3 - da) / (db - da);
+          cut.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+        }
+      }
+      if (cut.length < 3) return;
+      pts = cut;
+    }
+    if (!path) ctx.beginPath();
+    path = true;
+    let first = true;
+    for (const q of pts) {
+      const p = view.project(q[0], q[1], q[2]);
+      if (!p) continue;
+      if (first) ctx.moveTo(p[0], p[1]);
+      else ctx.lineTo(p[0], p[1]);
+      first = false;
+    }
+    ctx.closePath();
+  };
+  /** Is all of a node's box off the image on one side? (Not when it reaches behind the camera.) */
+  const off = (n) => {
+    let xa = Infinity, xb = -Infinity, ya = Infinity, yb = -Infinity;
+    for (const z of [n.z0, n.z1]) {
+      for (const [x, y] of [[n.x0, n.y0], [n.x1, n.y0], [n.x1, n.y1], [n.x0, n.y1]]) {
+        const p = screen(x, y, z);
+        if (!p) return false;
+        if (p[0] < xa) xa = p[0];
+        if (p[0] > xb) xb = p[0];
+        if (p[1] < ya) ya = p[1];
+        if (p[1] > yb) yb = p[1];
+      }
+    }
+    return xb < 0 || xa > W || yb < 0 || ya > H;
+  };
+  // where the camera stands over the layout: [x, y, z] with camera coordinates 0 (x a1 + y a2 + z n = −a3)
+  const { a1, a2, a3, n: up } = view.pose;
+  const det3 = (a, b, c) => a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+  const D = det3(a1, a2, up), back = a3.map((v) => -v);
+  const eye = Math.abs(D) > 1e-12 ? [det3(back, a2, up) / D, det3(a1, back, up) / D] : null;
+  // how far a rectangle lies from the camera's foot (0: the camera stands over it). The rectangles a node is cut
+  // into are drawn in that order, the furthest first: what stands in one of them (the camera above it all) can
+  // only hide what lies in one further from the camera's foot
+  const far = (n) => {
+    if (!eye) return view.depth((n.x0 + n.x1) / 2, (n.y0 + n.y1) / 2, (n.z0 + n.z1) / 2);
+    const dx = Math.max(n.x0 - eye[0], 0, eye[0] - n.x1), dy = Math.max(n.y0 - eye[1], 0, eye[1] - n.y1);
+    return dx * dx + dy * dy;
+  };
+  const visit = (n) => {
+    if (n.kids) {
+      if (off(n)) return;
+      const kids = n.kids.map((k) => [far(k), k]).sort((a, b) => b[0] - a[0]);
+      for (const k of kids) visit(k[1]);
+      return;
+    }
+    if (!n.walls) return add(n.up);
+    // at an edge: the two decks' parts, then the edge's side and its line
+    if (n.low) add(n.low);
+    if (n.up) add(n.up);
+    flush();
+    for (const g of n.walls) drawSide(ctx, view, g, screen);
+  };
+  view.withLift(null, () => {
+    visit(mesh);
+    flush();
+  });
+  ctx.restore();
 }
 
 /**
@@ -1481,3 +1605,5 @@ export function mipmaps(img) {
   }
   return out;
 }
+
+export { segmentInRect };
