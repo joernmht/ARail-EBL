@@ -1,0 +1,38 @@
+{
+  "about": "From above, close: the town at the curve, its houses, the viaduct and the level crossing. Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        -1250,
+        150
+      ],
+      [
+        -1200,
+        150
+      ]
+    ],
+    "distance": [
+      1500,
+      1380
+    ],
+    "yaw_deg": [
+      60,
+      66
+    ],
+    "pitch_deg": [
+      32,
+      30
+    ]
+  },
+  "frames": 110,
+  "out": "build/video/above-curve"
+}

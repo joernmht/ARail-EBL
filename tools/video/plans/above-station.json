@@ -1,0 +1,38 @@
+{
+  "about": "From above, close: Bf Neustadt, its station building and platforms, trains coming and going. Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 2,
+  "eval": "for (const s of app.world.simulations) if (s.constructor.type === 'passengers') { Object.assign(s.config, { base_rate: 1.1, max_per_area: 200 }); s._othersFromTown = () => null; } app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        2930,
+        150
+      ],
+      [
+        3000,
+        150
+      ]
+    ],
+    "distance": [
+      950,
+      860
+    ],
+    "yaw_deg": [
+      112,
+      104
+    ],
+    "pitch_deg": [
+      30,
+      27
+    ]
+  },
+  "frames": 110,
+  "out": "build/video/above-station"
+}

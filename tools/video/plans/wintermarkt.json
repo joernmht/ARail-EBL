@@ -1,0 +1,24 @@
+{
+  "about": "The Wintermarkt on Bf Neustadt's Bahnhofsplatz at dusk (the scenario Evening at the Wintermarkt: 6 December, snow; the clock at 16:10), from a camera that does not move: in the lane between the two rows of stalls, a little above the heads, looking east past Langos and Handbrot to the Christmas tree. Only the fly values of one camera: no push, no pan. What moves is the crowd; also the snow, the lights of the tree, and far behind the ferris wheel's gondolas at the picture's top edge. Without the photo of the table.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.world.scenarios.play('wintermarkt-evening'); app.flyover.orthophoto = () => null;",
+  "setup": "app.world.clock.minutes = 970;",
+  "fly": {
+    "target": [
+      2953,
+      -372
+    ],
+    "distance": 256,
+    "yaw_deg": 0,
+    "pitch_deg": 9
+  },
+  "frames": 360,
+  "out": "build/video/wintermarkt"
+}

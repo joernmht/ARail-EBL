@@ -1,21 +1,25 @@
 {
-  "about": "A template for a short video after docs/short-videos.md (about 25 s): the real lab, the turn (But what if\u2026), one idea in a few views of ARail, the question on the town in the chair's blue. Copy it, change the parts and the lines, build it with sh tools/video/story.sh.",
-  "size": [1280, 720],
+  "about": "A template for a short video after docs/short-videos.md (about 35 s): the real lab, the turn (But what if…), one idea in two lines, the question in the chair's blue; every line with exactly two views of different perspectives (view). Copy it, change the parts and the lines, build it with sh tools/video/story.sh.",
+  "size": [
+    1920,
+    1080
+  ],
   "fps": 30,
   "cps": 20,
   "overlay": "build/video/story-template-text",
   "parts": [
-    {"name": "real-lab", "clip": "examples/media/ebl-station-trains.mp4", "count": 95, "crop": [[0, 0, 1920, 1080], [120, 68, 1800, 1013]],
-      "say": [{"text": "A real lab is awesome.", "at": 0.3, "row": 1}] },
-    {"name": "town-curve", "frames": "build/video/town", "first": 20, "count": 150, "crop": [[0, 320, 720, 725], [40, 342, 680, 702]], "fade": 12,
-      "bare": {"clip": "examples/media/ebl-curve-trains.mp4", "start": 20, "fade": [60, 85]},
-      "say": [{"text": "But what if…", "at": 0.4, "row": 2}, {"text": "…there is a container terminal?", "at": 2.2}] },
-    {"name": "terminal-container-train", "frames": "build/video/terminal-photo", "first": 60, "count": 105, "crop": [[0, 0, 1600, 900], [160, 90, 1440, 810]], "fade": 12 },
-    {"name": "terminal-wide", "frames": "build/video/photos/141012", "count": 90, "crop": [[0, 300, 1205, 978], [60, 360, 1145, 970]], "fade": 12 },
-    {"name": "terminal-crane-truck", "frames": "build/video/terminal-truck", "first": 122, "count": 100, "crop": [[0, 0, 1280, 720], [200, 60, 1160, 600]], "fade": 12,
-      "say": [{"text": "…and the crane loads your real truck?", "at": 0.3}] },
-    {"name": "city-blue", "frames": "build/video/city-wide", "count": 210, "crop": [[0, 129, 1210, 809], [60, 163, 1150, 776]], "fade": 20, "tint": ["#000a2e", "#6f9fcf"],
-      "say": [{"text": "What if it is customizable overnight?", "at": 0.6, "row": 1}, {"text": "Would you still plan a terminal on paper?", "at": 2.8, "style": "accent"}] }
+    {"name": "real-lab", "view": "phone", "clip": "build/video/clips/station-trains.mp4", "count": 80, "crop": [[0, 0.11, 0.78, 0.89], [0.03, 0.125, 0.78, 0.875]], "say": [{"text": "A real lab is awesome.", "at": 0.3, "row": 1}]},
+    {"name": "real-lab-tracks", "view": "phone-ground", "clip": "build/video/clips/track-level.mp4", "first": 14, "count": 80, "crop": [[0, 0, 1, 1], [0.04, 0.04, 0.96, 0.96]], "fade": 12},
+    {"name": "town-curve", "view": "phone", "frames": "build/video/town", "first": 20, "count": 130, "crop": [[0, 0.25, 1, 0.5664], [0.0556, 0.2672, 0.9444, 0.5484]], "fade": 12, "bare": {"clip": "build/video/clips/curve-trains.mp4", "start": 20, "fade": [50, 75]}, "say": [{"text": "But what if…", "at": 0.4, "row": 2}]},
+    {"name": "town-above", "view": "above", "frames": "build/video/above-curve", "count": 75, "crop": [0, 0, 1, 1], "fade": 12},
+    {"name": "terminal-container-train", "view": "phone", "frames": "build/video/terminal-photo", "first": 60, "count": 85, "crop": [[0, 0, 1, 0.6667], [0.1, 0.0667, 0.9, 0.6]], "fade": 12, "say": [{"text": "…there is a container terminal?", "at": 0.3}]},
+    {"name": "terminal-above", "view": "above", "frames": "build/video/above-terminal", "first": 20, "count": 80, "crop": [0, 0, 1, 1], "fade": 12},
+    {"name": "terminal-crane-truck", "view": "phone", "frames": "build/video/terminal-truck", "first": 122, "count": 95, "crop": [[0, 0, 1, 0.6667], [0.1563, 0.0556, 0.9063, 0.5556]], "fade": 12, "say": [{"text": "…and the crane loads your real truck?", "at": 0.3}]},
+    {"name": "terminal-ground", "view": "ground", "frames": "build/video/ground-crane", "first": 20, "count": 80, "crop": [0, 0, 1, 1], "fade": 12},
+    {"name": "end-yard", "view": "phone", "frames": "build/video/photos/141012", "count": 80, "crop": [[0, 0.125, 1, 0.4075], [0.0498, 0.15, 0.9502, 0.4042]], "fade": 20, "tint": ["#000a2e", "#6f9fcf"], "say": [{"text": "What if it is customizable overnight?", "at": 0.5, "row": 1}]},
+    {"name": "end-night", "view": "above", "frames": "build/video/above-night", "first": 20, "count": 75, "crop": [0, 0, 1, 1], "fade": 12, "tint": ["#000a2e", "#6f9fcf"]},
+    {"name": "end-square", "view": "ground", "frames": "build/video/ground-square", "first": 20, "count": 75, "crop": [0, 0, 1, 1], "fade": 12, "tint": ["#000a2e", "#6f9fcf"], "say": [{"text": "Would you still plan a terminal on paper?", "at": 0.3, "row": 3, "style": "accent"}]},
+    {"name": "city-blue", "view": "above", "frames": "build/video/city-wide", "count": 150, "crop": [0, 0, 1, 1], "fade": 12, "tint": ["#000a2e", "#6f9fcf"]}
   ],
   "out": "build/video/story-template.mp4",
   "crf": 26

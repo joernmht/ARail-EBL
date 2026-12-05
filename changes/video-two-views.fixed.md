@@ -1,0 +1,1 @@
+- **A video's sound mix ends** (`tools/arail_tools/compose.py`): the mix was padded with silence by a filter that newer ffmpeg (7) never finished; it is now mixed with silence of the video's length.

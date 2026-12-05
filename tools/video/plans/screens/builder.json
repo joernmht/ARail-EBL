@@ -1,0 +1,14 @@
+{
+  "about": "The layout builder with Bf Neustadt's town on its plan: the cursor zooms in and picks a house, whose settings open beside the plan.",
+  "scale": 1.5,
+  "out": "build/video/builder",
+  "steps": [
+    { "goto": "builder/?layout=../layouts/ebl-neustadt.json", "wait": 4000 },
+    { "record": true, "wait": 500 },
+    { "move": [520, 380], "ms": 600, "wait": 200 },
+    { "click": "[data-plan=\"zoom-in\"]", "ms": 600, "wait": 500 },
+    { "click": "[data-plan=\"zoom-in\"]", "ms": 150, "wait": 600 },
+    { "click": [470, 400], "ms": 700, "wait": 1200 },
+    { "click": [600, 330], "ms": 600, "wait": 5000 }
+  ]
+}

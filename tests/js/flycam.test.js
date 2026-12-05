@@ -466,3 +466,15 @@ test("trains of the control system are drawn as solid trains in the flyover", ()
   assert.ok(train({}, "none") >= 3, "also when hidden over the camera image");
   assert.equal(train({ virtual: false }, "none"), 0);
 });
+
+test("fly camera: a camera of its own can look lower than the app's flyover (minPitch)", () => {
+  const cam = new FlyCamera({ pitch: toRad(3) });
+  close(cam.pitch, PITCH_MIN, 1e-12); // the app's limit, unless told otherwise
+  const low = new FlyCamera({ pitch: toRad(3), minPitch: toRad(1), distance: 400 });
+  close(low.pitch, toRad(3), 1e-12);
+  close(low.basis().eye[2], 400 * Math.sin(toRad(3)), 1e-9); // the eye's height over the table (mm)
+  close(low.set({ pitch: 0 }).pitch, toRad(1), 1e-12);
+  close(low.clone().set({ pitch: toRad(2) }).pitch, toRad(2), 1e-12); // a copy keeps the limit
+  cam.minPitch = toRad(2); // set later, as the video render does
+  close(cam.set({ pitch: toRad(2.5) }).pitch, toRad(2.5), 1e-12);
+});

@@ -21,7 +21,8 @@ video, ``clip`` in place of ``frames``)::
 - ``first``: the shot starts at this frame of its directory or clip (default 0); ``count`` frames are
   used;
 - ``crop``: the box (x0, y0, x1, y1, px of the frames) scaled to ``size``, or [from, to]: the box
-  moves from one to the other over the shot (eased);
+  moves from one to the other over the shot (eased); with all its numbers from 0 to 1 it is in shares of
+  the frame's width and height ([0, 0.125, 1, 0.875]), so it fits frames of any size;
 - ``fade``: frames over which the shot fades in from the one before (the two overlap);
 - ``bare``: the picture without the augmentation (``image``, or ``clip`` from ``start``) pasted over
   the frame's top left (around it the frame, or the colour ``fill``); the shot fades in over it in
@@ -34,12 +35,19 @@ video, ``clip`` in place of ``frames``)::
 - ``sounds``: sounds of the shot, [{"file", "at" (s into the shot), "dur" (s), "from" (s into the
   file), "gain" (dB), "fade" (s in and out)}], mixed into the video's sound track; ``typing`` of the
   plan ({"file", "gain"}) sounds under each line while it is typed (``cps`` characters a second);
-- ``loop``: the last frames fade into the first, so the video loops without a seam.
+- ``loop``: the last frames fade into the first, so the video loops without a seam;
+- ``view``: the shot's perspective, one of ``VIEWS``: where its camera is and what kind it is. A plan with
+  lines needs it on every shot, for the rule of two views (below).
+
+**Two views a line.** A line (``say``) is shown over the shot it is typed in and the shots after it, up to the
+next shot with a line. Every line gets exactly two shots, and the two are different perspectives (``view``):
+never one view, never three, never two of the same. ``--check`` refuses a plan that breaks the rule.
 
 ``--shots DIR`` writes each shot as a video of its own (``01-town.mp4`` …: its crop, its bare picture
 and tint, no lines, no sound, no fades into the shots beside it), to combine them again later.
 
-``--check`` only checks the plan, before anything is rendered: every shot within the frames its plan in
+``--check`` only checks the plan, before anything is rendered: every line with exactly two shots of different
+perspectives, every shot within the frames its plan in
 ``tools/video/plans`` renders (``first`` + ``count``; a screen recording at the least its steps' times), no
 shot's frames rendered by two plans, every clip long enough (``tools/video/page-videos.sh`` runs it first, so a
 shot too long fails at once, not after an hour of rendering).
@@ -155,6 +163,10 @@ class Part:
             if img is None:
                 raise OSError(f"cannot read {self._path(self.first)}")
             h, w = img.shape[:2]
+        # a crop in shares of the frame (all of its numbers 0 to 1) fits frames of any size: the shot of a
+        # photo's full-size copy and of its small one
+        if all(0 <= v <= 1 for b in self.box for v in b):
+            self.box = tuple([b[0] * w, b[1] * h, b[2] * w, b[3] * h] for b in self.box)
         # a crop outside the frames would smear their edges: refused when the plan is read, before
         # anything is written
         for x0, y0, x1, y1 in self.box:
@@ -234,6 +246,59 @@ class Part:
                 img = blend(self._bare(k, img), img, t)
         out = crop(img, box, self.size)
         return tint(out, *self.tint) if self.tint else out
+
+
+# the perspectives a shot can have (its `view`): where the camera is and what kind it is. Whether ARail is
+# drawn into a phone's picture is not a perspective: the lab filmed and the same picture in ARail are one.
+VIEWS = {
+    "phone": "the phone over the table: the lab filmed or photographed from standing height, with or without ARail",
+    "phone-ground": "the phone down at the tracks: the lab filmed from the height of its trains",
+    "above": "the flyover from above: the virtual camera looking down on the town",
+    "ground": "the flyover from the ground: the virtual camera at the eye height of the model's people or lower",
+    "page": "a page of the site, recorded as it is used",
+}
+VIEWS_A_LINE = 2
+
+
+def lines(plan: dict) -> list[dict]:
+    """The lines of a plan with their shots: [{"text", "shots": [(name, view)]}]. A line is shown over the
+    shot it is typed in and the shots after it, up to the next shot with a line; a shot with two lines is
+    the only shot of the first of them."""
+    out = []
+    for k, spec in enumerate(plan.get("parts", [])):
+        shot = (spec.get("name") or spec.get("frames") or spec.get("clip") or f"part {k + 1}", spec.get("view"))
+        says = spec.get("say", [])
+        if not says and out:
+            out[-1]["shots"].append(shot)
+        for s in says:
+            out.append({"text": s["text"], "shots": [shot]})
+    return out
+
+
+def check_views(plan: dict) -> list[str]:
+    """The rule of two views: every line of the plan has exactly two shots, and the two are different
+    perspectives (`view`, one of VIEWS). Returns the problems, one line each (none: fine; a plan without
+    lines has none)."""
+    found = lines(plan)
+    if not found:
+        return []
+    problems = []
+    for k, spec in enumerate(plan.get("parts", [])):
+        name = spec.get("name") or spec.get("frames") or spec.get("clip") or f"part {k + 1}"
+        view = spec.get("view")
+        if view is None:
+            problems.append(f"{name}: no `view` (its perspective: {', '.join(VIEWS)})")
+        elif view not in VIEWS:
+            problems.append(f'{name}: `view` is "{view}", not one of {", ".join(VIEWS)}')
+    for line in found:
+        shots = line["shots"]
+        names = ", ".join(f"{name} ({view})" for name, view in shots)
+        if len(shots) != VIEWS_A_LINE:
+            n = f"{len(shots)} view{'' if len(shots) == 1 else 's'}"
+            problems.append(f"“{line['text']}” has {n} ({names}): every line gets exactly two")
+        elif shots[0][1] == shots[1][1] and shots[0][1] is not None:
+            problems.append(f"“{line['text']}” has two views of the same perspective ({names}): the two must differ")
+    return problems
 
 
 def schedule(plan: dict):
@@ -335,8 +400,13 @@ def soundtrack(plan: dict, out: str) -> int:
         chain += f",volume={sd.get('gain', 0)}dB,adelay={round(sd['at'] * 1000)}|{round(sd['at'] * 1000)}[s{k}]"
         graph.append(chain)
     mix = "".join(f"[s{k}]" for k in range(len(sounds)))
-    # padded with silence, then cut: the track as long as the video, however early its last sound ends
-    graph.append(f"{mix}amix=inputs={len(sounds)}:normalize=0,apad,atrim=0:{length},alimiter=limit=0.89[mix]")
+    # mixed with silence of the video's length, then cut: the track as long as the video, however early its
+    # last sound ends (apad, the usual way, never finishes or pads nothing with some builds of ffmpeg 7)
+    graph.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{length}[silence]")
+    graph.append(
+        f"{mix}[silence]amix=inputs={len(sounds) + 1}:normalize=0:duration=longest,"
+        f"atrim=0:{length},alimiter=limit=0.89[mix]"
+    )
     tmp = out + ".tmp.mp4"
     cmd += ["-filter_complex", ";".join(graph), "-map", "0:v", "-map", "[mix]", "-c:v", "copy"]
     cmd += ["-c:a", "aac", "-b:a", str(plan.get("audio_bitrate", "112k")), "-movflags", "+faststart", tmp]
@@ -481,8 +551,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--check",
         action="store_true",
-        help="only check, before anything is rendered, that every shot is within the frames its plan in "
-        "tools/video/plans renders",
+        help="only check, before anything is rendered, that every line has exactly two views of different "
+        "perspectives and every shot is within the frames its plan in tools/video/plans renders",
     )
     return ap
 
@@ -492,22 +562,24 @@ def main(argv=None) -> int:
     with open(args.plan, encoding="utf-8") as f:
         plan = json.load(f)
     if args.check:
-        problems = check_frames(plan)
+        problems = check_views(plan) + check_frames(plan)
         for p in problems:
             print(f"arail-compose: {args.plan}: {p}", file=sys.stderr)
         if problems:
             return 1
-        print(f"{args.plan}: every shot within the frames its plan renders")
+        n = len(lines(plan))
+        two = f"{n} lines with two views of different perspectives each; " if n else ""
+        print(f"{args.plan}: {two}every shot within the frames its plan renders")
         return 0
     if args.cues:
         try:
-            frames, lines = schedule(plan)[1], cues(plan)
+            frames, typed = schedule(plan)[1], cues(plan)
         except OSError as e:
             print(f"arail-compose: {e}", file=sys.stderr)
             return 1
         fps, cps = int(plan.get("fps", 30)), float(plan.get("cps", 20))
         with open(args.cues, "w", encoding="utf-8") as f:
-            json.dump({"size": plan["size"], "fps": fps, "cps": cps, "frames": frames, "cues": lines}, f, indent=1)
+            json.dump({"size": plan["size"], "fps": fps, "cps": cps, "frames": frames, "cues": typed}, f, indent=1)
         print(f"written {args.cues}")
         return 0
     if args.shots:
