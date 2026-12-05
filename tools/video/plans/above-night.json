@@ -1,0 +1,39 @@
+{
+  "about": "From above, close: the town at 22:30 from above the Markt: windows, lamps, the lights of trams and cars. Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.world.clock.minutes = 1350;app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        2400,
+        -700
+      ],
+      [
+        2500,
+        -650
+      ]
+    ],
+    "distance": [
+      1700,
+      1550
+    ],
+    "yaw_deg": [
+      70,
+      78
+    ],
+    "pitch_deg": [
+      30,
+      28
+    ]
+  },
+  "frames": 110,
+  "out": "build/video/above-night",
+  "each": "app.world.clock.minutes = 1350;"
+}

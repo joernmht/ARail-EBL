@@ -1,0 +1,39 @@
+{
+  "about": "From the ground, at the eye height of the model's people (the camera 20 mm over the table, looking almost level): Bahnhofstraße at 22:30, the lamps, the windows and the Wintermarkt lit. Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.world.clock.minutes = 1350;app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        3211.1,
+        -520.5
+      ],
+      [
+        3243.6,
+        -534.2
+      ]
+    ],
+    "distance": [
+      458.5,
+      458.5
+    ],
+    "yaw_deg": [
+      10,
+      8
+    ],
+    "pitch_deg": [
+      2.5,
+      2.5
+    ]
+  },
+  "frames": 110,
+  "out": "build/video/ground-night",
+  "each": "app.world.clock.minutes = 1350;"
+}

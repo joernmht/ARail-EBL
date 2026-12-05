@@ -173,7 +173,7 @@ export const TRACKING = [
     classes: [
       {
         name: "FlyCamera", file: "web/arail/core/flycam.js", kind: "class", role: "Orbit camera: state, projection, navigation.",
-        attributes: ["target: number[] — the point looked at (mm)", "distance: number — mm", "yaw: number — rad", "pitch: number — rad, 8° … 90° (plan view)", "fovY: number — rad"],
+        attributes: ["target: number[] — the point looked at (mm)", "distance: number — mm", "yaw: number — rad", "pitch: number — rad, 8° … 90° (plan view)", "minPitch: number — rad, the lowest pitch (8°; a video's camera at eye height sets it lower)", "fovY: number — rad"],
         operations: ["set(view) — target, distance, yaw, pitch, fovY", "homography(width, height) — {H, Hinv, focal, pose}", "static fromPose(pose, focal, height) — the orbit camera of a real camera's pose: the point in the middle of its view, its distance, direction, tilt and field of view (no roll); null when it does not look down", "groundPoint(u, v, width, height, maxRange, z) — on the layout plane or at height z", "orbit(dYaw, dPitch)", "pan(dx, dy, width, height, at)", "zoomAt(factor, px, py, width, height)", "fit(bounds, aspect, margin)"],
       },
       {

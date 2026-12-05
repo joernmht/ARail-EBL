@@ -8,6 +8,8 @@
 //
 // Plan keys:
 //   size        [width, height] of the browser window (default [1280, 720])
+//   scale       pixels of the picture per pixel of the window (default 1): 1.5 records the same page,
+//               laid out for 1280 x 720, at 1920 x 1080
 //   fps         frames per second of the output (default 30)
 //   out         directory for the frames (f0000.jpg …)
 //   steps       what to do, in order; the picture is recorded from the first `record` step on:
@@ -49,6 +51,7 @@ if (!process.argv[2]) {
 }
 const plan = JSON.parse(readFileSync(resolve(process.argv[2]), "utf8"));
 const [width, height] = plan.size || [1280, 720];
+const scale = Number(plan.scale) || 1;
 const fps = plan.fps || 30;
 const out = resolve(ROOT, plan.out);
 mkdirSync(out, { recursive: true });
@@ -75,7 +78,8 @@ const CURSOR = `(() => {
 })();`;
 
 const serve = (sub) => `${ORIGIN}/${sub.replace(/^\//, "")}`;
-const browser = await chromium.launch();
+// the screencast sends the window as it is drawn: the scale is the browser's own, not the page's
+const browser = await chromium.launch({ args: scale === 1 ? [] : [`--force-device-scale-factor=${scale}`] });
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
 page.on("pageerror", (e) => console.log("page error:", e.message));
 await page.route(`${ORIGIN}/**`, async (route) => {
@@ -123,7 +127,7 @@ for (const s of plan.steps) {
     await page.goto(serve(s.goto));
     await page.mouse.move(...mouse);
   } else if (s.record) {
-    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: width, maxHeight: height, everyNthFrame: 1 });
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: Math.round(width * scale), maxHeight: Math.round(height * scale), everyNthFrame: 1 });
     recording = true;
     started = Date.now() / 1000;
   } else if (s.move || s.hover) await glide(await target(s.move || s.hover), s.ms);

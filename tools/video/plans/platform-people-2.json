@@ -1,6 +1,10 @@
 {
-  "about": "Close-up in the flyover: travellers at the east end of the platforms of Bf Neustadt, a train boarding (for the video, without the photo of the table, which is coarse this close, and the stations get a fixed, higher rate of passengers than the town would send).",
+  "about": "Close-up in the flyover: travellers at the east end of the platforms of Bf Neustadt, a train boarding (for the video, without the photo of the table, which is coarse this close, and the stations get a fixed, higher rate of passengers than the town would send). Rendered at 1920 × 1080: the whole frame is the shot (the camera 0.725 times as far as for the 1210 × 938 frames, of which a 16:9 box was cut).",
   "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
   "warm_s": 35,
   "warm_speed": 10,
   "speed": 1,
@@ -16,8 +20,8 @@
       ]
     ],
     "distance": [
-      400,
-      370
+      290,
+      268
     ],
     "yaw_deg": [
       200,

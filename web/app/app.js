@@ -133,6 +133,9 @@ export class App {
     /** Where the picture lies on the canvas (canvas px): beside it, in full screen, its virtual surroundings (sizeCanvas). */
     this.pictureAt = { x: 0, y: 0 };
     this.procMax = 960;
+    /** The longest side (px) a picture is worked and drawn in: larger photos and clips are scaled down to it.
+     * A video render raises it (tools/video/render.mjs, `source_max`). */
+    this.sourceMax = { image: 1600, video: 1280 };
     this.frozen = false;
     this.fps = 0;
     this.clock = 0;
@@ -1263,7 +1266,7 @@ export class App {
     if (!this.flyover.active) this.crossfade();
     const old = this.source;
     if (old?.kind === "live" && kind !== "live") this.stopLive();
-    const s = Math.min(1, (kind === "image" ? 1600 : 1280) / Math.max(nw, nh));
+    const s = Math.min(1, (kind === "image" ? this.sourceMax.image : this.sourceMax.video) / Math.max(nw, nh));
     // registered: the layout is found in it, so that in full screen it fills the screen (fillsScreen): a
     // photo the app comes with (`known`: a photo of the tour with a digital layer, a layout's own photo) at
     // once, without a jump from one photo to the next, until its one look for markers finds none; any other

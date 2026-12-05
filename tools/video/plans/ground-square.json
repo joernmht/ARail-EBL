@@ -1,0 +1,38 @@
+{
+  "about": "From the ground, at the eye height of the model's people (the camera 20 mm over the table, looking almost level): the station square of Bf Neustadt at the bus station, a bus at its bay. Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        4230.5,
+        -289.2
+      ],
+      [
+        4265.0,
+        -296.7
+      ]
+    ],
+    "distance": [
+      382.1,
+      382.1
+    ],
+    "yaw_deg": [
+      30,
+      27
+    ],
+    "pitch_deg": [
+      3,
+      3
+    ]
+  },
+  "frames": 110,
+  "out": "build/video/ground-square"
+}

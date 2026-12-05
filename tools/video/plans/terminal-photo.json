@@ -1,6 +1,10 @@
 {
-  "about": "The hybrid terminal, first camera: the example's photo; the crane sets off to the real wagon.",
+  "about": "The hybrid terminal, first camera: the example's photo; the crane sets off to the real wagon. Over the photo's full-size copy (3840 px: the clip's frame 727, tools/video/originals.sh) where it is there; else over the copy in web/.",
   "page": "example=container-train",
+  "serve": {
+    "media/ebl-container-train.jpg": "build/video/originals/container-train.jpg"
+  },
+  "source_max": 3840,
   "frames": 180,
   "proc_max": 1600,
   "speed": 6,

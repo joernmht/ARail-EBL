@@ -1,0 +1,38 @@
+{
+  "about": "From the ground, at the eye height of the model's people (the camera 20 mm over the table, looking almost level): along platform 2 towards the station, for the end of the story (tinted there). Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        2919.8,
+        266.7
+      ],
+      [
+        2879.8,
+        264.7
+      ]
+    ],
+    "distance": [
+      382.1,
+      382.1
+    ],
+    "yaw_deg": [
+      185,
+      185
+    ],
+    "pitch_deg": [
+      3,
+      3
+    ]
+  },
+  "frames": 110,
+  "out": "build/video/ground-end"
+}
