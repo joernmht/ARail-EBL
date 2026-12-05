@@ -1,0 +1,29 @@
+{
+  "name": "regelkreis",
+  "version": "1.0.0",
+  "description": "Extracts control loops (Regelkreise) from JavaScript code and draws them as zoomable block diagrams",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "example": "node bin/regelkreis.js build -c examples/bus-stop/regelkreis.config.json"
+  },
+  "author": "",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "acorn": "8.19.0"
+  },
+  "type": "module",
+  "bin": {
+    "regelkreis": "bin/regelkreis.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "control-theory",
+    "block-diagram",
+    "static-analysis",
+    "feedback-loop",
+    "regelkreis"
+  ]
+}

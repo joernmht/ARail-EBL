@@ -31,6 +31,8 @@ camera-calibration*.json
 !web/media/*.mp4
 !web/media/*.webm
 out/
+# the example of the vendored regelkreis: its tests compare it with what its code gives
+!tools/regelkreis/examples/bus-stop/out/
 
 # Editors and OS
 .idea/

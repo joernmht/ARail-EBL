@@ -18,13 +18,15 @@
   },
   "scripts": {
     "start": "node tools/serve.mjs web 8000",
-    "test": "node --test \"tests/js/*.test.js\"",
+    "test": "node --test \"tests/js/*.test.js\" \"tools/regelkreis/test/*.test.js\"",
     "test:e2e": "playwright test",
     "fixtures": "python -m arail_tools.fixtures tests/fixtures",
-    "changelog": "node tools/changelog.mjs"
+    "changelog": "node tools/changelog.mjs",
+    "loops": "node tools/regelkreis/bin/regelkreis.js build -c tools/loops.config.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "acorn": "8.19.0"
   }
 }

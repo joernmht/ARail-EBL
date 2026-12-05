@@ -4,6 +4,21 @@ ARail is a browser application without a build step. The framework (`web/arail/`
 
 The whole architecture is also drawn in UML on the **[architecture page](https://joernmht.github.io/ARail-EBL/architecture/)** (`web/architecture/`): the packages and their dependencies, the data flow, and for every model its classes, activity diagrams, settings, events and rules. It is drawn from `web/architecture/model.js` and `web/architecture/models/*.js`, which `tests/js/architecture.test.js` checks against the code; this text is cross-checked by hand whenever the code changes (see [CONTRIBUTING.md](../CONTRIBUTING.md#keeping-the-architecture-page-true)).
 
+The **control loops** have a page of their own, a hidden one (`web/loops/`: linked from no page, not indexed). It shows mood, patience, goodwill, strain and what is learned as a block diagram of control engineering:
+
+- every state is an integrator with its limits, fed by the rates and the impulses the code gives it;
+- the thresholds that make something happen;
+- the decisions between: a role phones the player, and the answer goes back.
+
+The diagram zooms, and each loop is a group that opens and closes. It is drawn from the code by `tools/regelkreis` (`npm run loops`), a tool that reads the syntax without running it, configured in `tools/loops.config.json`. `tests/js/loops.test.js` fails while the page is not what the code gives. It also runs the tool's **audit**:
+
+- every state must be in a loop or feed one, else the configuration acknowledges it as open, with the reason;
+- every property the code updates like a state (a first-order lag, a sum held within limits), anywhere in `web/arail`, must be named in the configuration, as a state or ignored with the reason. An ignore names one property (`file:name@receiver`, such as `disruptions.js:mood@fx`), or every write of that name in its file (`file:name`).
+
+So new code cannot add a mechanism that no loop sees.
+
+What it shows about the model: the mood of passengers, residents, market visitors and cyclists is only displayed (colours, cards, the overview), and no behaviour depends on it, so those loops close only through whoever watches the table. The role games close theirs in the code. The town's learning closes through the trips made, and the configuration declares that part (drawn dotted).
+
 ## Data flow per frame
 
 The app has two modes. Over the **camera image** the markers in each frame give the camera pose; in the **flyover** a virtual camera gives it, and no video is processed.
@@ -170,8 +185,10 @@ The tags are lifted with the smoothed pose of the same frame, after `update`, so
 | `game/german/german.js` | the page of German mode (`GermanPage`): one of the two games as SVG (`SignalBox`: the panel and the timetable, an entry signal with its tracks, an exit signal with one click; `Terminal`: wagons, stacks, trucks and the crane from the side), run at the game's pace, the score with the best one kept in the browser, the card that starts a game and says why it ended |
 | `index.js` | the framework's API: `registerBuiltins` (the object types of `objects/index.js` and the simulations of `sims/index.js`, the core's disruptions and vehicles, then the types of the terminal, the operations, the infrastructure, the journeys and the railway systems, each from its own `index.js`), the default `registry`, `createWorld`, `loadPlugins` |
 | `architecture/` | this architecture as data (`model.js`, `models/*.js`) and its UML diagrams (`uml.js`, laid out with dagre) on the architecture page |
+| `loops/` | the hidden page of the control loops: `index.html` (self-contained) and `model.json`, written by `tools/regelkreis` from the code (`npm run loops`) |
 | `markers/markers.js`, `markers/deck-cards.js` | the marker sheet page; deck cards for model wagons (geometry and SVG, testable in Node) |
 | `tools/arail_tools/` | `bridge/` (control-system bridge and adapters), `calibrate.py`, `survey.py` (`arail-survey`), `mosaic.py` (`arail-mosaic`: one orthophoto of the linked parts of the lab), `synthetic.py`, `fixtures.py`, `stabilize.py` and `compose.py` (videos, see [Videos of the lab](videos.md)) |
+| `tools/regelkreis/` | a vendored copy of regelkreis: control loops from JavaScript code (`src/extract.js`: states, rates, impulses, saturation, lags, thresholds, decisions, chance; `src/diagram.js`: the block diagram; `viewer/`: the page, zoom and groups); configured by `tools/loops.config.json`; its own tests (`test/`, against its example in `examples/bus-stop/`) run with `npm test` |
 | `tools/video/` | `render.mjs` (the app rendered frame by frame after a plan, in Chromium), `screen.mjs` (a page of the site recorded as it is used: clicks, a cursor), `typewriter.mjs` (the lines of a video's story, typed into a terminal box; what the box shows at a frame is `story-box.mjs`, tested in `tests/js/video-tools.test.js`), `story.sh` (a short video from its plan, [Short videos](short-videos.md)), `sky.js` (the town video's sky), the plans of the project page's videos |
 
 ## Coordinate systems
@@ -346,6 +363,7 @@ The `View` projects layout points with the camera pose and queues drawing operat
 | `tests/js/roles.test.js` | the role catalogue: sound data from the politician to the cleaning staff, the checks finding faults (also in qualifications and ways in), the typical moves, who gives what to whom (party, scale, flows; every pair that works together exchanges one; the games' ports are part of their roles' flows), the playable games' roles, `docs/roles.md` up to date |
 | `tests/js/career.test.js` | the career mode's model on a small catalogue (start, options, steps, what is missing, experience, gains, educations alongside a job or not, age) and on the real one (every job reachable from leaving school, several ways in, a job after one education from every school certificate) |
 | `tests/js/label-sheets.test.js` | label sheets on A4: one tag per container spot, centring, skipping and shifting, custom sheets |
+| `tests/js/loops.test.js` | the hidden page of the control loops is what the code gives now (else `npm run loops`), every state is in a loop or feeds one (or is acknowledged as open) and every mechanism is named in `tools/loops.config.json` (the audit), it is not linked or indexed, every role game's patience is a loop closed through a decision, and what was found agrees with the constants of the code |
 | `tests/js/architecture.test.js` | the architecture page against the code: every file in a package and a model, the packages' dependencies are the imports, classes, attributes and operations with their parameters, the code named in activities and their structure, the event catalog, the registry, the settings of the simulations, the data flow |
 | `tests/js/pick.test.js` | pointing at things: people, trains, buses and cars of the lab example found where they are seen, small objects before large ones, buildings on their walls, table modules at their edges, every card with a title and what the simulations add, keys that follow, the terminal's containers; a plugin's object without `shown()` drawn and picked |
 | `tests/js/systems.test.js` | railway systems: the values usual in a country and set per track, line categories, where systems change, the tracks coloured over the camera image, the system change board, the lab's module Border station |
@@ -386,6 +404,7 @@ The `View` projects layout points with the camera pose and queues drawing operat
 | `tests/e2e/journeys.spec.js`, `modules.spec.js` | the game page's case Journeys: making travellers, choosing a plan, following a traveller, the results, adding journeys to another layout; the modules in Examples → Sandbox: switching them, new objects in the chosen module, the terminal opening alone and back, the module links |
 | `tests/e2e/simple.spec.js` | the view button: the photo, the flyover, Map and 2.5D in turn (the simple view from above and tilted), its title naming a key only where it leads, Build in the map |
 | `tests/e2e/fullscreen.spec.js` | full screen: the usual icon (and its name to leave it); a photo with a digital layer filling a tablet held upright (above and below) and a wide screen (at its sides) with its virtual surroundings, taps (and the terminal's pick on the ground) finding the layout under them as before; a photo without a digital layer, and one's own photo without markers, keeping its shape; no orthophoto around the photo outside full screen; going on to the next part in full screen without a step back to the photo's own shape; one's own photo filling the screen once tracked, a link's image without markers and a layout's own photo that does not track keeping their shape, a clip of the app filling only once tracked |
+| `tests/e2e/loops.spec.js` | the control loops' page: groups that open and close, a block's details with its line of code, zoom, accessibility in light and dark mode |
 | `tests/e2e/architecture.spec.js` | the architecture page: every diagram drawn without errors, the drop-downs, links to models, a phone, accessibility in light and dark mode |
 | `tests/e2e/inspect.spec.js` | hover and click: the tooltip, the card of a train and a building, Escape, Build keeping its taps, the flyover's stop card, Enter at the cross, accessibility of the tooltip and the card |
 | `tests/e2e/i18n.spec.js` | the app in German (?lang=de): the frame, View, Settings, Build and a train's card, with nothing English left but names, codes and numbers, accessible; Settings → View → Language switches without reloading and is kept, ?lang= for one link |
