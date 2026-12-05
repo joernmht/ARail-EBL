@@ -63,7 +63,7 @@ The story is the simulation `journeys-story` in the layer's `simulations`:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `traveller` | `Ada` | Her name. |
-| `home` | `plattenbau-1` | The building she leaves from (one with an entrance; else the layout's first). |
+| `home` | `plattenbau-1` | The building she leaves from (one with an entrance). The default is a house of the lab layout; another layout names its own, as Bf Neustadt does above. A home that is not in the layout: its first building with an entrance. |
 | `track` | `track-g1` | The track of her train at a platform; she waits on that platform, the track is kept free for her train. |
 | `bus_terminal` | `bus-terminal-1` | The bus station; her bus stops at its last bay. |
 | `bus_street` | `road-schulstrasse` | The bus comes in and leaves by the end of this street at the edge of the layout (else by the ends nearest to the bus lane). |

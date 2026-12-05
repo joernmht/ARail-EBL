@@ -338,6 +338,8 @@ const profileOfValues = (v) => profileOf({ ...v, kind: roadKind(v.kind) });
 
 export class Road extends LayoutObject {
   static type = "road";
+  /** Not in the way of what runs on the ground (the ground a way runs on). */
+  static solid = false;
   static label = "Street";
   static category = "Transport";
   static placement = "polyline";

@@ -149,6 +149,8 @@ function cylinderFaces(c, r, z0, z1, n, colour, top = colour) {
 
 export class MarketSquare extends LayoutObject {
   static type = "market-square";
+  /** Not in the way of what runs on the ground (ground: a square). */
+  static solid = false;
   static label = "Market square";
   static category = "Market";
   static placement = "polygon";

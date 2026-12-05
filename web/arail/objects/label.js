@@ -8,6 +8,8 @@ import { FONT, OVERLAY, PALETTE } from "../core/colors.js";
 
 export class Label extends LayoutObject {
   static type = "label";
+  /** Not in the way of what runs on the ground (a text, nothing that stands). */
+  static solid = false;
   static label = "Label / sign";
   static category = "Infrastructure";
   static placement = "point";

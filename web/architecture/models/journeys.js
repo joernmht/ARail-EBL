@@ -199,7 +199,7 @@ export const JOURNEYS = [{
   }],
   parameters: [
     { key: "traveller", default: "Ada", meaning: "Her name.", sim: "journeys-story" },
-    { key: "home", default: "plattenbau-1", meaning: "The building she leaves from.", sim: "journeys-story" },
+    { key: "home", default: "plattenbau-1", meaning: "The building she leaves from. The default is a house of the lab layout (Bf Neustadt names its own); one that is not in the layout: its first building with an entrance.", sim: "journeys-story" },
     { key: "track", default: "track-g1", meaning: "The track of her train at a platform; kept free for it.", sim: "journeys-story" },
     { key: "bus_terminal", default: "bus-terminal-1", meaning: "The bus station; her bus stops at its last bay.", sim: "journeys-story" },
     { key: "bus_street", default: "road-schulstrasse", meaning: "The street by whose end at the edge of the layout the bus comes and leaves.", sim: "journeys-story" },

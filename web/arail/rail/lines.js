@@ -61,6 +61,8 @@ export function railLinesAt(world, dock) {
 
 export class RailLine extends LayoutObject {
   static type = "rail-line";
+  /** Not in the way of what runs on the ground (a service along ways, nothing that stands). */
+  static solid = false;
   /** Its trains are on the table module, never on a street's bridge (core/elevation.js). */
   static elevation = "ground";
   /** A route over tracks, which stand on the table modules themselves. */

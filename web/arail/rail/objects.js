@@ -33,6 +33,8 @@ export const CHANGE_KINDS = {
 
 export class SystemChange extends LayoutObject {
   static type = "system-change";
+  /** Not in the way of what runs on the ground (a place on the track). */
+  static solid = false;
   /** On the table module, never on a street's bridge (core/elevation.js). */
   static elevation = "ground";
   static label = "System change";

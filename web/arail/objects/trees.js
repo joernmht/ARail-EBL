@@ -118,6 +118,8 @@ export function drawTree(view, p, heightM, kind = "deciduous", color = null) {
 
 export class Tree extends LayoutObject {
   static type = "tree";
+  /** Not in the way of what runs on the ground (its footprint is its crown, which may reach over a way). */
+  static solid = false;
   static label = "Tree";
   static category = "Scenery";
   static placement = "point";
@@ -154,6 +156,8 @@ export class Tree extends LayoutObject {
 
 export class Forest extends LayoutObject {
   static type = "forest";
+  /** Not in the way of what runs on the ground (its footprint is the crowns' edge, which may reach over a way). */
+  static solid = false;
   static label = "Forest";
   static category = "Scenery";
   static placement = "polygon";

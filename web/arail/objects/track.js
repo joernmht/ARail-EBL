@@ -35,6 +35,8 @@ const NONE = Object.freeze([]);
 
 export class Track extends LayoutObject {
   static type = "track";
+  /** Not in the way of what runs on the ground (a way itself). */
+  static solid = false;
   /** On the table module, never on a street's bridge (core/elevation.js). */
   static elevation = "ground";
   static label = "Track";
