@@ -247,7 +247,7 @@ empty streets and with a timetable that holds, and **learn** what it really take
   at the stop and on the bike: a long wait, a crowded platform or a cancelled line cost it at the
   stop, a narrow shared path on the bike, a bike too close on the sidewalk. A trip is remembered by
   its worst moment and by how it ended, not by its mean (the peak-end rule: Kahneman et al. 1993),
-  against the mood it began in. A mode that costs the whole mood on a way counts 20 minutes dearer
+  against the mood it began in; that it went badly is not counted a second time here. A mode that costs the whole mood on a way counts 20 minutes dearer
   the next time (`modes.everybody.mood`), one that costs half of it 10; a mode on which the mood came
   back counts as cheaper. A mood better than calm (85 %) counts as calm: the relief when the bus
   comes at last makes no good trip of a long wait. Between trips the mood comes back to calm.
@@ -411,8 +411,8 @@ At the stops this means:
 - **Giving up**: of the other passengers whose mood is gone (below 10 %), 2 in 100 leave each simulated
   second, so within about 10 clock minutes: a platform under a cancellation empties by itself, the
   crowd thins and the rest are annoyed more slowly. The card of a stop counts them (*Gave up
-  waiting*). The people of the town and of the market decide for themselves (see
-  [Colours](#colours)); their mood at the stop is their own and goes home with them.
+  waiting*, with the people of the town and of the market who gave up). Those decide for themselves
+  (see [Colours](#colours)); their mood at the stop is their own and goes home with them.
 - **Heights**: a platform is 0.76 m above the rails unless set (`height_m`: 0.38, 0.55, 0.76, 0.96;
   EBO § 13), a bus stop's or terminal's kerb 0.18 m (`kerb_m`, a raised bus kerb); a tram stop by its
   kind. The trains' floor at the doors is 0.76 m, a low-floor bus 0.32 m, a tram 0.30 m: a train at a

@@ -267,7 +267,7 @@
     {
       "from": "web/arail/sims/market.js:mood",
       "to": "web/arail/sims/market.js:mood",
-      "label": "below 0.5: has had enough and goes home (_hadEnough) → shorter queues"
+      "label": "below 0.5: has had enough, leaves the queue and goes home (_hadEnough) → shorter queues"
     },
     {
       "from": "web/arail/game/contract-manager.js:health",

@@ -1935,8 +1935,8 @@ export class TownSimulation extends Simulation {
       // a captive one: no car to take instead
       if (a.profile && a.profile.age !== "child" && !canDrive(a.profile)) this.stranded++;
       if (a.record) a.record.gaveUp = true;
-      // those who came along give up with it
-      for (const m of this._along(a)) if (m.person) this.passengers?.release(m.person);
+      // those who came along give up with it (the stop counts them when the leader lost its patience, not when it was closed)
+      for (const m of this._along(a)) if (m.person) this.passengers?.release(m.person, { gaveUp: a.waitSince === Infinity });
       // gave up waiting (or the stop was closed): walk instead, or go home
       if (leg.train) {
         a.trip = null;
@@ -2098,7 +2098,7 @@ export class TownSimulation extends Simulation {
         // anger at a bike on the sidewalk passes slowly
         if (a.mood != null && a.mood < CALM) a.mood = Math.min(CALM, a.mood + CALM_PER_S * dt);
       } else if (a.state === "stop" && !a.with && a.person && a.person.state === "waiting" && this._impatient(a)) {
-        this.passengers?.release(a.person);
+        this.passengers?.release(a.person, { gaveUp: true });
         a.waitSince = Infinity;
       }
     }
@@ -2294,7 +2294,8 @@ export class TownSimulation extends Simulation {
    * and its end, against the mood at its start (the peak-end rule: people remember an episode by its
    * most intense moment and its end, Kahneman et al. 1993). A mood above calm counts as calm: the
    * relief of getting on at last does not make the bus better than the walk. Of a trip to the train
-   * the end is the platform. The town learns for the
+   * the end is the platform. What the outcome does to the mood (−0.2 or +0.03) is added after: a trip
+   * that went badly is weighed by `bad` (anger), not a second time by the mood. The town learns for the
    * hour the trip began in how long the mode's own part took against its plan (waiting and riding by
    * bus and tram, the walk, the ride by bike; of the car the road traffic learns from the drive itself).
    */
@@ -2306,10 +2307,10 @@ export class TownSimulation extends Simulation {
     const bad = r.mode === "car" ? (r.driveRatio ?? took / r.planned) >= T.everybody.jam
       : r.mode === "transit" ? !!(r.gaveUp || r.denied) : !!rain && sim("walk") + sim("bike") > SOAKED_MIN;
     r.bad = bad;
-    const was = a.mood ?? CALM;
-    a.mood = Math.min(1, Math.max(0, (a.mood ?? CALM) + (bad ? -BAD_TRIP_MOOD : GOOD_TRIP_MOOD)));
-    const calm = (x) => Math.min(CALM, x), end = (r.moodAt ?? was) + (a.mood - was);
+    // what the trip itself did to the mood, before its outcome is added: a trip that went badly counts by `bad` (anger), not twice
+    const calm = (x) => Math.min(CALM, x), end = r.moodAt ?? a.mood ?? CALM;
     r.felt = Math.round(((calm(Math.min(r.low ?? end, end)) + calm(end)) / 2 - calm(r.mood0 ?? CALM)) * 1000) / 1000;
+    a.mood = Math.min(1, Math.max(0, (a.mood ?? CALM) + (bad ? -BAD_TRIP_MOOD : GOOD_TRIP_MOOD)));
     if (r.way) a.memory?.learn(r.way, r.mode, took / Math.max(0.2, r.expected || r.planned), bad, T.everybody.learn, r.felt);
     // (the hour and the kind of day the trip began in: one over midnight is of the evening it set out in)
     const began = ((r.start % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES, weekend = r.weekend ?? clock.weekend(), X = this.world.experience;

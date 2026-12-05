@@ -787,7 +787,7 @@ export class MarketSimulation extends Simulation {
     const pax = this.passengers, limit = this._seconds(STATION_PATIENCE_MIN);
     for (const v of [...this.visitors]) {
       if (v.state !== "station" || this.world.time - (v.since ?? this.world.time) < limit) continue;
-      if (v.person && pax?.release) pax.release(v.person);
+      if (v.person && pax?.release) pax.release(v.person, { gaveUp: true });
       this._remove(v);
     }
   }
@@ -934,12 +934,14 @@ export class MarketSimulation extends Simulation {
       const best = stalls.map((o) => [score(o), o]).sort((a, b) => b[0] - a[0]).map(([, o]) => o).find((o) => this._stall(o.id).queue.length < QUEUE_MAX);
       if (!best) {
         v.mood = Math.max(0, v.mood - 0.08);
+        // one full queue too many: what else was wanted is left too
+        if (v.mood < HAD_ENOUGH) this._hadEnough(v, what);
         continue;
       }
       const s = this._stall(best.id);
       s.queue.push(v);
       v.queuedAt = this.world.time;
-      return { type: "queue", stall: best.id };
+      return { type: "queue", stall: best.id, what };
     }
     return null;
   }
@@ -999,9 +1001,15 @@ export class MarketSimulation extends Simulation {
     crowd.forEach(({ v, venue }, i) => this._stepOnSquare(v, venue, dt, push[i], neighbours[i]));
   }
 
-  /** A visitor in a bad mood ({@link HAD_ENOUGH}) gives up what they still wanted (`v.left`), and is counted (`today.early`). */
-  _hadEnough(v) {
-    v.left = v.plan.splice(0);
+  /**
+   * A visitor in a bad mood ({@link HAD_ENOUGH}) gives up what they still wanted (`v.left`), and is
+   * counted (`today.early`): between two things to do, in a queue (which they leave), or when every
+   * queue for the next thing is full.
+   * @param {object} v
+   * @param {string} [what] what they were queuing for, or found every queue full for: left too
+   */
+  _hadEnough(v, what) {
+    v.left = [...(what ? [what] : []), ...v.plan.splice(0)];
     this.today.early++;
   }
 
@@ -1040,6 +1048,13 @@ export class MarketSimulation extends Simulation {
     }
     if (t.type === "queue" && v.queuedAt != null && this.world.time - v.queuedAt > 60) v.mood = Math.max(0, v.mood - QUEUE_ANNOY * dt);
     else v.mood = Math.min(0.95, v.mood + 0.0005 * dt);
+    // had enough while queuing (not the one at the counter): out of the queue, which is shorter for it
+    if (t.type === "queue" && v.mood < HAD_ENOUGH && this._stall(t.stall).queue[0] !== v) {
+      this._leaveQueues(v);
+      this._hadEnough(v, t.what);
+      v.task = null;
+      return;
+    }
     const goal = this._goal(v, venue);
     if (!goal) {
       this._leaveQueues(v);

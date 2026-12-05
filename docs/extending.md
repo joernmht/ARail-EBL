@@ -311,7 +311,7 @@ const person = pax.enter(areaId, { agent: myAgent, dockId, line: "bus-line-62", 
 pax.enter(areaId, { agent: other, anyDock: true, accept: (vehicle, dock) => vehicle.line?.startsWith("S 8") });
 // let agents get off a vehicle standing at a dock
 pax.alight(vehicle, dock, [agentA, agentB]);
-pax.release(person);   // give up waiting and walk to the nearest exit
+pax.release(person);   // leave the stop: walk to the nearest exit ({ gaveUp: true }: counted on the stop's card as "Gave up waiting")
 pax.removeAgents((agent) => agent instanceof MyAgent);   // drop your agents silently (e.g. before placing them anew); without a function: all
 world.events.on("passenger.boarded", ({ agent, vehicle, dock, area }) => { /* on the vehicle now */ });
 world.events.on("passenger.exited", ({ agent, pos, area }) => { /* left the stop at pos (layout mm) */ });

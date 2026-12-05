@@ -5770,7 +5770,7 @@
         "kind": "group",
         "title": "Market visitors' mood",
         "subtitle": "MarketSimulation",
-        "summary": "closed loop · 2 rates · 1 impulse · 2 thresholds · read by 4",
+        "summary": "closed loop · 2 rates · 1 impulse · 4 thresholds · read by 4",
         "children": [
          {
           "id": "st-web-arail-sims-market-js-mood.sum",
@@ -5830,7 +5830,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/market.js",
-              "line": 1041
+              "line": 1049
              }
             }
            },
@@ -5852,7 +5852,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/market.js",
-              "line": 1042
+              "line": 1050
              }
             }
            },
@@ -5924,31 +5924,71 @@
            0
           ],
           "details": {
-           "text": "Two-point element (threshold) in _move: when mood < 0.5, it leads to _hadEnough.",
+           "text": "Two-point element (threshold) in _nextTask: when mood < 0.5, it leads to _hadEnough.",
            "guards": [
-            "!v.task"
+            "!best"
            ],
            "ref": {
             "file": "web/arail/sims/market.js",
-            "line": 988
+            "line": 938
            }
           }
          },
          {
           "id": "st-web-arail-sims-market-js-mood.th1",
           "kind": "relay",
+          "label": "mood < 0.5",
+          "tf": "→ _hadEnough",
+          "at": [
+           3,
+           1
+          ],
+          "details": {
+           "text": "Two-point element (threshold) in _move: when mood < 0.5, it leads to _hadEnough.",
+           "guards": [
+            "!v.task"
+           ],
+           "ref": {
+            "file": "web/arail/sims/market.js",
+            "line": 990
+           }
+          }
+         },
+         {
+          "id": "st-web-arail-sims-market-js-mood.th2",
+          "kind": "relay",
+          "label": "mood < 0.5",
+          "tf": "→ _leaveQueues, _hadEnough",
+          "at": [
+           3,
+           2
+          ],
+          "details": {
+           "text": "Two-point element (threshold) in _stepOnSquare: when mood < 0.5, it leads to _leaveQueues, _hadEnough.",
+           "guards": [
+            "t.type = \"queue\""
+           ],
+           "ref": {
+            "file": "web/arail/sims/market.js",
+            "line": 1052
+           }
+          }
+         },
+         {
+          "id": "st-web-arail-sims-market-js-mood.th3",
+          "kind": "relay",
           "label": "mood < 0.8",
           "tf": "→ push",
           "at": [
            3,
-           1
+           3
           ],
           "details": {
            "text": "Two-point element (threshold) in describeAgent: when mood < 0.8, it leads to push.",
            "guards": [],
            "ref": {
             "file": "web/arail/sims/market.js",
-            "line": 1196
+            "line": 1211
            }
           }
          },
@@ -5958,7 +5998,7 @@
           "title": "Read by (4)",
           "at": [
            3,
-           2
+           4
           ],
           "children": [
            {
@@ -5971,11 +6011,11 @@
              0
             ],
             "details": {
-             "text": "Reads mood (lines 1111).",
+             "text": "Reads mood (lines 1126).",
              "eq": "mood: v.mood",
              "ref": {
               "file": "web/arail/sims/market.js",
-              "line": 1111
+              "line": 1126
              }
             }
            },
@@ -5989,11 +6029,11 @@
              1
             ],
             "details": {
-             "text": "Reads mood (lines 1136).",
+             "text": "Reads mood (lines 1151).",
              "eq": "moodColor(v.mood)",
              "ref": {
               "file": "web/arail/sims/market.js",
-              "line": 1136
+              "line": 1151
              }
             }
            },
@@ -6007,11 +6047,11 @@
              2
             ],
             "details": {
-             "text": "Reads mood (lines 1196).",
+             "text": "Reads mood (lines 1211).",
              "eq": "v.mood · 100",
              "ref": {
               "file": "web/arail/sims/market.js",
-              "line": 1196
+              "line": 1211
              }
             }
            },
@@ -6025,11 +6065,11 @@
              3
             ],
             "details": {
-             "text": "Reads mood (lines 1244, 1244).",
+             "text": "Reads mood (lines 1259, 1259).",
              "eq": "score: v.mood",
              "ref": {
               "file": "web/arail/sims/market.js",
-              "line": 1244
+              "line": 1259
              }
             }
            }
@@ -6048,7 +6088,7 @@
          ],
          "loop": {
           "status": "loop",
-          "text": "web/arail/sims/market.js:mood —(below 0.5: has had enough and goes home (_hadEnough) → shorter queues (declared))→ web/arail/sims/market.js:mood",
+          "text": "web/arail/sims/market.js:mood —(below 0.5: has had enough, leaves the queue and goes home (_hadEnough) → shorter queues (declared))→ web/arail/sims/market.js:mood",
           "why": null
          }
         },
@@ -6102,7 +6142,7 @@
            "text": "Integrator with limits (saturation): mood(t) = mood(0) + ∫ (rates) dt + Σ impulses, held within [0, 1].",
            "eq": "dmood/dt = Σ rates + Σ Δᵢ·δ(t − tᵢ)",
            "list": [
-            "limits 0 … 1 in _move (line 1189)",
+            "limits 0 … 1 in _move (line 1197)",
             "initial: min(1, max(0, mood)) in constructor (line 208)"
            ],
            "ref": {
@@ -6138,7 +6178,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 1186
+              "line": 1194
              }
             }
            },
@@ -6161,7 +6201,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 1187
+              "line": 1195
              }
             }
            },
@@ -6184,7 +6224,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 1188
+              "line": 1196
              }
             }
            },
@@ -6228,7 +6268,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 796
+              "line": 804
              }
             }
            },
@@ -6248,7 +6288,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 812
+              "line": 820
              }
             }
            },
@@ -6271,7 +6311,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 838
+              "line": 846
              }
             }
            },
@@ -6291,7 +6331,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 881
+              "line": 889
              }
             }
            },
@@ -6313,7 +6353,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 976
+              "line": 984
              }
             }
            },
@@ -6335,7 +6375,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 986
+              "line": 994
              }
             }
            },
@@ -6367,7 +6407,7 @@
            ],
            "ref": {
             "file": "web/arail/sims/passengers.js",
-            "line": 1043
+            "line": 1051
            }
           }
          },
@@ -6385,7 +6425,7 @@
            "guards": [],
            "ref": {
             "file": "web/arail/sims/passengers.js",
-            "line": 1237
+            "line": 1245
            }
           }
          },
@@ -6405,7 +6445,7 @@
            ],
            "ref": {
             "file": "web/arail/sims/passengers.js",
-            "line": 1237
+            "line": 1245
            }
           }
          },
@@ -6464,11 +6504,11 @@
              2
             ],
             "details": {
-             "text": "Reads mood (lines 1236).",
+             "text": "Reads mood (lines 1244).",
              "eq": "p.mood · 100",
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 1236
+              "line": 1244
              }
             }
            },
@@ -6482,11 +6522,11 @@
              3
             ],
             "details": {
-             "text": "Reads mood (lines 1256).",
+             "text": "Reads mood (lines 1264).",
              "eq": "mood += p.mood",
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 1256
+              "line": 1264
              }
             }
            },
@@ -6500,11 +6540,11 @@
              4
             ],
             "details": {
-             "text": "Reads mood (lines 1366).",
+             "text": "Reads mood (lines 1374).",
              "eq": "s + p.mood",
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 1366
+              "line": 1374
              }
             }
            },
@@ -6518,11 +6558,11 @@
              5
             ],
             "details": {
-             "text": "Reads mood (lines 1405, 1412, 1412, 1413).",
+             "text": "Reads mood (lines 1413, 1420, 1420, 1421).",
              "eq": "moodColor(p.mood, 1, 0.8)",
              "ref": {
               "file": "web/arail/sims/passengers.js",
-              "line": 1405
+              "line": 1413
              }
             }
            }
@@ -6755,7 +6795,7 @@
              },
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2310
+              "line": 2313
              }
             }
            },
@@ -6787,7 +6827,7 @@
            ],
            "ref": {
             "file": "web/arail/sims/town.js",
-            "line": 2567
+            "line": 2568
            }
           }
          },
@@ -6900,11 +6940,11 @@
              5
             ],
             "details": {
-             "text": "Reads mood (lines 2460).",
+             "text": "Reads mood (lines 2461).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2460
+              "line": 2461
              }
             }
            },
@@ -6918,11 +6958,11 @@
              6
             ],
             "details": {
-             "text": "Reads mood (lines 2567, 2567).",
+             "text": "Reads mood (lines 2568, 2568).",
              "eq": "a.mood ≠ null",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2567
+              "line": 2568
              }
             }
            },
@@ -6936,11 +6976,11 @@
              7
             ],
             "details": {
-             "text": "Reads mood (lines 2620, 2620).",
+             "text": "Reads mood (lines 2621, 2621).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2620
+              "line": 2621
              }
             }
            }
@@ -8261,6 +8301,16 @@
   },
   {
    "from": "st-web-arail-sims-market-js-mood.int",
+   "to": "st-web-arail-sims-market-js-mood.th2",
+   "label": "mood"
+  },
+  {
+   "from": "st-web-arail-sims-market-js-mood.int",
+   "to": "st-web-arail-sims-market-js-mood.th3",
+   "label": "mood"
+  },
+  {
+   "from": "st-web-arail-sims-market-js-mood.int",
    "to": "st-web-arail-sims-market-js-mood.use0",
    "label": "mood"
   },
@@ -8823,7 +8873,7 @@
   {
    "from": "st-web-arail-sims-market-js-mood.int",
    "to": "st-web-arail-sims-market-js-mood.sum",
-   "label": "below 0.5: has had enough and goes home (_hadEnough) → shorter queues",
+   "label": "below 0.5: has had enough, leaves the queue and goes home (_hadEnough) → shorter queues",
    "style": "declared",
    "declared": true
   },

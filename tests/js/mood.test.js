@@ -170,10 +170,19 @@ test("at a stop: one of the town whose mood is gone gives up at once, walks, and
   t._headway = headway;
   // a disruption, a crowd: its mood at the stop is gone
   assert.equal(t._impatient(a), true);
+  // the stop counts it with those who gave up waiting, like the other passengers; a change of platform is not counted
+  const pax = simOf(world, "passengers"), crowd = pax.crowds.get(leg.area), gave = crowd.stats.gaveUp;
+  world.step(0.1);
+  assert.equal(a.person.state, "leaving");
+  assert.equal(crowd.stats.gaveUp, gave + 1, "counted at the stop");
+  const other = pax.enter(leg.area, { agent: {}, anyDock: true });
+  assert.equal(pax.release(other), true);
+  assert.equal(crowd.stats.gaveUp, gave + 1, "leaving for another reason is not giving up");
   for (let i = 0; i < 4000 && a.record === record; i++) world.step(0.1);
   assert.equal(record.gaveUp, true, "it gave up waiting and walked");
   assert.deepEqual([record.end, record.mode, record.bad], ["arrived", "transit", true]);
-  assert.ok(record.low < 0.1 && record.felt < -0.4, `the worst moment ${record.low}, remembered as ${record.felt}`);
+  // (its worst moment and its end against its start: the mood came back on the walk, and the outcome, −0.2, is not in it: that is `bad`)
+  assert.ok(record.low < 0.1 && record.felt <= -0.35 && record.felt >= -0.45, `the worst moment ${record.low}, remembered as ${record.felt}`);
   const own = a.memory.of(record.way, "transit");
   assert.ok(own.mood < -0.1 && moodCost(own) > 2, `the bus counts ${moodCost(own).toFixed(1)} min dearer on this way, besides the bad trip`);
   assert.ok(t.modalSplit().mood.transit < 0);
@@ -273,4 +282,32 @@ test("the market: a visitor who has had enough of the queues leaves what they st
   assert.ok(!w.left, "nothing is given up");
   assert.ok(w.plan.length >= 2 && w.task?.type !== "leave", "the plan is kept, and its next thing begun");
   assert.equal(market.marketStats().early, early + 1, "and nobody else is counted");
+  // in a queue the mood goes: out of the queue (it is shorter for it), and home without what was queued for
+  assert.equal(w.task.type, "queue", "in a queue for the drink");
+  const stall = market._stall(w.task.stall), behind = stall.queue.indexOf(w);
+  if (behind === 0) stall.queue.unshift({ pos: [0, 0] }); // (not the one at the counter)
+  const long = stall.queue.length;
+  w.mood = HAD_ENOUGH - 0.01;
+  world.step(0.1);
+  assert.ok(!stall.queue.includes(w) && stall.queue.length <= long - 1, "the queue is shorter");
+  assert.deepEqual(w.left, ["drink", "food", "ride"]);
+  assert.deepEqual(w.plan, []);
+  world.step(0.1);
+  assert.equal(w.task?.type, "leave");
+  assert.equal(market.marketStats().early, early + 2);
+  // every queue for the next thing full, and that was too much: the rest is left too
+  const u = market.visitors.find((x) => x !== v && x !== w && x.state === "market" && x.profile.age !== "child");
+  assert.ok(u, "a third visitor");
+  market._leaveQueues(u);
+  market._leaveTable(u);
+  const venue = market.venues().find((x) => x.id === u.venue);
+  for (const o of venue.stalls) {
+    const q = market._stall(o.id).queue;
+    while (q.length < 12) q.push({ pos: [0, 0] });
+  }
+  u.plan = ["drink", "food"];
+  u.mood = HAD_ENOUGH + 0.02;
+  assert.equal(market._nextTask(u, venue), null, "no queue is joined after the full ones");
+  assert.deepEqual(u.left, ["drink", "food"]);
+  assert.equal(market.marketStats().early, early + 3);
 });

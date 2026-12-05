@@ -652,13 +652,21 @@ export class PassengerSimulation extends Simulation {
     c.stats.gaveUp++;
   }
 
-  /** A waiting person gives up and walks to the nearest exit (then `passenger.exited`). */
-  release(person) {
+  /**
+   * A waiting person of another simulation leaves the stop and walks to the nearest exit (then
+   * `passenger.exited`).
+   * @param {object} person as `enter` gave it
+   * @param {{gaveUp?: boolean}} [o] gaveUp: it lost its patience, and the stop counts it with those who
+   *   gave up waiting (`stats.gaveUp`); false: it leaves for another reason (a change of platform)
+   * @returns {boolean} whether it was at a stop
+   */
+  release(person, { gaveUp = false } = {}) {
     for (const c of this.crowds.values()) {
       if (!c.people.includes(person)) continue;
       person.state = "leaving";
       person.vehicle = null;
       person.target = this._exit(c, person.pos);
+      if (gaveUp) c.stats.gaveUp++;
       return true;
     }
     return false;
