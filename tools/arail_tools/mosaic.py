@@ -191,16 +191,34 @@ def register(reference: Piece, pieces: list[Piece], threshold_mm: float = 15.0) 
 
 
 def clear_level(grey=GREY) -> int:
-    """The grey the flyover clears around: the border's grey rounded as ``clearUncovered`` rounds it (to a
-    multiple of 4: 216 for the flat grey 214)."""
+    """The grey the flyover clears around in a picture whose border is ``grey``: that grey rounded as
+    ``clearUncovered`` rounds it (to a multiple of 4: 216 for the flat grey 214)."""
     return 4 * int(sum(int(v) for v in grey) / 12 + 0.5)
 
 
+def border_level(image: np.ndarray) -> int | None:
+    """The grey the flyover clears around in this picture, found as ``clearUncovered`` in
+    ``web/app/flyover.js`` finds it: the most common neutral grey of the picture's border (its three
+    channels within 6 of each other), rounded to a multiple of 4. None where less than a twentieth of
+    the border is of one such grey: the flyover clears nothing then."""
+    edge = np.concatenate([image[0], image[-1], image[1:-1, 0], image[1:-1, -1]]).astype(np.int32)
+    neutral = edge[edge.max(axis=1) - edge.min(axis=1) <= 6]
+    if not len(neutral):
+        return None
+    # (rounded half up, as Math.round does)
+    counts = np.bincount((neutral.sum(axis=1) / 12 + 0.5).astype(np.int64))
+    k = int(counts.argmax())
+    return 4 * k if counts[k] >= 0.05 * len(edge) else None
+
+
 def cleared(image: np.ndarray, tolerance: int = CLEAR_TOLERANCE) -> np.ndarray:
-    """What the flyover leaves transparent in a picture whose border is the flat grey (bool): the pixels
-    within ``tolerance`` of the border's grey that are reached from the border through such pixels
-    (the flood fill of ``clearUncovered`` in ``web/app/flyover.js``)."""
-    near = (np.abs(image.astype(np.int16) - clear_level()).max(axis=2) <= tolerance).astype(np.uint8)
+    """What the flyover leaves transparent in a picture (bool): the pixels within ``tolerance`` of the
+    border's grey (``border_level``: the picture's own border says which) that are reached from the
+    border through such pixels (the flood fill of ``clearUncovered`` in ``web/app/flyover.js``)."""
+    level = border_level(image)
+    if level is None:
+        return np.zeros(image.shape[:2], bool)
+    near = (np.abs(image.astype(np.int16) - level).max(axis=2) <= tolerance).astype(np.uint8)
     _, labels = cv2.connectedComponents(near, connectivity=4)
     border = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
     return np.isin(labels, border[border > 0])
@@ -210,8 +228,12 @@ def seal(image: np.ndarray, table: np.ndarray) -> np.ndarray:
     """The picture with the table's rim sealed against the flyover's flood: where the flood would get
     onto the table (bool mask ``table``; around it the flat grey), the table's outermost SEAL_PX pixels
     are moved out of the grey's range, each the shorter way (darker or brighter). Behind them nothing
-    changes: a grey platform keeps its texture."""
-    level, reach = clear_level(), CLEAR_TOLERANCE + CLEAR_MARGIN
+    changes: a grey platform keeps its texture. The grey is the one the flyover will find on this
+    picture's border (``border_level``); a picture without such a border is cleared nowhere and stays
+    as it is."""
+    level, reach = border_level(image), CLEAR_TOLERANCE + CLEAR_MARGIN
+    if level is None:
+        return image
     k = np.ones((3, 3), np.uint8)
     rim = table & (cv2.erode(table.astype(np.uint8), k, iterations=SEAL_PX) == 0)
     out = image.copy()
@@ -321,9 +343,11 @@ def compose(
     margin_mm: float = 30.0,
     table_hue_deg: float | None = None,
 ):
-    """Join pieces (all in one frame; the first has its exposure kept) into one solid orthophoto;
-    with ``table_hue_deg``, only the table (of that colour) is kept. Returns (image BGR, bounds_mm
-    [xmin, ymin, xmax, ymax])."""
+    """Join pieces (all in one frame) into one solid orthophoto; with ``table_hue_deg``, only the table
+    (of that colour) is kept. The first piece sets the exposure: it is kept as it is, and every later
+    piece is matched to those before it where they overlap. ``run`` puts the layout's own orthophoto
+    first; with ``--frame-only`` that one is no piece, and the first group of the photo map sets the
+    brightness of the whole picture. Returns (image BGR, bounds_mm [xmin, ymin, xmax, ymax])."""
     # the region they cover
     corners = []
     for p in pieces:
@@ -357,7 +381,7 @@ def compose(
         holes |= (_fill_holes(seen) > 0) & (seen == 0)  # what the survey left grey inside the piece
         score = np.minimum(dist, RAMP_MM) / RAMP_MM * (finest / p.mm_per_px)
         warped.append((p, out.astype(np.float32), seen > 0, score.astype(np.float32)))
-    # exposure: each piece matched to those before it where they overlap
+    # exposure: each piece matched to those before it where they overlap (the first one is the anchor)
     acc = np.zeros((H, W, 3), np.float32)
     have = np.zeros((H, W), bool)
     for i, (p, img, seen, score) in enumerate(warped):
@@ -392,9 +416,15 @@ def compose(
     else:
         # solid: holes and narrow gaps filled from their surroundings
         k = max(3, int(round(close_mm / mm_per_px)) | 1)
+        # (beyond the picture there is nothing: without that, the closing would hold on to the picture's
+        # border, and the margin around the pieces would be filled in, not left the flat grey)
         solid = _fill_holes(
             cv2.morphologyEx(
-                union.astype(np.uint8) * 255, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+                union.astype(np.uint8) * 255,
+                cv2.MORPH_CLOSE,
+                cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)),
+                borderType=cv2.BORDER_CONSTANT,
+                borderValue=0,
             )
         )
     gaps = (solid > 0) & ~known

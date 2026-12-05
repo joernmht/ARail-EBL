@@ -161,9 +161,14 @@ def test_the_command_joins_the_linked_groups_of_the_photo_map(tmp_path):
     assert result["ortho"]["image"] == "x.jpg" and cv2.imread(str(out)) is not None
 
 
-def test_frame_only_keeps_the_reference_out_of_the_picture(tmp_path):
-    """The reference may be the worse picture (trains on it): then it only says where the hall frame lies."""
+def test_frame_only_keeps_the_reference_out_of_the_picture(tmp_path, monkeypatch):
+    """The reference may be the worse picture (trains on it): then it only says where the hall frame lies.
+    The picture the command writes is sealed: the flyover would clear nothing of its table."""
     img = texture()
+    # a light grey thing at the table's back rim (a platform): a grey the survey saw (more than 8 from its flat
+    # 214), and one the flyover clears (within 10 of the border's 216)
+    rng = np.random.default_rng(7)
+    img[0:60, 300:900] = (224 + rng.integers(-1, 2, (60, 600, 1))).astype(np.uint8)
     os.makedirs(tmp_path / "ortho")
     cv2.imwrite(str(tmp_path / "ortho/A.png"), cut(img, (0, 0, 2400, 1200)))
     cv2.imwrite(str(tmp_path / "ortho/B.png"), cut(img, (2000, 0, 4000, 1200)))
@@ -223,12 +228,19 @@ def test_frame_only_keeps_the_reference_out_of_the_picture(tmp_path):
     assert abs(alone["frame"]["x"] + 1500) < 5 and abs(alone["frame"]["y"] - 40) < 5
     x0, _, x1, _ = alone["ortho"]["bounds_mm"]
     assert x0 < -1450 and x1 > 2450
+    # sealed, joined or not: the flood stops at the grey thing's rim
+    assert joined["table_cleared_px"] == 0 and alone["table_cleared_px"] == 0
+    # (and the figure would say so if the command left the seal out: the flood takes the grey thing)
+    monkeypatch.setattr(mo, "seal", lambda image, table: image)
+    unsealed, _ = join("--frame-only")
+    assert unsealed["table_cleared_px"] > 5000
 
 
 def test_the_flyover_does_not_flood_onto_the_table_through_a_grey_thing_at_its_rim():
     """The flyover clears the flat grey from the border inwards, over pixels within 10 of the border's grey (216
     for 214: `clearUncovered`). A platform of such a grey that reaches the table's rim would be cleared with it."""
     assert mo.clear_level() == 216
+    assert mo.clear_level((200, 200, 200)) == 200 and mo.clear_level((203, 203, 203)) == 204
     table_img = texture()[:600, :1300].copy()
     rng = np.random.default_rng(5)
     rim_platform = (slice(0, 120), slice(300, 900))  # reaches the back rim of the table; grey 214 +- 5, textured
@@ -240,6 +252,8 @@ def test_the_flyover_does_not_flood_onto_the_table_through_a_grey_thing_at_its_r
     unsealed[v : v + 600, u : u + 1300] = table_img
     table = np.zeros(unsealed.shape[:2], bool)
     table[v : v + 600, u : u + 1300] = True
+    # the grey cleared around is read from the picture's border, as the flyover reads it
+    assert mo.border_level(unsealed) == mo.clear_level() == 216
     # without the seal the flood takes the platform at the rim
     assert mo.cleared(unsealed)[v + 10 : v + 110, u + 310 : u + 890].mean() > 0.5
     picture = mo.seal(unsealed, table)
@@ -257,6 +271,30 @@ def test_the_flyover_does_not_flood_onto_the_table_through_a_grey_thing_at_its_r
         and not changed[v + mo.SEAL_PX : v + 600 - mo.SEAL_PX, u + mo.SEAL_PX : u + 1300 - mo.SEAL_PX].any()
     )
     assert not changed[~table].any()
+
+
+def test_the_seal_follows_the_grey_of_the_picture_s_own_border():
+    """Seal and flood are measured against the grey the flyover will find on the border of the picture it is
+    given, not against a constant: another background, and both follow it."""
+    rng = np.random.default_rng(3)
+    picture = np.full((300, 500, 3), 180, np.uint8)  # a darker background than the survey's
+    table = np.zeros(picture.shape[:2], bool)
+    table[40:260, 50:450] = True
+    picture[table] = texture()[:220, :400][..., :3].reshape(-1, 3)
+    picture[40:100, 150:350] = (182 + rng.integers(-3, 4, (60, 200, 1))).astype(np.uint8)  # of that grey, at the rim
+    assert mo.border_level(picture) == 180
+    assert mo.cleared(picture)[50:95, 160:340].mean() > 0.5  # the flood takes it
+    sealed = mo.seal(picture, table)
+    gone = mo.cleared(sealed)
+    assert gone[0, 0] and gone[40 + mo.SEAL_PX + 2 : 100, 150:350].sum() == 0
+    # a border of no one grey (a photo to its edges): nothing is cleared, nothing sealed
+    photo = texture()[:300, :500].copy()
+    assert mo.border_level(photo) is None
+    assert not mo.cleared(photo).any()
+    assert mo.seal(photo, table) is photo
+    # a border that is coloured, not grey: the same
+    blue = np.full((60, 80, 3), (200, 120, 40), np.uint8)
+    assert mo.border_level(blue) is None
 
 
 def test_the_layout_uses_the_joined_orthophoto():
