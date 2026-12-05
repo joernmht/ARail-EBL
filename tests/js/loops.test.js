@@ -31,7 +31,7 @@ test("every mechanism is in a loop or feeds one, and is known (else: tools/loops
   assert.equal(by["web/arail/game/works.js:strain"], "feeds");
 });
 
-test("the page is hidden: not indexed, and linked from no other page", async () => {
+test("the page is hidden: not indexed, and linked from no other page or script", async () => {
   assert.match(made.html, /<meta name="robots" content="noindex, nofollow">/);
   const { readFileSync, readdirSync, statSync } = await import("node:fs");
   const pages = [];
@@ -40,11 +40,12 @@ test("the page is hidden: not indexed, and linked from no other page", async () 
       const p = join(dir, f);
       if (statSync(p).isDirectory()) {
         if (f !== "loops" && f !== "vendor") walk(p);
-      } else if (f.endsWith(".html")) pages.push(p);
+      } else if (f.endsWith(".html") || f.endsWith(".js")) pages.push(p);
     }
   };
   walk(join(ROOT, "web"));
-  for (const p of pages) assert.doesNotMatch(readFileSync(p, "utf8"), /href="[^"]*loops\/?"/, `${p} links to the hidden page`);
+  // an href in a page, or an address of it in a script that makes links ("../loops/", "/loops")
+  for (const p of pages) assert.doesNotMatch(readFileSync(p, "utf8"), /href="[^"]*loops\/?"|["'`][^"'`\s]*(?:\.\.\/|\/)loops\/?["'`#?]/, `${p} links to the hidden page`);
 });
 
 test("every role game's patience is a loop closed through a decision: below its mark it phones, the answer goes back", () => {

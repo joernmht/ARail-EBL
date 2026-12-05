@@ -21,7 +21,7 @@
   ],
   "ignore": [
     {
-      "state": "web/arail/core/disruptions.js:*",
+      "state": "web/arail/core/disruptions.js:mood",
       "why": "the sum of the disruptions' effects (fx.mood is a rate they add to the passengers' mood, an input, not a state)"
     },
     {
