@@ -1007,7 +1007,7 @@ export const GAMES = [
       {
         name: "Terminal", file: "web/game/german/german.js", kind: "class", role: "The terminal from the side: a container and where it goes.",
         attributes: ["chosen: string | null — the place whose container is chosen"],
-        operations: ["build(desk)", "box(b, place, x, y, liftable, tier) — a container; one that can be lifted is a button", "draw(st)", "pick(place) — to its truck at once, else chosen", "put(to, from)", "key(e) — Q W E R, 1 to 6, Escape", "meters(st) — trains waiting, trucks at the gate", "result(points)"],
+        operations: ["build(desk)", "box(b, place, x, y, liftable, tier) — a container; one that can be lifted is a button", "draw(st)", "pick(place) — to its truck at once, else chosen", "drop() — no container chosen any more, nothing moved", "put(to, from)", "key(e) — Q W E R, 1 to 6, Escape (drop)", "meters(st) — trains waiting, trucks at the gate", "result(points)"],
       },
     ],
     relations: [

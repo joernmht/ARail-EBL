@@ -152,6 +152,33 @@ test("the container terminal: a container goes from the train onto a stack, and 
   expect(errors).toEqual([]);
 });
 
+test("the container terminal: Escape only drops the choice, also when the container's truck has come meanwhile", async ({ page }) => {
+  const errors = await open(page, "?game=terminal&seed=1");
+  await start(page);
+  await run(page, 30);
+  const box = page.locator("#desk .box[role=button]").first();
+  const id = (await box.getAttribute("aria-label")).match(/Container (\w+)/)[1];
+  await expect(page.locator("#how")).toContainText("Esc lets go of the container chosen and moves nothing.");
+  await page.keyboard.press("q");
+  await expect(page.locator("#hint")).toHaveText(`${id}: onto which stack?`);
+  await expect(box).toHaveAttribute("aria-pressed", "true");
+  // its truck pulls up while it is chosen
+  await page.evaluate((wants) => {
+    const p = window.__german;
+    p.game.trucks.push({ id: "L9", wants, since: p.game.t, served: false });
+    p.draw();
+  }, id);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#hint")).toHaveText("");
+  await expect(box).toHaveAttribute("aria-pressed", "false");
+  expect(await page.evaluate(() => window.__german.game.jobs.length), "the crane was given no move").toBe(0);
+  await expect(page.getByRole("button", { name: /Onto stack/ })).toHaveCount(0);
+  // chosen by hand it does go to its truck, at once
+  await page.keyboard.press("q");
+  await expect(page.locator("#hint")).toHaveText(`${id} goes to its truck.`);
+  expect(errors).toEqual([]);
+});
+
 test("a game given up for a new one keeps its score as the best", async ({ page }) => {
   await open(page);
   await start(page);

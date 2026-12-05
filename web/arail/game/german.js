@@ -429,7 +429,7 @@ export class GermanTerminalGame extends Game {
       this.trainsMade += 1;
       const boxes = Array.from({ length: loadAt(stage) }, () => {
         this.boxes += 1;
-        const id = `${"ABCDEFGH"[(this.boxes - 1) % 8]}${1 + (Math.floor((this.boxes - 1) / 8) % 99)}`;
+        const id = `${"ABCDEFGH"[(this.boxes - 1) % 8]}${1 + Math.floor((this.boxes - 1) / 8)}`;
         this.due.push({ t: at + PICKUP_S[0] + r.next() * (PICKUP_S[1] - PICKUP_S[0]), wants: id });
         return id;
       });

@@ -58,7 +58,7 @@ class SignalBox {
     ["Click an exit signal (N1 to N3, P2, P3) to let a train out: a regional train stops for 40 seconds and leaves at its time."],
     ["A route set by mistake blocks the others: click its signal again to take it back, while no train has taken it."],
     ["Another track than planned costs 5 of a train's 10 points. A line that fills up costs the game. Which is it worth?"],
-    ["Keys: ", ["A"], " or ", ["F"], " then ", ["1"], " to ", ["3"], " lets a train in; ", ["1"], " to ", ["3"], " alone lets the train of that track out."],
+    ["Keys: ", ["A"], " or ", ["F"], " then ", ["1"], " to ", ["3"], " lets a train in; ", ["1"], " to ", ["3"], " alone lets the train of that track out. ", ["Esc"], " lets go of the signal chosen."],
     ["The timetable never gets thinner. Played well, a game lasts long: the computer manages half an hour to an hour and a half of its clock."],
   ];
 
@@ -262,7 +262,7 @@ class Terminal {
     ["Click a container on the train, then the stack it goes to. Only the top container of a stack can be lifted."],
     ["A container a truck waits for is orange: one click sends it to its truck, if nothing lies on it."],
     ["The crane does one move after the other, up to four ahead. Short ways are fast ways."],
-    ["Keys: ", ["Q"], ["W"], ["E"], ["R"], " a wagon, ", ["1"], " to ", ["6"], " a stack: first where from, then where to."],
+    ["Keys: ", ["Q"], ["W"], ["E"], ["R"], " a wagon, ", ["1"], " to ", ["6"], " a stack: first where from, then where to. ", ["Esc"], " lets go of the container chosen and moves nothing."],
   ];
 
   constructor(page) {
@@ -358,6 +358,13 @@ class Terminal {
     this.page.draw();
   }
 
+  /** No container is chosen any more: nothing is moved, whatever has come for it meanwhile. */
+  drop() {
+    this.chosen = null;
+    this.page.hint("");
+    this.page.draw();
+  }
+
   put(to, from = this.chosen) {
     const g = this.page.game, id = g.top(from);
     const res = g.act("move", from, to);
@@ -369,7 +376,7 @@ class Terminal {
   /** Q W E R: a wagon; 1 to 6: a stack (first where from, then where to); Escape: no choice. */
   key(e) {
     const k = e.key.toLowerCase(), w = WAGON_KEYS.indexOf(k);
-    if (k === "escape" && this.chosen) this.pick(this.chosen);
+    if (k === "escape" && this.chosen) this.drop();
     else if (w >= 0) this.pick(`W${w + 1}`);
     else if (/^[1-6]$/.test(k)) {
       if (this.chosen && this.chosen !== `S${k}`) this.put(`S${k}`);
