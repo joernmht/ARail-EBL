@@ -223,13 +223,15 @@ test("the terminal: no container number comes twice, however long the game goes 
   while (made < 2000) {
     g.t = g.nextTrain;
     g._trains();
-    for (const d of g.due) {
-      assert.equal(seen.has(d.wants), false, `${d.wants} is made a second time (container ${made + 1})`);
-      seen.add(d.wants);
+    // (in the order they were made: the train that rolls in, then those before the terminal)
+    for (const id of [...(g.train?.boxes ?? []), ...g.queue.flatMap((q) => q.boxes)]) {
       made += 1;
+      assert.equal(seen.has(id), false, `${id} is made a second time (container ${made})`);
+      seen.add(id);
     }
-    g.due = [];
+    g.train = null;
     g.queue = [];
+    g.due = [];
   }
   assert.equal(seen.size, g.boxes);
   assert.ok(seen.has("A1") && seen.has("H99") && seen.has("A100"), "the letters go round, the numbers go on");

@@ -158,6 +158,7 @@ test("the container terminal: Escape only drops the choice, also when the contai
   await run(page, 30);
   const box = page.locator("#desk .box[role=button]").first();
   const id = (await box.getAttribute("aria-label")).match(/Container (\w+)/)[1];
+  await expect(page.locator("#how")).toContainText("Esc lets go of the container chosen and moves nothing.");
   await page.keyboard.press("q");
   await expect(page.locator("#hint")).toHaveText(`${id}: onto which stack?`);
   await expect(box).toHaveAttribute("aria-pressed", "true");
