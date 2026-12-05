@@ -1226,6 +1226,8 @@ export class MarketSimulation extends Simulation {
       const sold = Object.entries(this.today.sold).sort((a, b) => b[1] - a[1]).slice(0, 5);
       if (sold.length) card.sections = [...(card.sections || []), { title: "Sold today", lines: sold.map(([id, n]) => `${n} × ${MARKET_GOODS[id]?.name ?? id}`) }];
       card.rows.push(["Takings today", `${Math.round(this.today.takings)} €`]);
+      // (who left with things still to do, the queues too long for their mood: `_hadEnough`)
+      if (this.today.early) card.rows.push(["Had enough today", `${this.today.early} ${this.today.early === 1 ? "person" : "people"}`]);
     }
   }
 

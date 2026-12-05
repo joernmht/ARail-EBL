@@ -93,6 +93,7 @@ export const TEXTS = {
   "a ride": "eine Fahrt",
   "{n} %: the queues were long": "{n} %: die Schlangen waren lang",
   "Had enough": "Hatte genug",
+  "Had enough today": "Hatten heute genug",
   "left without {what}": "ging ohne {what}",
   "On the way from the station to the market": "Unterwegs vom Bahnhof zum Markt",
   "On the way to the market": "Unterwegs zum Markt",

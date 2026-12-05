@@ -6025,11 +6025,11 @@
              3
             ],
             "details": {
-             "text": "Reads mood (lines 1242, 1242).",
+             "text": "Reads mood (lines 1244, 1244).",
              "eq": "score: v.mood",
              "ref": {
               "file": "web/arail/sims/market.js",
-              "line": 1242
+              "line": 1244
              }
             }
            }

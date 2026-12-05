@@ -257,11 +257,20 @@ test("the market: a visitor who has had enough of the queues leaves what they st
   assert.equal(v.task?.type, "leave", "on the way to the gate");
   assert.equal(market.marketStats().early, early + 1, "counted with those who left early");
   assert.ok(market.describeAgent(v).rows.some((r) => r[0] === "Had enough" && /a hot drink · something to eat · a ride/.test(r[1])));
-  // in a good mood the plan is kept
-  const w = market.visitors.find((x) => x !== v && x.state === "market" && x.plan.length && x.mood >= HAD_ENOUGH);
-  if (w) {
-    const n = w.plan.length;
-    world.step(0.1);
-    assert.ok(w.plan.length >= n - 1 && !w.left);
-  }
+  // the square's card counts them
+  const card = { rows: [] };
+  market.describeObject(world.getObject(v.venue), card);
+  assert.deepEqual(card.rows.find((r) => r[0] === "Had enough today"), ["Had enough today", `${early + 1} ${early + 1 === 1 ? "person" : "people"}`]);
+  // in a good mood the plan is kept: the next thing to do is taken from it, the rest still wanted
+  const w = market.visitors.find((x) => x !== v && x.state === "market" && x.profile.age !== "child");
+  assert.ok(w, "another visitor on the square");
+  market._leaveQueues(w);
+  market._leaveTable(w);
+  w.task = null;
+  w.plan = ["drink", "food", "ride"];
+  w.mood = HAD_ENOUGH;
+  world.step(0.1);
+  assert.ok(!w.left, "nothing is given up");
+  assert.ok(w.plan.length >= 2 && w.task?.type !== "leave", "the plan is kept, and its next thing begun");
+  assert.equal(market.marketStats().early, early + 1, "and nobody else is counted");
 });
