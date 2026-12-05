@@ -95,3 +95,15 @@ test("a threshold that calls an accumulator is linked to that call only, not to 
     assert.match(JSON.stringify(model.root), new RegExp(`"id":"${from[0].to.replace(/[.]/g, "\\.")}"[^}]*Δ = −10`));
   });
 });
+
+test("an ignore with a receiver (file:name@via) covers that property only, not every write of the name in the file", () => {
+  const src = `class D {
+    effects(fx, e) { fx.mood = Math.max(-1, fx.mood + e.mood); }
+    worse(d, dt) { d.mood = Math.min(1, d.mood + 0.1 * dt); }
+  }`;
+  const narrow = run(src, { states: [], ignore: [{ state: "a.js:mood@fx", why: "the sum of effects" }] });
+  assert.deepEqual(narrow.analysis.candidates.map((c) => c.id), ["a.js:mood"], "d.mood is still found");
+  const wide = run(src, { states: [], ignore: ["a.js:mood"] });
+  assert.deepEqual(wide.analysis.candidates, []);
+  assert.deepEqual(wide.problems, []);
+});

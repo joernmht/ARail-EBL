@@ -11,7 +11,7 @@
 | `exclude` | `[]` | files to leave out |
 | `out` | "regelkreis" | where `index.html` and `model.json` go |
 | `states` | `[]` | the names of the states (globs: `mood`, `patience-*`) |
-| `ignore` | `[]` | what to leave out, as `file:name` (globs: `src/a.js:*`) or `{ "state": "file:name", "why": "…" }`: properties that are not states of the diagram, also those the audit finds updated like one (an `ignore` that matches nothing fails the audit) |
+| `ignore` | `[]` | what to leave out, as `file:name` (globs: `src/a.js:*`) or `{ "state": "file:name", "why": "…" }`. `file:name` covers every write of that name in the file; `file:name@via` only those through that receiver (`src/a.js:mood@fx` is `fx.mood`, not `p.mood`). They are properties that are not states of the diagram, also those the audit finds updated like one (an `ignore` that matches nothing fails the audit) |
 | `open` | `{}` | states acknowledged as open, `{ "file:name": "why" }`: in no loop and feeding none, on purpose (the audit fails on any other open state, and on an acknowledgement of a state that is not open) |
 | `time` | `["dt"]` | the names of the time step: a write with one of them is a rate |
 | `random` | `["rng", "random"]` | what a random generator is called |

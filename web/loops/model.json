@@ -5335,6 +5335,92 @@
     ]
    },
    {
+    "id": "d-web-arail-ops",
+    "kind": "group",
+    "title": "web/arail/ops",
+    "children": [
+     {
+      "id": "f-web-arail-ops-story-js",
+      "kind": "group",
+      "title": "story.js",
+      "subtitle": "web/arail/ops/story.js",
+      "children": [
+       {
+        "id": "st-web-arail-ops-story-js-mood",
+        "kind": "group",
+        "title": "Rail operations story: mood of a scene",
+        "subtitle": "OpsStory",
+        "summary": "open",
+        "children": [
+         {
+          "id": "st-web-arail-ops-story-js-mood.sum",
+          "kind": "sum",
+          "label": "Σ",
+          "at": [
+           1,
+           1
+          ],
+          "details": {
+           "text": "Summing point: what changes the state, the rates and the impulses at events."
+          }
+         },
+         {
+          "id": "st-web-arail-ops-story-js-mood.int",
+          "kind": "I",
+          "label": "mood",
+          "tf": "1/s",
+          "at": [
+           2,
+           1
+          ],
+          "details": {
+           "text": "Integrator: mood(t) = mood(0) + ∫ (rates) dt + Σ impulses.",
+           "eq": "dmood/dt = Σ rates + Σ Δᵢ·δ(t − tᵢ)",
+           "list": [
+            "set: MOOD[step] ?? 0.9 in compose (line 246)",
+            "set: 0.45 + 0.25 · part(k, 0.6, 1) in compose (line 247)"
+           ],
+           "ref": {
+            "file": "web/arail/ops/story.js",
+            "line": 246
+           }
+          }
+         }
+        ],
+        "details": {
+         "file": "web/arail/ops/story.js",
+         "key": "mood",
+         "classes": [
+          "OpsStory"
+         ],
+         "vias": [
+          "scene"
+         ],
+         "loop": {
+          "status": "open",
+          "text": "web/arail/ops/story.js:mood",
+          "why": "the mood of the people in a scripted scene of the rail operations' story: set from a table at each step and only drawn"
+         }
+        },
+        "at": [
+         0,
+         0
+        ]
+       }
+      ],
+      "at": [
+       0,
+       0
+      ],
+      "summary": "1 state in web/arail/ops/story.js"
+     }
+    ],
+    "at": [
+     0,
+     2
+    ]
+   },
+   {
     "id": "d-web-arail-sims",
     "kind": "group",
     "title": "web/arail/sims",
@@ -6624,7 +6710,7 @@
     ],
     "at": [
      0,
-     2
+     3
     ]
    },
    {
@@ -7796,6 +7882,11 @@
    "label": "mood-{who}"
   },
   {
+   "from": "st-web-arail-ops-story-js-mood.sum",
+   "to": "st-web-arail-ops-story-js-mood.int",
+   "label": "dmood/dt"
+  },
+  {
    "from": "st-web-arail-sims-cycling-js-mood.sum",
    "to": "st-web-arail-sims-cycling-js-mood.int",
    "label": "dmood/dt"
@@ -8421,6 +8512,8 @@
   "web/arail/core/walking.js",
   "web/arail/core/weather.js",
   "web/arail/core/world.js",
+  "web/arail/feeds/mock.js",
+  "web/arail/feeds/websocket.js",
   "web/arail/game/asset-manager.js",
   "web/arail/game/budget.js",
   "web/arail/game/career.js",
@@ -8445,13 +8538,140 @@
   "web/arail/game/works.js",
   "web/arail/game/workshop.js",
   "web/arail/game/yard.js",
+  "web/arail/hump/control.js",
+  "web/arail/hump/cuts.js",
+  "web/arail/hump/diagrams.js",
+  "web/arail/hump/index.js",
+  "web/arail/hump/object.js",
+  "web/arail/hump/params.js",
+  "web/arail/hump/physics.js",
+  "web/arail/hump/simulation.js",
+  "web/arail/hump/yard.js",
+  "web/arail/i18n/de/access.js",
+  "web/arail/i18n/de/cards.js",
+  "web/arail/i18n/de/crossings.js",
+  "web/arail/i18n/de/general.js",
+  "web/arail/i18n/de/hump.js",
+  "web/arail/i18n/de/intro.js",
+  "web/arail/i18n/de/market.js",
+  "web/arail/i18n/de/mobility.js",
+  "web/arail/i18n/de/modes.js",
+  "web/arail/i18n/de/parking.js",
+  "web/arail/i18n/de/plan.js",
+  "web/arail/i18n/de/rail-dynamics.js",
+  "web/arail/i18n/de/rail-lines.js",
+  "web/arail/i18n/de/rail-systems.js",
+  "web/arail/i18n/de/rail-trains.js",
+  "web/arail/i18n/de/settings.js",
+  "web/arail/i18n/de/streets.js",
+  "web/arail/i18n/de/town.js",
+  "web/arail/i18n/de/traffic-signs.js",
+  "web/arail/i18n/de/traffic.js",
+  "web/arail/i18n/de/trams.js",
+  "web/arail/i18n/de/types.js",
+  "web/arail/i18n/de/weather.js",
+  "web/arail/i18n/de.js",
+  "web/arail/i18n/en.js",
+  "web/arail/i18n/index.js",
+  "web/arail/index.js",
+  "web/arail/infra/assets.js",
+  "web/arail/infra/catalog.js",
+  "web/arail/infra/config.js",
+  "web/arail/infra/disruptions.js",
+  "web/arail/infra/engine.js",
+  "web/arail/infra/export.js",
+  "web/arail/infra/factory.js",
+  "web/arail/infra/index.js",
+  "web/arail/infra/network.js",
+  "web/arail/infra/objects.js",
+  "web/arail/infra/projects.js",
+  "web/arail/infra/simulation.js",
+  "web/arail/infra/staff.js",
+  "web/arail/infra/story.js",
+  "web/arail/journeys/index.js",
+  "web/arail/journeys/planner.js",
+  "web/arail/journeys/rail.js",
+  "web/arail/journeys/simulation.js",
+  "web/arail/journeys/story.js",
+  "web/arail/objects/building-kit.js",
+  "web/arail/objects/building.js",
+  "web/arail/objects/bus-line.js",
+  "web/arail/objects/bus-stop.js",
+  "web/arail/objects/bus-terminal.js",
+  "web/arail/objects/crossings.js",
+  "web/arail/objects/houses.js",
+  "web/arail/objects/index.js",
+  "web/arail/objects/label.js",
+  "web/arail/objects/landscape.js",
+  "web/arail/objects/market.js",
+  "web/arail/objects/parking.js",
+  "web/arail/objects/platform.js",
+  "web/arail/objects/road.js",
+  "web/arail/objects/signs.js",
+  "web/arail/objects/station.js",
+  "web/arail/objects/street-profile.js",
+  "web/arail/objects/tabletop.js",
+  "web/arail/objects/track.js",
+  "web/arail/objects/traffic-signs.js",
+  "web/arail/objects/tram.js",
+  "web/arail/objects/trees.js",
+  "web/arail/objects/underpass.js",
+  "web/arail/ops/config.js",
+  "web/arail/ops/contracts.js",
+  "web/arail/ops/crew.js",
+  "web/arail/ops/crewdesk.js",
+  "web/arail/ops/depot.js",
+  "web/arail/ops/disruptions.js",
+  "web/arail/ops/engine.js",
+  "web/arail/ops/experiment.js",
+  "web/arail/ops/fleet.js",
+  "web/arail/ops/index.js",
+  "web/arail/ops/plan.js",
+  "web/arail/ops/simulation.js",
+  "web/arail/ops/story.js",
+  "web/arail/ops/timetable.js",
+  "web/arail/ops/util.js",
+  "web/arail/ops/workshop.js",
+  "web/arail/plan/drawing.js",
+  "web/arail/plan/dxf.js",
+  "web/arail/plan/infra.js",
+  "web/arail/rail/ahead.js",
+  "web/arail/rail/compat.js",
+  "web/arail/rail/disruptions.js",
+  "web/arail/rail/draw.js",
+  "web/arail/rail/dynamics.js",
+  "web/arail/rail/index.js",
+  "web/arail/rail/lines.js",
+  "web/arail/rail/objects.js",
+  "web/arail/rail/protection.js",
+  "web/arail/rail/running.js",
+  "web/arail/rail/stock.js",
+  "web/arail/rail/systems.js",
+  "web/arail/rail/trains.js",
+  "web/arail/rail/vehicles.js",
   "web/arail/sims/cycling.js",
   "web/arail/sims/index.js",
   "web/arail/sims/learning.js",
   "web/arail/sims/market.js",
   "web/arail/sims/passengers.js",
   "web/arail/sims/town.js",
-  "web/arail/sims/traffic.js"
+  "web/arail/sims/traffic.js",
+  "web/arail/software/index.js",
+  "web/arail/software/landscape.js",
+  "web/arail/software/neustadt.js",
+  "web/arail/software/route-setting.js",
+  "web/arail/software/slots.js",
+  "web/arail/software/testbed.js",
+  "web/arail/terminal/draw.js",
+  "web/arail/terminal/handlers.js",
+  "web/arail/terminal/index.js",
+  "web/arail/terminal/model.js",
+  "web/arail/terminal/movers.js",
+  "web/arail/terminal/objects.js",
+  "web/arail/terminal/operations.js",
+  "web/arail/terminal/rolling.js",
+  "web/arail/terminal/types.js",
+  "web/arail/terminal/visits.js"
  ],
  "diagnostics": []
 }

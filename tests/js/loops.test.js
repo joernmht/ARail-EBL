@@ -9,6 +9,7 @@ import { MOOD as ROUTE_MOOD } from "../../web/arail/game/route-setting.js";
 import { MOOD as WORKS_MOOD } from "../../web/arail/game/works.js";
 import { MOOD as YARD_MOOD } from "../../web/arail/game/yard.js";
 import { LEARNING } from "../../web/arail/core/modes.js";
+import { HEALTH } from "../../web/arail/game/contract-manager.js";
 import { check, generate, loadConfig } from "../../tools/regelkreis/src/index.js";
 import { ROOT } from "./helpers.js";
 
@@ -71,6 +72,18 @@ test("what was found agrees with the constants of the code", () => {
   assert.deepEqual(yard.thresholds.map((t) => Number(t.c)).sort((a, b) => a - b), [YARD_MOOD.act, YARD_MOOD.call]);
   const experience = state("web/arail/core/modes.js:table").writes.find((w) => w.kind === "lag");
   assert.match(experience.gain, new RegExp(`^${LEARNING.rate} `));
+});
+
+test("the contract game's health closes through a declared link, whose numbers are still those of the code", () => {
+  // below HEALTH.cuts_below the operator's own failures rise × HEALTH.cuts (ContractGame._rates): the code makes that
+  // threshold, the configuration declares where it leads (more penalties, less health), so both must agree
+  const cut = state("web/arail/game/contract-manager.js:health").thresholds.find((t) => t.fn === "_rates");
+  assert.ok(cut, "_rates still compares the health with a threshold");
+  assert.deepEqual([cut.op, Number(cut.c), cut.actions.join()], ["<", HEALTH.cuts_below, `→ ${HEALTH.cuts}`]);
+  const link = loadConfig(CONFIG).links.find((l) => l.from === l.to && l.from.endsWith("contract-manager.js:health"));
+  // (the numbers as they stand: 0.3 must not pass for 0.35)
+  const said = (n) => new RegExp(`(?<![\\d.])${String(n).replace(".", "\\.")}(?![\\d.])`).test(link.label);
+  assert.ok(said(HEALTH.cuts_below) && said(HEALTH.cuts) && /below/.test(link.label), `the declared link says "${link.label}", the code: below ${HEALTH.cuts_below}, × ${HEALTH.cuts}`);
 });
 
 test("the passengers' mood: an integrator within 0 … 1, rates while waiting, impulses at the doors", () => {

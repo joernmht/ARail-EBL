@@ -3,9 +3,7 @@
   "description": "Mood, patience, goodwill, strain and learning, extracted from the code by regelkreis",
   "root": "..",
   "include": [
-    "web/arail/core/*.js",
-    "web/arail/sims/*.js",
-    "web/arail/game/*.js"
+    "web/arail/**/*.js"
   ],
   "out": "../web/loops",
   "states": [
@@ -21,23 +19,27 @@
   ],
   "ignore": [
     {
-      "state": "web/arail/core/disruptions.js:mood",
+      "state": "web/arail/core/disruptions.js:mood@fx",
       "why": "the sum of the disruptions' effects (fx.mood is a rate they add to the passengers' mood, an input, not a state)"
     },
     {
-      "state": "web/arail/sims/town.js:bad",
+      "state": "web/arail/sims/town.js:bad@r",
       "why": "a trip's record (r.bad): the input of the trip memory's lag, not a state"
     },
     {
-      "state": "web/arail/sims/town.js:ratio",
+      "state": "web/arail/sims/town.js:bad@m.record",
+      "why": "a trip's record (r.bad): the input of the trip memory's lag, not a state"
+    },
+    {
+      "state": "web/arail/sims/town.js:ratio@o",
       "why": "a mode option's ratio for one choice (o.ratio), not a state"
     },
     {
-      "state": "web/arail/sims/traffic.js:ratio",
+      "state": "web/arail/sims/traffic.js:ratio@car",
       "why": "a finished drive's ratio, handed to the town's experience"
     },
     {
-      "state": "web/arail/sims/market.js:table",
+      "state": "web/arail/sims/market.js:table@v",
       "why": "the table a visitor sits at (a place, not a quantity)"
     },
     {
@@ -111,6 +113,34 @@
     {
       "state": "web/arail/game/workshop.js:done",
       "why": "the progress of a job in the workshop (work done, up to the work there is)"
+    },
+    {
+      "state": "web/arail/infra/projects.js:ratio@p",
+      "why": "a project's benefit-cost ratio (NKV), worked out once when it enters the programme, not a state"
+    },
+    {
+      "state": "web/arail/infra/projects.js:hiddenDefects",
+      "why": "the defects of a finished project that nobody has found yet, drawn once at its acceptance: a count"
+    },
+    {
+      "state": "web/arail/infra/assets.js:h",
+      "why": "an asset's true health in the infrastructure game: wear, repairs and storms, managed by the player's work orders; not drawn yet (a candidate for a loop of its own)"
+    },
+    {
+      "state": "web/arail/infra/engine.js:h",
+      "why": "an asset's true health, set at the start and lowered by storms (see infra/assets.js:h)"
+    },
+    {
+      "state": "web/arail/infra/engine.js:data",
+      "why": "the quality of an asset's records (0.2 … 1), raised by condition monitoring: known or not known, not a state of a loop"
+    },
+    {
+      "state": "web/arail/terminal/handlers.js:_tau",
+      "why": "the time into a crane's move, for its animation: a clock"
+    },
+    {
+      "state": "web/arail/feeds/mock.js:v",
+      "why": "the speed of a mock feed's train: kinematics"
     }
   ],
   "repo": "https://github.com/joernmht/ARail-EBL",
@@ -120,7 +150,8 @@
     "web/arail/sims/cycling.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table",
     "web/arail/sims/market.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table; it is handed on as the passengers' mood when a visitor boards",
     "web/arail/sims/passengers.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table",
-    "web/arail/sims/town.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table; what a resident learns from a trip goes into the trip memory, not into the mood"
+    "web/arail/sims/town.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table; what a resident learns from a trip goes into the trip memory, not into the mood",
+    "web/arail/ops/story.js:mood": "the mood of the people in a scripted scene of the rail operations' story: set from a table at each step and only drawn"
   },
   "hidden": true,
   "titles": {
@@ -137,7 +168,8 @@
     "web/arail/sims/cycling.js:mood": "Cyclists' mood",
     "web/arail/sims/market.js:mood": "Market visitors' mood",
     "web/arail/sims/passengers.js:mood": "Passengers' mood",
-    "web/arail/sims/town.js:mood": "Residents' mood"
+    "web/arail/sims/town.js:mood": "Residents' mood",
+    "web/arail/ops/story.js:mood": "Rail operations story: mood of a scene"
   },
   "declaredTitle": "Declared by hand: what the code does through other modules or through time",
   "blocks": [

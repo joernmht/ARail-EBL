@@ -64,10 +64,11 @@ export function analyse(files, config = {}) {
   });
   const ignoreMatchers = ignorePatterns.map((p) => matcher([p]));
   const ignoreHits = new Set();
-  const ignored = (name) => {
+  // "file:key" covers every write of that name in the file; "file:key@via" only those through that receiver (p.mood: "p")
+  const ignored = (name, via = null) => {
     let hit = false;
     ignoreMatchers.forEach((m, k) => {
-      if (m(name)) {
+      if (ignorePatterns[k].includes("@") ? via != null && m(`${name}@${via}`) : m(name)) {
         ignoreHits.add(k);
         hit = true;
       }
@@ -494,7 +495,7 @@ export function analyse(files, config = {}) {
       const target = n.type === "AssignmentExpression" ? n.left : n.argument;
       const { fn, at } = fnOf(u, anc);
       const s = stateOf(target, fn, u);
-      if (!s || ignored(`${u.file}:${s.key}`)) return;
+      if (!s || ignored(`${u.file}:${s.key}`, s.via)) return;
       const c = classify(n, unwrap(target), u, fn, anc, at);
       if (!c) return;
       if (!isState(s.key)) {

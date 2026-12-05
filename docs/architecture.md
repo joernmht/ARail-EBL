@@ -13,7 +13,7 @@ The **control loops** have a page of their own, a hidden one (`web/loops/`: link
 The diagram zooms, and each loop is a group that opens and closes. It is drawn from the code by `tools/regelkreis` (`npm run loops`), a tool that reads the syntax without running it, configured in `tools/loops.config.json`. `tests/js/loops.test.js` fails while the page is not what the code gives. It also runs the tool's **audit**:
 
 - every state must be in a loop or feed one, else the configuration acknowledges it as open, with the reason;
-- every property the code updates like a state (a first-order lag, a sum held within limits) must be named in the configuration, as a state or ignored with the reason.
+- every property the code updates like a state (a first-order lag, a sum held within limits), anywhere in `web/arail`, must be named in the configuration, as a state or ignored with the reason. An ignore names one property (`file:name@receiver`, such as `disruptions.js:mood@fx`), or every write of that name in its file (`file:name`).
 
 So new code cannot add a mechanism that no loop sees.
 
