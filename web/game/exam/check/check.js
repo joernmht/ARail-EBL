@@ -5,7 +5,7 @@
 // pasted. A genuine ticket can be kept on this device (a student's own phone: the Führerschein opens
 // with a Bahnsteigkarte kept).
 import { EXAMS } from "../../../arail/game/exam.js";
-import { checkTicket, dayMark, localDate } from "../../../arail/game/ticket.js";
+import { checkTicket, dayMark, localDate, ticketCode } from "../../../arail/game/ticket.js";
 import { $, h, mount, storage } from "../../../app/ui.js";
 import { dateText } from "../card.js";
 import { TICKETS_KEY } from "../keys.js";
@@ -44,10 +44,12 @@ async function check(code) {
     mount(out, h("div", { class: "check-verdict bad" }, h("p", { class: "big" }, "Not valid"), h("p", {}, r.reason)));
     return;
   }
-  const t = r.ticket, exam = EXAMS[t.exam], kept = storage.get(TICKETS_KEY, []);
+  // kept as the bare code, whatever was pasted (a link ends in it): the same ticket is kept once
+  const t = r.ticket, exam = EXAMS[t.exam], bare = ticketCode(code), stored = storage.get(TICKETS_KEY, []);
+  const kept = (Array.isArray(stored) ? stored : []).map((c) => ticketCode(c) ?? c);
   const keep = h("button", { class: "btn", type: "button", onclick: () => {
-    const codes = Array.isArray(kept) ? kept : [];
-    if (!codes.includes(code)) storage.set(TICKETS_KEY, [...codes, code]);
+    const codes = [...new Set(kept)];
+    storage.set(TICKETS_KEY, codes.includes(bare) ? codes : [...codes, bare]);
     keep.replaceWith(h("p", { class: "hint" }, "Kept on this phone: the EBL tests here open the next test for this name."));
   } }, "This is my ticket: keep it on this phone");
   mount(out, h("div", { class: "check-verdict ok" },
@@ -60,7 +62,7 @@ async function check(code) {
       h("dt", {}, "Mark of its day"), h("dd", { translate: "no" }, markEl(t.mark)),
       h("dt", {}, "Ticket"), h("dd", { translate: "no" }, `No. ${t.serial}`)),
     r.days > 0 ? h("p", { class: "hint" }, `Made ${ago(r.days)}: its mark is that day's, not today's.`) : null,
-    Array.isArray(kept) && kept.includes(code) ? null : keep));
+    kept.includes(bare) ? null : keep));
 }
 
 $("#pasteForm").addEventListener("submit", (e) => {

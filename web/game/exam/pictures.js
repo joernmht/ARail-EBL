@@ -81,8 +81,57 @@ function stationPicture(p, station = STATION) {
       out.push(svg("text", { class: `label small${on ? " on" : ""}`, x: lx - s.dir * 14, y: ly + 5, "text-anchor": s.dir > 0 ? "end" : "start" }, id));
     }
   }
-  const what = route ? "one route lit" : hl.track ? "one track lit" : hl.signal ? "one signal ringed" : hl.point ? "one point ringed" : "its tracks, platforms, points and signals";
-  return frame(X(X1) + 30, Y(3) + 46, `The plan of ${station.name}: ${what}`, out);
+  return frame(X(X1) + 30, Y(3) + 46, stationText(p, station), out);
+}
+
+/**
+ * The plan of the station in words, for who cannot see it: what is lit or ringed, said by where it lies
+ * and never by a name the picture does not write (the name is what a question asks for), then the
+ * names the picture writes, each with its place.
+ * @param {{highlight?: {route?: string, track?: string, signal?: string, point?: string}, labels?: string}} p
+ * @returns {string}
+ */
+export function stationText(p, station = STATION) {
+  const hl = p.highlight ?? {}, show = p.labels ?? "all";
+  const want = (k) => show === "all" || show === k;
+  const tracks = Object.values(station.sections).filter((s) => s.track).sort((a, b) => a.draw[0][0][1] - b.draw[0][0][1]);
+  const nth = tracks.length === 3 ? ["top", "middle", "bottom"] : tracks.map((_, i) => `${i + 1}.`);
+  // a platform track by its place in the plan
+  const placeOf = (track) => `the ${nth[tracks.findIndex((s) => s.track === track)]} of the ${tracks.length} platform tracks`;
+  const trackOf = (sec) => station.sections[sec].track;
+  // a signal by its place: an entry signal at an end of the station, an exit signal at an end of its track
+  const signalPlace = (id) => {
+    const g = station.signals[id];
+    return g.kind === "entry" ? `at the ${g.dir > 0 ? "left" : "right"} end of the station` : `at the ${g.dir > 0 ? "right" : "left"} end of ${placeOf(trackOf(g.section))}`;
+  };
+  const route = hl.route ? station.routes.find((r) => r.id === hl.route) : null;
+  const parts = [];
+  if (route) {
+    const g = station.signals[route.from], ws = Object.values(route.points), turned = ws.filter((x) => x !== "+").length;
+    const over = ws.length ? `over ${ws.length} ${ws.length === 1 ? "point" : "points"}, ${turned ? `${turned} of them diverging` : "all straight"}` : "over no points";
+    const to = tracks.some((s) => s.track === route.to) ? `into ${placeOf(route.to)}` : `out to the ${g.dir > 0 ? "right" : "left"}${show !== "none" ? `, towards ${route.to}` : ""}`;
+    parts.push(`A route is lit, its signal green: from ${show !== "none" ? `signal ${route.from}` : "the signal"} ${signalPlace(route.from)}, ${over}, ${to}`);
+  } else if (hl.track) parts.push(`One track is lit: ${placeOf(hl.track)}`);
+  else if (hl.signal) parts.push(`One signal is ringed: the ${station.signals[hl.signal].kind} signal ${signalPlace(hl.signal)}`);
+  else if (hl.point) {
+    const xs = Object.entries(station.points).sort((a, b) => a[1].at[0] - b[1].at[0]).map(([id]) => id);
+    parts.push(`One point is ringed: ${hl.point}, point ${xs.indexOf(hl.point) + 1} of ${xs.length} from the left`);
+  }
+  if (show !== "none") parts.push(`${station.west} is to the left, ${station.east} to the right`);
+  // the tracks' names: all of them, or beside a lit track those of the others
+  const named = tracks.filter((s) => want("tracks") || (hl.track && hl.track !== s.track && show !== "none"));
+  if (named.length === tracks.length) parts.push(`The platform tracks from the top: ${tracks.map((s) => s.track).join(", ")}`);
+  else if (named.length) parts.push(`The other tracks are named: ${named.map((s) => `${s.track} (${nth[tracks.indexOf(s)]})`).join(", ")}`);
+  if (want("platforms")) parts.push("Platform 1 lies below the bottom track, platform 2 between the two upper tracks");
+  if (want("signals")) {
+    const of = (kind, dir) => Object.entries(station.signals).filter(([, g]) => g.kind === kind && g.dir === dir).sort((a, b) => a[1].at[1] - b[1].at[1]).map(([id]) => id);
+    const entry = [[1, "left"], [-1, "right"]].flatMap(([dir, end]) => of("entry", dir).map((id) => `${id} at the ${end} end`));
+    const exits = [[1, "right"], [-1, "left"]].map(([dir, end]) => [of("exit", dir), end]).filter(([ids]) => ids.length)
+      .map(([ids, end]) => `at the ${end} end of the tracks ${ids.map((id) => `${id} (${nth[tracks.findIndex((s) => s.track === trackOf(station.signals[id].section))]})`).join(", ")}`);
+    parts.push(`Entry signals: ${entry.join(", ")}`, `Exit signals: ${exits.join("; ")}`);
+  }
+  if (show === "all") parts.push(`The points from the left: ${Object.entries(station.points).sort((a, b) => a[1].at[0] - b[1].at[0]).map(([id]) => id).join(", ")}`);
+  return `The plan of ${station.name}. ${parts.join(". ")}.`;
 }
 
 /* ------------------------------------------------------------------ the control table */

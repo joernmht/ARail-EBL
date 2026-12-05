@@ -143,4 +143,5 @@
 .check-swatch { display: inline-block; width: 1em; height: 1em; border-radius: 3px; vertical-align: -.12em; margin-right: 6px; border: 1px solid var(--line); }
 .check-form textarea { width: 100%; min-height: 4.5em; font: inherit; font-family: var(--mono); font-size: .9rem; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); }
 .check-form label { display: block; font-weight: 700; }
-.exam-error { border-left: 4px solid var(--danger); }
+.exam-error, .exam-load-error { border-left: 4px solid var(--danger); }
+.exam-load-error { display: grid; gap: 10px; justify-items: start; }

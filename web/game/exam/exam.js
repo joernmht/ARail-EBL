@@ -8,7 +8,7 @@
 // questions, and an answer given stays given. The tickets are kept too; the Führerschein opens only
 // with a genuine Bahnsteigkarte among them (its link opened on the check page can be kept here).
 import { EXAMS, drawTest, scoreTest } from "../../arail/game/exam.js";
-import { base32, checkTicket, cleanName, issueTicket, localDate } from "../../arail/game/ticket.js";
+import { base32, checkTicket, cleanName, issueTicket, localDate, sameName, ticketCode } from "../../arail/game/ticket.js";
 import { $, h, mount, storage } from "../../app/ui.js";
 import { checkUrl, dateText, savePng, ticketCard } from "./card.js";
 import { CURRENT_KEY, NAME_KEY, PENDING_KEY, TICKETS_KEY } from "./keys.js";
@@ -51,14 +51,20 @@ class ExamPage {
       this.ready = true;
       return;
     }
-    const cur = storage.get(CURRENT_KEY, null);
+    const cur = this.kept();
     const want = new URLSearchParams(location.search).get("test");
-    if (cur && EXAMS[cur.exam] && Number.isInteger(cur.seed)) await this.resume(cur);
+    if (cur) await this.resume(cur);
     else {
       this.home();
       if (want && EXAMS[want] && this.open(want)) await this.start(want);
     }
     this.ready = true;
+  }
+
+  /** The test being taken, as this device keeps it between visits; null when there is none. */
+  kept() {
+    const cur = storage.get(CURRENT_KEY, null);
+    return cur && EXAMS[cur.exam] && Number.isInteger(cur.seed) ? cur : null;
   }
 
   /**
@@ -88,10 +94,27 @@ class ExamPage {
     return t;
   }
 
-  /** A test's bank of questions (loaded once). */
+  /** A test's bank of questions (loaded once); it throws when the file cannot be had or read. */
   async bank(id) {
-    this.banks[id] ??= await fetch(EXAMS[id].bank).then((r) => r.json());
+    if (!this.banks[id]) {
+      const r = await fetch(EXAMS[id].bank);
+      if (!r.ok) throw new Error(`${EXAMS[id].bank}: ${r.status}`);
+      this.banks[id] = await r.json();
+    }
     return this.banks[id];
+  }
+
+  /**
+   * The questions could not be loaded (no network, the file not there): the home screen says so and
+   * offers to try again. A test that was being taken stays kept on this device and goes on then.
+   */
+  failed(cur) {
+    this.test = null;
+    this.home();
+    const again = h("button", { class: "btn primary", type: "button", onclick: () => this.resume(cur) }, "Try again");
+    mount($("#loadError"), h("p", {}, "The questions could not be loaded. Check the connection and try again; a test you were taking is kept."), again);
+    $("#loadError").hidden = false;
+    again.focus();
   }
 
   /** The tickets kept, checked again (a damaged one is dropped). */
@@ -102,20 +125,20 @@ class ExamPage {
     if (secure()) {
       for (const code of Array.isArray(codes) ? codes : []) {
         const r = await checkTicket(code, "9999-12-31");
-        if (r.ok) out.push({ ...r.ticket, code });
+        // (a ticket kept twice, once as its code and once as its link, is one ticket)
+        if (r.ok && !out.some((t) => t.sig === r.ticket.sig)) out.push({ ...r.ticket, code: ticketCode(code) });
       }
     }
     this.tickets = out;
   }
 
-  /** Whether a test may be taken here: the one it needs passed (a ticket of it kept). */
   /**
    * Whether a test may be taken here: the one it needs passed, by a ticket kept on this device in the
    * name typed (a ticket of somebody else, kept on a shared phone, opens nothing for another name).
    */
   open(id) {
-    const needs = EXAMS[id].needs, me = this.name().toLocaleLowerCase();
-    return !needs || this.tickets.some((t) => t.exam === needs && t.name.toLocaleLowerCase() === me);
+    const needs = EXAMS[id].needs, me = this.name();
+    return !needs || this.tickets.some((t) => t.exam === needs && sameName(t.name, me));
   }
 
   name() {
@@ -124,6 +147,7 @@ class ExamPage {
 
   show(screen) {
     for (const id of ["home", "quiz", "result"]) $(`#${id}`).hidden = id !== screen;
+    $("#loadError").hidden = true;
     scrollTo({ top: 0 });
   }
 
@@ -187,12 +211,21 @@ class ExamPage {
       return;
     }
     this.test = null;
+    // a test kept on this device goes on first (the home screen shows only while its questions could not be loaded)
+    const kept = this.kept();
+    if (kept) return this.resume(kept);
     const seed = new DataView(random(4).buffer).getUint32(0) || 1;
     await this.resume({ exam: id, seed, answers: [], at: 0, name });
   }
 
   async resume(cur) {
-    this.test = drawTest(cur.exam, await this.bank(cur.exam), cur.seed, this.labMap);
+    let bank;
+    try {
+      bank = await this.bank(cur.exam);
+    } catch {
+      return this.failed(cur);
+    }
+    this.test = drawTest(cur.exam, bank, cur.seed, this.labMap);
     this.answers = Array.isArray(cur.answers) ? cur.answers.slice(0, this.test.questions.length) : [];
     this.at = Math.min(cur.at ?? 0, this.test.questions.length - 1);
     this.taker = cur.name ?? this.name();

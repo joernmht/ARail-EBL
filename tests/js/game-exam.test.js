@@ -12,7 +12,7 @@ import { qrEncode, qrPath } from "../../web/arail/core/qr.js";
 import { createRng } from "../../web/arail/core/math.js";
 import { EXAMS, compatible, drawTest, passMark, photoQuestions, pictureProblem, poolOf, scoreTest, stationQuestions, validateBank } from "../../web/arail/game/exam.js";
 import { STATION } from "../../web/arail/game/signaller.js";
-import { checkTicket, cleanName, dayMark, daysBetween, fromBase64Url, issueTicket, toBase64Url } from "../../web/arail/game/ticket.js";
+import { checkTicket, cleanName, dayMark, daysBetween, fromBase64Url, issueTicket, sameName, ticketCode, toBase64Url } from "../../web/arail/game/ticket.js";
 import { ROOT } from "./helpers.js";
 
 const bank = (id) => JSON.parse(readFileSync(join(ROOT, "web/game/exam", EXAMS[id].bank), "utf8"));
@@ -38,6 +38,13 @@ test("every survey photo asks where on the layout it was taken; a photo added to
     assert.equal(q.options[0], ph.place);
     assert.ok(q.options.length >= 3);
     for (const o of q.options.slice(1)) assert.notEqual(first(o), first(ph.place), `${q.id}: ${o} is too close to ${ph.place}`);
+  }
+  // a small lab: with three or six other places every photo still gets three different wrong answers
+  for (const n of [4, 5, 7, 10]) {
+    const small = { photos: Array.from({ length: n }, (_, i) => ({ id: String(100 + i), place: `Ort${i} Halle`, image: "x.jpg" })) };
+    const made = photoQuestions(small);
+    assert.equal(made.length, n, `${n} places: a question for every photo`);
+    for (const q of made) assert.equal(new Set(q.options).size, 4, `${n} places, ${q.id}: ${q.options.join(" | ")}`);
   }
   const more = { photos: [...LAB.photos, { id: "999999", place: "Neustadt", image: "photos/131720.jpg" }] };
   assert.equal(photoQuestions(more).length, qs.length + 1);
@@ -141,6 +148,19 @@ test("names keep their letters; the mark of a day is the same for every ticket o
   for (let d = 1; d <= 28; d++) marks.add(JSON.stringify(await dayMark(`2026-02-${String(d).padStart(2, "0")}`)));
   assert.ok(marks.size >= 20, "the marks of the days differ");
   assert.equal(cleanName("x".repeat(80)).length, 60);
+  // a name pasted in decomposed form (o and a combining mark) is the name typed (ö as one character)
+  const typed = "M\u00f6we Zaunk\u00f6nig", pasted = "Mo\u0308we Zaunko\u0308nig";
+  assert.notEqual(typed, pasted);
+  assert.equal(cleanName(pasted), typed);
+  const made = await issueTicket({ kind: "B", name: pasted, date: "2026-11-30", right: 12, total: 12, serial: "NF2345" });
+  assert.equal(made.name, typed);
+  assert.equal((await checkTicket(made.code, "2026-11-30")).ticket.name, typed);
+  assert.equal(sameName(pasted, "m\u00f6we  zaunk\u00f6nig "), true);
+  assert.equal(sameName(typed, "Mowe Zaunkonig"), false);
+  // the code in what was pasted: itself, or the end of a link to the check page
+  assert.equal(ticketCode(`https://example.org/game/exam/check/#${made.code}`), made.code);
+  assert.equal(ticketCode(` ${made.code}\n`), made.code);
+  assert.equal(ticketCode("nonsense"), null);
   assert.equal(daysBetween("2026-12-31", "2027-01-02"), 2);
   await assert.rejects(issueTicket({ kind: "B", name: " ", date: "2026-11-30", right: 1, total: 1, serial: "A" }));
 });

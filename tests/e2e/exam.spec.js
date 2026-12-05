@@ -102,6 +102,67 @@ test("a reload goes on with the same question, and an answer given stays given",
   await expect(page.locator("#nextBtn")).toBeVisible();
 });
 
+test("questions that cannot be loaded: the page says so, the test being taken is kept and goes on with Try again", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await page.locator(".exam-option").first().tap();
+  const text = await page.locator("#qText").textContent();
+  // the lab's Wi-Fi is gone: the page comes from the cache, the questions do not come at all
+  let down = true;
+  await page.route("**/bahnsteigkarte.json", (route) => (down ? route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }) : route.continue()));
+  await page.reload();
+  await page.waitForFunction(() => window.__exam?.ready);
+  const note = page.locator("#loadError");
+  await expect(note).toBeVisible();
+  await expect(note).toHaveAttribute("role", "alert");
+  await expect(note).toContainText("The questions could not be loaded.");
+  await expect(page.locator(".exam-test")).toHaveCount(2); // the tests are listed, the page is not blank
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.current")).answers.length)).toBe(1);
+  // still down: the note stays; a start from the list does not throw the kept test away either
+  await note.getByRole("button", { name: "Try again" }).tap();
+  await expect(note).toContainText("The questions could not be loaded.");
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await expect(note).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.current")).answers.length)).toBe(1);
+  // back: the same question, its answer still given
+  down = false;
+  await note.getByRole("button", { name: "Try again" }).tap();
+  await expect(page.locator("#quiz")).toBeVisible();
+  await expect(note).toBeHidden();
+  await expect(page.locator("#qText")).toHaveText(text);
+  await expect(page.locator(".exam-option").first()).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test("the same ticket kept from its link and from its code is one ticket, and a name pasted in another form opens the next test", async ({ page }) => {
+  await open(page);
+  // made with the name in decomposed form (o and a combining mark), as pasted from elsewhere
+  const code = await page.evaluate(async () => {
+    const { issueTicket, localDate } = await import("/arail/game/ticket.js");
+    return (await issueTicket({ kind: "B", name: "Mo\u0308we Zaunko\u0308nig", date: localDate(), right: 12, total: 12, serial: "NF2345" })).code;
+  });
+  // kept once as the whole link, as an older page stored what was pasted
+  await page.evaluate((c) => localStorage.setItem("arail.exam.tickets", JSON.stringify([`${location.origin}/game/exam/check/#${c}`])), code);
+  await page.goto(`/game/exam/check/#${code}`);
+  await expect(page.locator(".check-verdict")).toContainText("Genuine");
+  await expect(page.getByRole("button", { name: /keep it on this phone/ })).toHaveCount(0); // it is kept already
+  // pasted as the link on a phone that has it as the code: kept once
+  await page.evaluate((c) => localStorage.setItem("arail.exam.tickets", JSON.stringify([c])), code);
+  await page.locator("#code").fill(`${new URL(page.url()).origin}/game/exam/check/#${code}`);
+  await page.getByRole("button", { name: "Check" }).tap();
+  await expect(page.locator(".check-verdict")).toContainText("Genuine");
+  await expect(page.getByRole("button", { name: /keep it on this phone/ })).toHaveCount(0);
+  // two entries of the same ticket from before: listed once, as its code
+  await page.evaluate((c) => localStorage.setItem("arail.exam.tickets", JSON.stringify([c, `${location.origin}/game/exam/check/#${c}`])), code);
+  await page.goto(PAGE);
+  await page.waitForFunction(() => window.__exam?.ready);
+  await expect(page.locator(".exam-ticket-row")).toHaveCount(1);
+  expect(await page.evaluate(() => window.__exam.tickets.map((t) => t.code))).toEqual([code]);
+  // the name typed on the phone's keyboard (ö as one character) is that ticket's
+  await page.getByLabel("Your name, as on your student ID").fill("M\u00f6we Zaunk\u00f6nig");
+  await expect(page.locator(".exam-test.kind-F").getByRole("button", { name: "Start" })).toBeVisible();
+});
+
 test("a Bahnsteigkarte opened on the check page can be kept, and opens the Führerschein on this device", async ({ page }) => {
   await open(page);
   // a ticket made elsewhere (here: by the page's own module)
@@ -152,6 +213,14 @@ test("every kind of picture is drawn: the lab's photos load, a ring sits on its 
       expect(d.ring).toBe(true);
     }
   }
+  // the station's plan in words: where the lit route runs, by places, not by the name the question asks for
+  const label = (p) => r.drawn.find((d) => JSON.stringify(d.p) === JSON.stringify(p)).label;
+  const lit = label({ kind: "station", highlight: { route: "A-G2" }, labels: "signals" });
+  expect(lit).toContain("A route is lit, its signal green: from signal A at the left end of the station, over 3 points, 2 of them diverging, into the middle of the 3 platform tracks.");
+  expect(lit).not.toContain("G2");
+  expect(label({ kind: "station", highlight: { route: "N1-T" }, labels: "signals" })).toContain("from signal N1 at the right end of the bottom of the 3 platform tracks, over 1 point, all straight, out to the right, towards Talsee.");
+  expect(label({ kind: "station", labels: "all" })).toContain("The platform tracks from the top: G3, G2, G1.");
+  for (const d of r.drawn.filter((x) => x.p.kind === "station" && x.p.highlight)) expect(d.label, d.p.highlight.route).not.toMatch(/one route lit/);
   expect(r.cell).toContain("W6 plus, straight");
   expect(r.cell).toContain("W4 minus, diverging");
   expect(r.cell).toContain("W5 empty");
