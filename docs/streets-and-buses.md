@@ -112,7 +112,9 @@ track bed too narrow for them. Two things act in the simulation:
 - **People get angry** where riders and people on foot share too little room: on a shared path
   (often at 2.50 m, now and then at 3.00 m, rarely from 4.00 m), and next to a bike path below
   1.60 m or a sidewalk below 1.80 m. The street's card counts the conflicts of the last hour; the
-  mood of the people on foot drops.
+  mood of the people on foot drops, and so does the rider's. One of the town's own people rides in
+  their own mood and takes it home: a ride that cost mood makes the bike dearer for that way the
+  next time (see [How people choose their mode](day-and-night.md#how-people-choose-their-mode-and-what-they-learn)).
 
 **Tram tracks** in a street (`tram`): *in the car lanes* (shared with cars, straßenbündig), *in
 lanes of their own in the middle* (cars may cross them), or *on a track bed of their own in the

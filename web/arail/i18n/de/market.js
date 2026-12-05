@@ -92,6 +92,8 @@ export const TEXTS = {
   "a look at the tree": "ein Blick auf den Baum",
   "a ride": "eine Fahrt",
   "{n} %: the queues were long": "{n} %: die Schlangen waren lang",
+  "Had enough": "Hatte genug",
+  "left without {what}": "ging ohne {what}",
   "On the way from the station to the market": "Unterwegs vom Bahnhof zum Markt",
   "On the way to the market": "Unterwegs zum Markt",
   "On the way to the station": "Unterwegs zum Bahnhof",

@@ -46,8 +46,8 @@ import { DAY_MINUTES, formatTime, wrapMinutes } from "../core/clock.js";
 import { hiddenAt, straightWalk } from "../core/network.js";
 import { Person, Population, residentialBuildings } from "../core/people.js";
 import { GROUPS, canDrive, carLegTime, drawProfile, mobilityOf, profileGroups, profileWords, walkingSpeed } from "../core/mobility.js";
-import { MODES, MODE_KEYS, MODE_TABLE, TripMemory, chooseMode, exposure, modeProblems, modeSettings, perceived, personFactors, typicalShares } from "../core/modes.js";
-import { drawPerson, personLooks, profileRows } from "./passengers.js";
+import { CALM, MODES, MODE_KEYS, MODE_TABLE, TripMemory, chooseMode, moodCost, exposure, modeProblems, modeSettings, perceived, personFactors, typicalShares } from "../core/modes.js";
+import { GIVE_UP, drawPerson, personLooks, profileRows } from "./passengers.js";
 import { hasShops } from "../objects/building-kit.js";
 
 /** Colours of people by the purpose of their trip (corporate design colours). */
@@ -84,6 +84,8 @@ const SOAKED_MIN = 2;
 /** What a trip that went badly costs the person's mood, and what a good one gives back. */
 const BAD_TRIP_MOOD = 0.2;
 const GOOD_TRIP_MOOD = 0.03;
+/** Anger and joy pass: the mood of a person who is not on a trip comes back to calm (`CALM`) by this much a simulated second. */
+const CALM_PER_S = 0.003;
 /** Trips kept for the statistics (the latest). */
 const TRIP_LOG = 5000;
 /** The parts of a trip (`tripStats`), in words. */
@@ -240,7 +242,11 @@ class Agent extends Person {
     this.carUntil = undefined;
     /** Walking direction (unit vector). */
     this.dir = undefined;
-    /** Mood 0..1 after somebody got in the way (`annoy`), and when that was. */
+    /**
+     * Mood 0..1 (undefined: calm, `CALM`): what the trips did to it (`_learn`, `annoy`, the stop and the
+     * bike: `_moodFrom`); what a trip cost of it is remembered and weighed in the choice of the mode.
+     * `annoyed`: when somebody last got in the way.
+     */
     this.mood = undefined;
     this.annoyed = undefined;
     // on foot among the others (core/walking.js): mm to the right of the walk's line, the point on the
@@ -1290,7 +1296,7 @@ export class TownSimulation extends Simulation {
     const along = step.to.kind === "station" ? [] : this._companions(a, step, fromId);
     this._leave(a);
     a.pos = from.slice();
-    a.record = this._newRecord(step.purpose, fromId, step.to.kind === "station" ? null : destId);
+    a.record = this._newRecord(step.purpose, fromId, step.to.kind === "station" ? null : destId, null, a.mood);
     if (along.length) this._gather(a, along, step);
     if (step.to.kind === "station") {
       const legs = this._trainLegs(a, from, fromKey);
@@ -1333,7 +1339,7 @@ export class TownSimulation extends Simulation {
     along.forEach((m, k) => {
       this._leave(m);
       Object.assign(m, { state: "with", with: leader, party, group: party, purpose: step.purpose, pos: leader.pos.slice(), path: null, person: null, vehicle: null, apart: false, trip: null });
-      m.record = this._newRecord(step.purpose, leader.record.from, leader.record.to);
+      m.record = this._newRecord(step.purpose, leader.record.from, leader.record.to, null, m.mood);
       // row and side: k = 0 walks beside the leader, 1 and 2 behind them, …
       m.form = { row: Math.floor((k + 1) / 2), side: (k + 1) % 2 ? 1 : -1, n: k + 1 };
       const i = step.pid ? m.plan.findIndex((x) => x.pid === step.pid) : -1;
@@ -1458,7 +1464,8 @@ export class TownSimulation extends Simulation {
    * its age, aid and luggage, its own liking). What is expected is the plan times what the town has
    * learned of the mode at this hour (`world.experience`; for the car also the traffic news) and
    * what the person remembers of the mode on this way; the mode taken last time counts as cheaper
-   * (habit), one that went badly as dearer. A logit over the costs chooses.
+   * (habit), one that went badly as dearer, and so does one that cost the person mood (one that
+   * lifted it counts as cheaper: core/modes.js `moodCost`). A logit over the costs chooses.
    */
   _choose(a, key, options) {
     const T = this.taste, clock = this.world.clock, weekend = clock.weekend();
@@ -1482,7 +1489,9 @@ export class TownSimulation extends Simulation {
       if (exp.eur && o.mode === "car") exp.eur *= stretch;
       o.ratio = ratio;
       o.expected = o.plan + (ratio - 1) * (o.plan - (p.fixed || 0));
-      o.cost = perceived(o.mode, exp, { ...ctx, own: a.liking?.[o.mode] ?? 0 }) - (a.memory?.last(key) === o.mode ? T.everybody.habit : 0) + (own ? own.bad * T.everybody.anger : 0);
+      // the mood the mode has cost the person on this way (or given back): the feedback of the mood into the choice
+      o.moodCost = moodCost(own, T);
+      o.cost = perceived(o.mode, exp, { ...ctx, own: a.liking?.[o.mode] ?? 0 }) - (a.memory?.last(key) === o.mode ? T.everybody.habit : 0) + (own ? own.bad * T.everybody.anger : 0) + o.moodCost;
     }
     const rng = createRng(hashKey(this.world.seed, a.id, clock.day, a.next, "mode"));
     const pick = chooseMode(rng, options, T.everybody.sharpness) || options[0];
@@ -1502,7 +1511,7 @@ export class TownSimulation extends Simulation {
     if (!r) return;
     Object.assign(r, {
       mode, way: key, planned: pick?.plan ?? (parts?.walk || 0), expected: pick?.expected ?? (parts?.walk || 0), plannedParts: parts,
-      weighed: options ? options.map((o) => ({ mode: o.mode, minutes: o.expected, cost: o.cost })) : null,
+      weighed: options ? options.map((o) => ({ mode: o.mode, minutes: o.expected, cost: o.cost, moodCost: o.moodCost || 0 })) : null,
     });
     for (const m of a.party?.leader === a ? a.party.members : []) if (m !== a && m.record) Object.assign(m.record, { mode, along: true });
   }
@@ -1642,7 +1651,10 @@ export class TownSimulation extends Simulation {
         if (a.profile && a.profile.age !== "child" && !canDrive(a.profile)) this.stranded++;
         return this._skipStop(a, leg);
       }
-      const p = pax.enter(leg.area, { agent: a, dockId: leg.dockId, line: leg.line, anyDock: !leg.dockId, at: a.pos });
+      // (the mood the mode has left the person in is the one it reaches its train's platform with: the wait there is the train's)
+      if (leg.train && a.record) a.record.moodAt = a.mood ?? CALM;
+      // the person's mood goes to the stop with it, and comes back from there (`_moodFrom`)
+      const p = pax.enter(leg.area, { agent: a, dockId: leg.dockId, line: leg.line, anyDock: !leg.dockId, at: a.pos, mood: a.mood ?? CALM });
       if (!p) return this._skipStop(a, leg);
       a.person = p;
       a.state = "stop";
@@ -1650,7 +1662,7 @@ export class TownSimulation extends Simulation {
       // those who come along wait and get on for themselves
       for (const m of this._along(a)) {
         if (m.state !== "with") continue;
-        const q = pax.enter(leg.area, { agent: m, dockId: leg.dockId, line: leg.line, anyDock: !leg.dockId, at: m.pos || a.pos });
+        const q = pax.enter(leg.area, { agent: m, dockId: leg.dockId, line: leg.line, anyDock: !leg.dockId, at: m.pos || a.pos, mood: m.mood ?? CALM });
         if (!q) continue;
         m.person = q;
         m.state = "stop";
@@ -1690,7 +1702,7 @@ export class TownSimulation extends Simulation {
     } else {
       const cyc = this._sim("cycling");
       if (a.bikeRider) cyc?.unlock?.(a.bikeRider);
-      handle = to ? cyc?.ride?.({ person: a, from: leg.from, to, kmh: this._bikeKmh(a), child: a.profile?.age === "child" && a.years < 10, name: leg.toBuilding ? this.world.getObject(leg.toBuilding)?.name ?? null : "the station", onArrive: done }) ?? null : null;
+      handle = to ? cyc?.ride?.({ person: a, from: leg.from, to, kmh: this._bikeKmh(a), child: a.profile?.age === "child" && a.years < 10, name: leg.toBuilding ? this.world.getObject(leg.toBuilding)?.name ?? null : "the station", mood: a.mood ?? CALM, onArrive: done }) ?? null : null;
       a.bikeAt = "road";
       a.bikeRider = null;
       a.bikeSpot = null;
@@ -1717,6 +1729,8 @@ export class TownSimulation extends Simulation {
       if (atHome && a.household) a.household.carsHome = Math.min(a.household.cars, a.household.carsHome + 1);
       if (a.record && at.ratio > 0) a.record.driveRatio = at.ratio;
     } else {
+      // what the ride did to the rider's mood (people in the way) is the person's
+      this._moodFrom(a, at.rider);
       a.bikeAt = atHome ? null : place;
       a.bikeRider = at.spot ? at.rider ?? null : null;
       a.bikeSpot = at.spot ?? null;
@@ -1849,9 +1863,20 @@ export class TownSimulation extends Simulation {
 
   /* ================================================================ events from stops and vehicles */
 
-  _boarded({ agent, vehicle, dock }) {
+  /**
+   * The person takes the mood home that it had as a passenger at a stop or as a rider on its bike
+   * (waiting, the crowd, squeezed in, left behind; people in the way): one mood a person, wherever it is.
+   * @param {Agent} a
+   * @param {{mood?: number} | null} from the passenger (sims/passengers.js) or the rider (sims/cycling.js) it was
+   */
+  _moodFrom(a, from) {
+    if (from && Number.isFinite(from.mood)) a.mood = Math.min(1, Math.max(0, from.mood));
+  }
+
+  _boarded({ agent, vehicle, dock, person }) {
     const a = agent instanceof Agent && this.agents.includes(agent) ? agent : null;
     if (!a) return;
+    this._moodFrom(a, person);
     a.person = null;
     if (a.with) {
       // comes along: on board for as far as its leader rides
@@ -1887,9 +1912,10 @@ export class TownSimulation extends Simulation {
     this._finishTrip(a);
   }
 
-  _exited({ agent, pos }) {
+  _exited({ agent, pos, person }) {
     const a = agent instanceof Agent && this.agents.includes(agent) ? agent : null;
     if (!a) return;
+    this._moodFrom(a, person);
     a.person = null;
     a.pos = pos ? pos.slice() : a.pos;
     if (a.with) {
@@ -1926,9 +1952,10 @@ export class TownSimulation extends Simulation {
     this._nextLeg(a);
   }
 
-  _removed({ agent }) {
+  _removed({ agent, person }) {
     const a = agent instanceof Agent && this.agents.includes(agent) ? agent : null;
     if (!a) return;
+    this._moodFrom(a, person);
     a.person = null;
     if (a.with) {
       a.state = "with";
@@ -1989,7 +2016,7 @@ export class TownSimulation extends Simulation {
       }
       // from the platform exit nearest the destination: on foot, or by bus when it is far
       const i = this._nearestAccess(dock.area, this._buildingPos(destId) || this._accessPoint(dock.area));
-      a.record = this._newRecord(a.purpose, null, destId, "train");
+      a.record = this._newRecord(a.purpose, null, destId, "train", a.mood);
       a.pos = this._accessPoint(dock.area, i);
       const legs = this._legsTo(a, a.pos, `area:${dock.area.id}:${i}`, destId);
       a.trip = { legs: [{ type: "train-off" }, ...(legs.length ? legs : [{ type: "walk", path: null, toBuilding: destId }])], leg: 0, purpose: a.purpose, dest: destId };
@@ -2038,6 +2065,9 @@ export class TownSimulation extends Simulation {
     for (const a of this.agents) {
       if (a.planDay !== day) this._ensurePlan(a);
       if (a.record) this._tally(a, dt);
+      // anger and joy pass while a person is not on a trip: the next one begins calm
+      else if (a.mood > CALM) a.mood = Math.max(CALM, a.mood - CALM_PER_S * dt);
+      else if (a.mood < CALM) a.mood = Math.min(CALM, a.mood + CALM_PER_S * dt);
       if (a.state === "with") continue; // goes along: its leader moves it
       if (a.state === "inside" || (a.state === "away" && !a.trip)) {
         // most wait for the next step of their plan: its time is kept on the agent (see `_due`)
@@ -2066,7 +2096,7 @@ export class TownSimulation extends Simulation {
       } else if (a.state === "walking") {
         this._walk(a, dt);
         // anger at a bike on the sidewalk passes slowly
-        if (a.mood != null && a.mood < 0.85) a.mood = Math.min(0.85, a.mood + 0.003 * dt);
+        if (a.mood != null && a.mood < CALM) a.mood = Math.min(CALM, a.mood + CALM_PER_S * dt);
       } else if (a.state === "stop" && !a.with && a.person && a.person.state === "waiting" && this._impatient(a)) {
         this.passengers?.release(a.person);
         a.waitSince = Infinity;
@@ -2114,11 +2144,14 @@ export class TownSimulation extends Simulation {
 
   /**
    * Has an agent waited at its stop longer than its patience (`_patience`)? Never before the 20
-   * clock minutes all wait at least: until then the rest need not be worked out.
+   * clock minutes all wait at least: until then the rest need not be worked out. But one whose mood
+   * is gone by then (a disruption, a crowd; sims/passengers.js `GIVE_UP`, as for the other
+   * passengers) gives up at once: not for a train, and not for a line that comes so rarely that a
+   * long wait is what it came for.
    */
   _impatient(a) {
-    const waited = this.world.time - a.waitSince;
-    if (waited <= (PATIENCE_MIN * 60) / Math.max(1e-6, this.world.clock.factor)) return false;
+    const waited = this.world.time - a.waitSince, least = (PATIENCE_MIN * 60) / Math.max(1e-6, this.world.clock.factor);
+    if (waited <= least) return a.person.mood < GIVE_UP.below && !a.trip?.legs[a.trip.leg]?.train && this._patience(a) <= least;
     return waited > this._patience(a);
   }
 
@@ -2208,10 +2241,11 @@ export class TownSimulation extends Simulation {
 
   /**
    * A new record of a trip: what for, from and to which building (ids; null: the train or a station),
-   * when it began (clock minutes since day 0) and its parts (clock minutes) so far.
+   * when it began (clock minutes since day 0), its parts (clock minutes) so far, the person's mood
+   * as it sets out (`mood0`) and its worst moment so far (`low`, see `_tally`).
    */
-  _newRecord(purpose, from, to, fromKind = null) {
-    return { purpose, from: from ?? null, to: to ?? null, fromTrain: fromKind === "train", start: this._clockNow(), weekend: !!this.world.clock.weekend(), parts: { walk: 0, wait: 0, doors: 0, ride: 0, car: 0, bike: 0 }, mode: null };
+  _newRecord(purpose, from, to, fromKind = null, mood = CALM) {
+    return { purpose, from: from ?? null, to: to ?? null, fromTrain: fromKind === "train", start: this._clockNow(), weekend: !!this.world.clock.weekend(), parts: { walk: 0, wait: 0, doors: 0, ride: 0, car: 0, bike: 0 }, mode: null, mood0: mood ?? CALM, low: mood ?? CALM };
   }
 
   /**
@@ -2219,6 +2253,13 @@ export class TownSimulation extends Simulation {
    * (getting on and off), riding, by car.
    */
   _tally(a, dt) {
+    // the worst moment of the trip: the person's mood where it is now (at a stop the passenger's, on the bike the
+    // rider's); the wait for a train on its platform is the train's, not the trip's that brought the person there
+    const r = a.record;
+    if (r.moodAt == null) {
+      const mood = a.person?.mood ?? a.vehicleOwn?.mood ?? a.mood;
+      if (mood < r.low) r.low = mood;
+    }
     // (one who comes along does what its leader does, but at a stop and on the bus, where each is for themselves)
     const of = a.state === "with" && a.with ? a.with : a;
     const p = of.person?.state;
@@ -2247,7 +2288,13 @@ export class TownSimulation extends Simulation {
    * A trip is over: the person and the town learn from it. The person remembers how long it took
    * against what it expected, for this way and mode, and whether it went badly: a jam (the drive
    * took `jam` times its plan or more), left behind at the stop or given up waiting, soaked on foot
-   * or on the bike; a bad trip costs mood, a good one gives a little back. The town learns for the
+   * or on the bike; a bad trip costs mood, a good one gives a little back. What the trip did to the
+   * mood is remembered with the way and the mode too (`felt`), and weighed the next time (`_choose`):
+   * the mean of its worst moment (`low`: at the stop, on the bike, a bike too close on the sidewalk)
+   * and its end, against the mood at its start (the peak-end rule: people remember an episode by its
+   * most intense moment and its end, Kahneman et al. 1993). A mood above calm counts as calm: the
+   * relief of getting on at last does not make the bus better than the walk. Of a trip to the train
+   * the end is the platform. The town learns for the
    * hour the trip began in how long the mode's own part took against its plan (waiting and riding by
    * bus and tram, the walk, the ride by bike; of the car the road traffic learns from the drive itself).
    */
@@ -2259,8 +2306,11 @@ export class TownSimulation extends Simulation {
     const bad = r.mode === "car" ? (r.driveRatio ?? took / r.planned) >= T.everybody.jam
       : r.mode === "transit" ? !!(r.gaveUp || r.denied) : !!rain && sim("walk") + sim("bike") > SOAKED_MIN;
     r.bad = bad;
-    if (r.way) a.memory?.learn(r.way, r.mode, took / Math.max(0.2, r.expected || r.planned), bad, T.everybody.learn);
-    a.mood = Math.min(1, Math.max(0, (a.mood ?? 0.85) + (bad ? -BAD_TRIP_MOOD : GOOD_TRIP_MOOD)));
+    const was = a.mood ?? CALM;
+    a.mood = Math.min(1, Math.max(0, (a.mood ?? CALM) + (bad ? -BAD_TRIP_MOOD : GOOD_TRIP_MOOD)));
+    const calm = (x) => Math.min(CALM, x), end = (r.moodAt ?? was) + (a.mood - was);
+    r.felt = Math.round(((calm(Math.min(r.low ?? end, end)) + calm(end)) / 2 - calm(r.mood0 ?? CALM)) * 1000) / 1000;
+    if (r.way) a.memory?.learn(r.way, r.mode, took / Math.max(0.2, r.expected || r.planned), bad, T.everybody.learn, r.felt);
     // (the hour and the kind of day the trip began in: one over midnight is of the evening it set out in)
     const began = ((r.start % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES, weekend = r.weekend ?? clock.weekend(), X = this.world.experience;
     if (r.mode === "transit" && P.wait + P.ride > 0) X.learn("transit", began, weekend, (sim("wait") + sim("doors") + sim("ride")) / (P.wait + P.ride));
@@ -2275,11 +2325,12 @@ export class TownSimulation extends Simulation {
    * @param {{purpose?: string | null, from?: number, to?: number, long?: boolean}} [of] purpose: only trips of it;
    *   from, to: only trips that began in these hours of the day (e.g. 6, 9); long: only the ways long
    *   enough for a choice (longer than `walk_max_m`)
-   * @returns {{trips: number, modes: Record<string, number>, shares: Record<string, number>, bad: Record<string, number>}}
-   *   modes: trips by mode; shares: of all; bad: the share of each mode's trips that went badly
+   * @returns {{trips: number, modes: Record<string, number>, shares: Record<string, number>, bad: Record<string, number>,
+   *   mood: Record<string, number>}} modes: trips by mode; shares: of all; bad: the share of each mode's trips that
+   *   went badly; mood: what a trip by each mode did to the mood, in the mean (−1 … 1, `felt`)
    */
   modalSplit({ purpose = null, from = 0, to = 24, long = false } = {}) {
-    const modes = Object.fromEntries(MODE_KEYS.map((m) => [m, 0])), bad = { ...modes };
+    const modes = Object.fromEntries(MODE_KEYS.map((m) => [m, 0])), bad = { ...modes }, felt = { ...modes }, feltN = { ...modes };
     let trips = 0;
     for (const r of this.tripLog) {
       if ((r.end !== "arrived" && r.end !== "train") || !(r.mode in modes) || (purpose && r.purpose !== purpose) || (long && !r.way)) continue;
@@ -2287,10 +2338,14 @@ export class TownSimulation extends Simulation {
       if (h < from || h >= to) continue;
       modes[r.mode]++;
       if (r.bad) bad[r.mode]++;
+      if (Number.isFinite(r.felt)) {
+        felt[r.mode] += r.felt;
+        feltN[r.mode]++;
+      }
       trips++;
     }
     const share = (n, of) => (of > 0 ? Math.round((n / of) * 1000) / 1000 : 0);
-    return { trips, modes, shares: Object.fromEntries(MODE_KEYS.map((m) => [m, share(modes[m], trips)])), bad: Object.fromEntries(MODE_KEYS.map((m) => [m, share(bad[m], modes[m])])) };
+    return { trips, modes, shares: Object.fromEntries(MODE_KEYS.map((m) => [m, share(modes[m], trips)])), bad: Object.fromEntries(MODE_KEYS.map((m) => [m, share(bad[m], modes[m])])), mood: Object.fromEntries(MODE_KEYS.map((m) => [m, share(felt[m], feltN[m])])) };
   }
 
   /** The shares of the modes in words: "On foot 61 % · Bike 12 % · Bus and tram 9 % · Car 18 %" ("" before any trip). */
@@ -2328,10 +2383,10 @@ export class TownSimulation extends Simulation {
   tripsCSV() {
     const q = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const name = (id) => (id ? this.world.getObject(id)?.name ?? id : "");
-    const head = ["id", "name", "characteristics", "purpose", "from", "to", "start", "minutes", ...Object.keys(TRIP_PARTS), "end", "mode", "went badly", "with others"];
+    const head = ["id", "name", "characteristics", "purpose", "from", "to", "start", "minutes", ...Object.keys(TRIP_PARTS), "end", "mode", "went badly", "mood", "with others"];
     const rows = this.tripLog.map((r) => [
       r.id, r.name, profileWords(r.profile), r.purpose, r.fromTrain ? "train" : name(r.from), r.to ? name(r.to) : "train", formatTime(r.start % DAY_MINUTES),
-      r.minutes.toFixed(1), ...Object.keys(TRIP_PARTS).map((k) => (r.parts[k] || 0).toFixed(1)), r.end, r.mode ?? "", r.bad ? "yes" : "", r.along ? "yes" : "",
+      r.minutes.toFixed(1), ...Object.keys(TRIP_PARTS).map((k) => (r.parts[k] || 0).toFixed(1)), r.end, r.mode ?? "", r.bad ? "yes" : "", Number.isFinite(r.felt) ? String(Math.round(r.felt * 100)) : "", r.along ? "yes" : "",
     ].map(q).join(","));
     return `${head.join(",")}\n${rows.join("\n")}\n`;
   }
@@ -2402,7 +2457,7 @@ export class TownSimulation extends Simulation {
       if (!view.inImage(x, y, 0)) continue;
       drawPerson(view, [x, y], {
         dir, speed: a.held ? 0 : a.speed, phase: a.phase, height: a.years != null ? 1.15 + (Math.min(16, a.years) - 6) * 0.055 : (a.profile?.age === "child" ? 1.2 : 1.6) + (hashKey(a.id) % 30) / 100,
-        colour: mode === "mood" ? moodColor(a.mood ?? 0.85) : a.colour, ...personLooks(this.world, a.profile),
+        colour: mode === "mood" ? moodColor(a.mood ?? CALM) : a.colour, ...personLooks(this.world, a.profile),
       });
     }
   }
@@ -2458,7 +2513,7 @@ export class TownSimulation extends Simulation {
   /** Somebody got in a walker's way (a bike on the sidewalk): the mood drops, and comes back slowly. */
   annoy(agent, amount = 0.2) {
     if (!agent) return;
-    agent.mood = Math.max(0, (agent.mood ?? 0.85) - amount);
+    agent.mood = Math.max(0, (agent.mood ?? CALM) - amount);
     agent.annoyed = this.world.time;
   }
 
@@ -2525,18 +2580,21 @@ export class TownSimulation extends Simulation {
     // what it weighed for the trip it is on (or the last one), and what it has learned of its ways
     const perMin = this.world.clock.factor > 0 ? this.world.clock.factor : 12;
     const weighed = (a.record ?? a.trips?.[a.trips.length - 1])?.weighed;
-    const chose = weighed ? weighed.map((o) => `${MODES[o.mode].label} ${minutes(o.minutes * perMin)}${o.mode === (a.record ?? a.trips[a.trips.length - 1]).mode ? " (taken)" : ""}`) : [];
+    // (a mode whose trips cost the person mood on this way counts as dearer, by a minute and more: said)
+    const moody = (x, costs = "it cost mood", lifts = "it lifted the mood") => (x >= 1 ? ` · ${costs}` : x <= -1 ? ` · ${lifts}` : "");
+    const chose = weighed ? weighed.map((o) => `${MODES[o.mode].label} ${minutes(o.minutes * perMin)}${o.mode === (a.record ?? a.trips[a.trips.length - 1]).mode ? " (taken)" : ""}${moody(o.moodCost ?? 0)}`) : [];
     const learned = [];
     for (const m of MODE_KEYS) {
-      let n = 0, ratio = 0, bad = 0;
+      let n = 0, ratio = 0, bad = 0, mood = 0;
       for (const way of a.memory?.ways.values() || []) {
         const x = way.modes[m];
         if (!x) continue;
         n += x.n;
         ratio += x.n * x.ratio;
         bad += x.n * x.bad;
+        mood += x.n * (x.mood || 0);
       }
-      if (n) learned.push(`${MODES[m].label}: ${n} ${n === 1 ? "trip" : "trips"}, ${Math.round((100 * ratio) / n)} % of the time expected${bad / n > 0.3 ? ", often badly" : ""}`);
+      if (n) learned.push(`${MODES[m].label}: ${n} ${n === 1 ? "trip" : "trips"}, ${Math.round((100 * ratio) / n)} % of the time expected${bad / n > 0.3 ? ", often badly" : ""}${moody((-mood / n) * this.taste.everybody.mood, "it costs mood", "it lifts the mood")}`);
     }
     return {
       title: a.name,
@@ -2557,9 +2615,9 @@ export class TownSimulation extends Simulation {
     return ROLE_LABELS[a.role] ?? a.role;
   }
 
-  /** The town's people by their mood (it drops when a bike comes too close on the sidewalk). */
+  /** The town's people by their mood (what their trips did to it: at the stops, on the bike, a jam, a bike too close on the sidewalk). */
   states() {
-    const items = this.agents.map((a) => ({ name: a.name, score: a.mood ?? 0.85, text: `mood ${Math.round((a.mood ?? 0.85) * 100)} %`, key: `resident:${a.id}` }));
+    const items = this.agents.map((a) => ({ name: a.name, score: a.mood ?? CALM, text: `mood ${Math.round((a.mood ?? CALM) * 100)} %`, key: `resident:${a.id}` }));
     return [{ id: "residents", label: "Residents", measure: "mood", items }];
   }
 

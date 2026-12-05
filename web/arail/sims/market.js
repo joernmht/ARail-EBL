@@ -46,6 +46,11 @@ const FIELDS_MAX = 160;
 const STATION_PATIENCE_MIN = 75;
 /** Mood lost per second of waiting in a queue after the first minute. */
 const QUEUE_ANNOY = 0.0015;
+/**
+ * A visitor whose mood has fallen below this has had enough: what they still wanted is left, and
+ * they go home. So long queues cost the stalls their later customers, and get shorter. (Estimate.)
+ */
+export const HAD_ENOUGH = 0.5;
 /** Coats people wear (the picture of a winter evening; with the setting peopleColour `auto`). */
 const COATS = [CD.dunkelblau, grey(0.3), "#6b2433", "#2f4f3a", "#7a6248", CD.tuerkis, grey(0.55), "#3a3f6b", CD.rot];
 /** The colour of market visitors when people show the purpose of their trip. */
@@ -381,7 +386,7 @@ export class MarketSimulation extends Simulation {
   }
 
   _emptyDay() {
-    return { sold: {}, takings: 0, came: { home: 0, street: 0, train: 0 }, left: { home: 0, street: 0, train: 0, other: 0 }, rides: 0 };
+    return { sold: {}, takings: 0, came: { home: 0, street: 0, train: 0 }, left: { home: 0, street: 0, train: 0, other: 0 }, rides: 0, early: 0 };
   }
 
   /** Opening hours (clock minutes). */
@@ -979,6 +984,8 @@ export class MarketSimulation extends Simulation {
         continue;
       }
       if (!v.task) {
+        // had enough of the queues: the rest of the plan is left, and the visitor goes home
+        if (v.mood < HAD_ENOUGH && v.plan.length) this._hadEnough(v);
         v.task = this._nextTask(v, venue);
         if (!v.task) v.task = this._leaveTask(v, venue);
         if (!v.task) {
@@ -990,6 +997,12 @@ export class MarketSimulation extends Simulation {
     }
     const { neighbours, push } = crowdForces(crowd);
     crowd.forEach(({ v, venue }, i) => this._stepOnSquare(v, venue, dt, push[i], neighbours[i]));
+  }
+
+  /** A visitor in a bad mood ({@link HAD_ENOUGH}) gives up what they still wanted (`v.left`), and is counted (`today.early`). */
+  _hadEnough(v) {
+    v.left = v.plan.splice(0);
+    this.today.early++;
   }
 
   _leaveTask(v, venue) {
@@ -1181,6 +1194,7 @@ export class MarketSimulation extends Simulation {
     if (v.plan.length) rows.push(["Still wants", v.plan.map((x) => ACTIVITY[x]).join(" · ")]);
     rows.push(...profileRows(v.profile, v.speed));
     if (v.mood < 0.8) rows.push(["Mood", `${Math.round(v.mood * 100)} %: the queues were long`]);
+    if (v.left?.length) rows.push(["Had enough", `left without ${v.left.map((x) => ACTIVITY[x]).join(" · ")}`]);
     return {
       title: v.name,
       subtitle: `Market visitor${v.profile.age === "child" ? " · child" : ""}`,
@@ -1246,7 +1260,7 @@ export class MarketSimulation extends Simulation {
         else if (v.task?.type === "stay") out.staying++;
       }
     }
-    return { ...out, open: this.isOpen(), sold: { ...this.today.sold }, takings: this.today.takings, came: { ...this.today.came }, left: { ...this.today.left }, rides: this.today.rides };
+    return { ...out, open: this.isOpen(), sold: { ...this.today.sold }, takings: this.today.takings, came: { ...this.today.came }, left: { ...this.today.left }, rides: this.today.rides, early: this.today.early };
   }
 }
 

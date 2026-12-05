@@ -30,6 +30,7 @@ import { Simulation } from "../core/simulation.js";
 import { createRng, dist2, polylineAt, polylinePoint, rectBetween, sub2 } from "../core/math.js";
 import { CD, OVERLAY, grey, mix, moodColor } from "../core/colors.js";
 import { APPROACH_M, approachPrio, followSpeed, junctionAhead, junctionPatience, leaderAhead, lightAt, mustYield, RoadUsers, speedAlong, squeezing, waitFor } from "../core/transit.js";
+import { CALM } from "../core/modes.js";
 import { Person, Population } from "../core/people.js";
 import { bikeColour, drawBike } from "../core/vehicles.js";
 import { peopleAhead } from "../core/walking.js";
@@ -190,7 +191,7 @@ export class CyclingSimulation extends Simulation {
     const kmh = child ? r.uniform(10, 14) : r.uniform(R.speed_kmh[0], R.speed_kmh[1]);
     return {
       id: `${kind}${id}`, seq, kind, person, child, compliant: child || !r.chance(+this.config.rule_breakers || 0), colour: r.pick(RIDER_COLOURS),
-      vmax: kmh / 3.6, v: 0, s: 0, mood: 0.85, met: new Set(), waited: 0,
+      vmax: kmh / 3.6, v: 0, s: 0, mood: CALM, met: new Set(), waited: 0,
     };
   }
 
@@ -263,14 +264,16 @@ export class CyclingSimulation extends Simulation {
   /**
    * A ride of one of the town's own people (sims/town.js): from where they are to a building, where
    * the bike is locked to a street lamp or bike stand nearby. The rider comes on top of the riders
-   * from beyond the layout.
-   * @param {{person: object, from: number[], to: number[], kmh?: number, child?: boolean, name?: string,
+   * from beyond the layout. It sets out in the person's mood (`mood`), and what the ride does to it
+   * (people in the way) is the person's again when it arrives (`rider.mood`): there it is remembered
+   * with the bike and weighed in the next choice of the mode.
+   * @param {{person: object, from: number[], to: number[], kmh?: number, child?: boolean, name?: string, mood?: number,
    *   onArrive: (at: {pos: number[], spot: object | null, rider: object}) => void}} o to: the door (layout mm);
    *   onArrive: when the bike is locked: `pos` where the rider gets off, `spot` where the bike stands (null:
    *   nowhere to lock it nearby: it leans somewhere out of sight)
    * @returns {object | null} the rider, or null where no bike can be ridden
    */
-  ride({ person, from, to, kmh = 16, child = false, name = null, onArrive }) {
+  ride({ person, from, to, kmh = 16, child = false, name = null, mood = CALM, onArrive }) {
     const net = this._network();
     if (!this.enabled || !net || net.empty) return null;
     const a = net.nearestNode(from, { mode: "bike" }), b = net.nearestNode(to, { mode: "bike" });
@@ -278,7 +281,7 @@ export class CyclingSimulation extends Simulation {
     const id = nextRiderId++, seq = ++this._seq;
     const rider = {
       id: `bike${id}`, seq, kind: "bike", person, child, compliant: true, colour: this.rng.pick(RIDER_COLOURS),
-      vmax: kmh / 3.6, v: 0, s: 0, mood: 0.85, met: new Set(), waited: 0, owner: person, onArrive, goal: { id: null, name, node: b, pos: to },
+      vmax: kmh / 3.6, v: 0, s: 0, mood: Math.min(1, Math.max(0, Number.isFinite(mood) ? mood : CALM)), met: new Set(), waited: 0, owner: person, onArrive, goal: { id: null, name, node: b, pos: to },
     };
     if (!this._route(rider, net, a, b)) return null;
     this.riders.push(rider);
@@ -397,7 +400,8 @@ export class CyclingSimulation extends Simulation {
     // conflicts older than an hour are forgotten
     const now = this._now();
     if (this.conflicts.length && now - this.conflicts[0].at > 60) this.conflicts = this.conflicts.filter((c) => now - c.at <= 60);
-    for (const r of this.riders) r.mood = Math.min(0.85, r.mood + 0.002 * dt);
+    // anger passes slowly (a rider who set out in a better mood keeps it)
+    for (const r of this.riders) if (r.mood < CALM) r.mood = Math.min(CALM, r.mood + 0.002 * dt);
   }
 
   /** A rider whose streets changed rides on from the nearest node; false if there is no way. */

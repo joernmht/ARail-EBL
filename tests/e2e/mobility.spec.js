@@ -68,6 +68,8 @@ for (const scheme of ["light", "dark"]) {
       await expect(trips.locator(".measure-value")).toHaveText(/^\d+ min$/);
       await expect(trips.locator(".measure-note")).toHaveText(/^mean of \d+ trips$/);
       await expect(page.locator("#townTripsCsv")).toBeVisible();
+      // and what the trips did to the mood: the mode that costs the most of it (the choice counts it dearer)
+      await expect(page.locator("#measures [data-measure=mode-mood] .measure-value")).toHaveText(/ −?\d+ %$/);
       const download = page.waitForEvent("download");
       await page.locator("#townTripsCsv").click();
       expect((await download).suggestedFilename()).toBe("town-trips.csv");

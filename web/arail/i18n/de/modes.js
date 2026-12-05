@@ -39,6 +39,7 @@ export const TEXTS = {
   "How much the last trip counts in what a person expects of a mode on a way (0.3: about the last three trips).": "Wie viel der letzte Weg in dem zählt, was jemand von einem Verkehrsmittel auf einem Weg erwartet (0,3: etwa die letzten drei Wege).",
   "The town's experience counts like this many trips of one's own.": "Die Erfahrung der Stadt zählt wie so viele eigene Wege.",
   "A mode that always goes badly (a jam, left behind at the stop) counts as this much more expensive.": "Ein Verkehrsmittel, mit dem es immer schlecht läuft (Stau, an der Haltestelle stehen gelassen), zählt um so viel teurer.",
+  "A mode that costs the person their whole mood on a way (from calm to furious) counts as this much more expensive, one that costs half of it as half as much; one on which the mood came back, as cheaper. 0: the mood is only shown.": "Ein Verkehrsmittel, das jemanden auf einem Weg die ganze Stimmung kostet (von ruhig bis wütend), zählt um so viel teurer, eines, das die halbe kostet, halb so viel; eines, auf dem die Stimmung zurückkam, billiger. 0: Die Stimmung wird nur angezeigt.",
   "A drive that takes this many times as long as on empty streets is a jam: it makes the driver unhappy.": "Eine Fahrt, die so viele Male so lange dauert wie auf leeren Straßen, ist ein Stau: Er verärgert die Fahrerin oder den Fahrer.",
   "Of the people who come by car from beyond the layout, half come another way (or not at all) when the drive takes this many times as long as on empty streets.": "Von den Menschen, die mit dem Auto von außerhalb der Anlage kommen, kommt die Hälfte anders (oder gar nicht), wenn die Fahrt so viele Male so lange dauert wie auf leeren Straßen.",
   // ------------------------------------------------------------ the town's settings (sims/town.js)
@@ -69,6 +70,10 @@ export const TEXTS = {
   "taken along": "mitgenommen",
   "(it went badly)": "(es lief schlecht)",
   "the last trip went badly": "der letzte Weg lief schlecht",
+  "it cost mood": "kostete Stimmung",
+  "it lifted the mood": "hob die Stimmung",
+  "it costs mood": "kostet Stimmung",
+  "it lifts the mood": "hebt die Stimmung",
   // ------------------------------------------------------------ the town's own cars (sims/traffic.js)
   "Passing a bus at its stop": "Fährt an einem Bus an der Haltestelle vorbei",
   "{name} (lives in the town)": "{name} (wohnt in der Stadt)",
