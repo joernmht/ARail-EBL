@@ -1,0 +1,38 @@
+{
+  "about": "From the ground, at the eye height of the model's people (the camera 20 mm over the table, looking almost level): Brückenstraße at the level crossing, the cars waiting and driving on. Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        -555.7,
+        458.8
+      ],
+      [
+        -575.0,
+        489.8
+      ]
+    ],
+    "distance": [
+      420.4,
+      420.4
+    ],
+    "yaw_deg": [
+      86,
+      90
+    ],
+    "pitch_deg": [
+      3,
+      3
+    ]
+  },
+  "frames": 110,
+  "out": "build/video/ground-cars"
+}

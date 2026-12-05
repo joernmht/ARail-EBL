@@ -1,11 +1,17 @@
 {
-  "about": "The town at the curve, pass 2: every frame with its stabilized pose, under the video's sky.",
+  "about": "The town at the curve, pass 2: every frame with its stabilized pose, under the video's sky. The clip is the cut tools/video/originals.sh makes: the original's first 6 s at full size (2160 × 3840), or the example clip.",
   "page": "layout=../layouts/ebl-neustadt.json",
-  "clip": "examples/media/ebl-curve-trains.mp4",
-  "frames": 300,
-  "viewport": [1500, 1500],
+  "source_max": 3840,
+  "clip": "build/video/clips/curve-trains.mp4",
+  "frames": 180,
+  "viewport": [
+    1500,
+    1500
+  ],
   "warm_s": 30,
-  "inject": ["tools/video/sky.js"],
+  "inject": [
+    "tools/video/sky.js"
+  ],
   "poses": "build/video/town-poses.json",
   "out": "build/video/town"
 }

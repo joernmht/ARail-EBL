@@ -572,3 +572,76 @@ def test_story_without_an_overlay_says_so_before_it_builds_anything(tmp_path):
     )
     assert p.returncode == 1 and 'no "overlay"' in p.stderr and "build/video/short-text" in p.stderr
     assert "Traceback" not in p.stderr
+
+
+def test_compose_check_wants_exactly_two_views_of_different_perspectives_for_every_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cp, "ROOT", str(tmp_path))
+    plans = tmp_path / "tools" / "video" / "plans"
+    plans.mkdir(parents=True)
+    for name in "abcdef":
+        (plans / f"{name}.json").write_text(json.dumps({"out": f"build/video/{name}", "frames": 30}))
+    shot = lambda name, view=None, *say: {  # noqa: E731
+        "name": name,
+        "frames": f"build/video/{name}",
+        "count": 30,
+        "crop": [0, 0, 1, 1],
+        **({"view": view} if view else {}),
+        **({"say": [{"text": t} for t in say]} if say else {}),
+    }
+    good = [
+        shot("a", "phone", "A real lab is awesome."),
+        shot("b", "phone-ground"),
+        shot("c", "ground", "…there are houses."),
+        shot("d", "above"),
+    ]
+    assert cp.lines({"parts": good}) == [
+        {"text": "A real lab is awesome.", "shots": [("a", "phone"), ("b", "phone-ground")]},
+        {"text": "…there are houses.", "shots": [("c", "ground"), ("d", "above")]},
+    ]
+    assert cp.check_views({"parts": good}) == []
+    # one view, three views, two of the same perspective
+    one = cp.check_views({"parts": [*good[:3]]})
+    assert len(one) == 1 and "“…there are houses.” has 1 view (c (ground))" in one[0]
+    three = cp.check_views({"parts": [*good, shot("e", "page")]})
+    assert len(three) == 1 and "has 3 views (c (ground), d (above), e (page))" in three[0]
+    same = cp.check_views({"parts": [*good[:3], shot("d", "ground")]})
+    assert len(same) == 1 and "two views of the same perspective (c (ground), d (ground))" in same[0]
+    # two lines typed in one shot: the first of them has that shot alone
+    both = cp.check_views({"parts": [shot("a", "phone", "But what if…", "…there are houses."), shot("b", "above")]})
+    assert len(both) == 1 and "“But what if…” has 1 view" in both[0]
+    # every shot of a plan with lines says its perspective, and it is one of VIEWS
+    untagged = cp.check_views({"parts": [good[0], shot("b"), *good[2:]]})
+    assert any(p.startswith("b: no `view`") for p in untagged)
+    unknown = cp.check_views({"parts": [good[0], shot("b", "drone"), *good[2:]]})
+    assert any(p.startswith('b: `view` is "drone"') for p in unknown)
+    # a plan without lines (one camera after another, as the terminal card's) is not asked
+    assert cp.check_views({"parts": [shot("a"), shot("b"), shot("c")]}) == []
+    # --check says it, and fails
+    (tmp_path / "ok.json").write_text(json.dumps({"size": [10, 10], "parts": good}))
+    assert cp.main([str(tmp_path / "ok.json"), "--check"]) == 0
+    assert "2 lines with two views of different perspectives each" in capsys.readouterr().out
+    (tmp_path / "bad.json").write_text(json.dumps({"size": [10, 10], "parts": [*good, shot("e", "page")]}))
+    assert cp.main([str(tmp_path / "bad.json"), "--check"]) == 1
+    assert "every line gets exactly two" in capsys.readouterr().err
+
+
+def test_the_plans_of_the_repository_keep_the_rule_of_two_views():
+    plans = os.path.join(cp.ROOT, "tools", "video", "plans")
+    for name in sorted(os.listdir(plans)):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(plans, name), encoding="utf-8") as f:
+            plan = json.load(f)
+        if "parts" in plan:
+            assert cp.check_views(plan) == [], name
+
+
+def test_compose_takes_a_crop_in_shares_of_the_frame_so_one_plan_fits_frames_of_any_size(tmp_path, monkeypatch):
+    monkeypatch.setattr(cp, "ROOT", str(tmp_path))
+    frames_dir(tmp_path / "small", 2, (0, 0, 200))  # 200 x 100
+    frames_dir(tmp_path / "large", 2, (0, 0, 200), size=(800, 400))  # the full-size copy of the same picture
+    crop = [[0, 0, 1, 1], [0.25, 0.25, 0.75, 0.75]]
+    small = cp.Part({"frames": "small", "count": 2, "crop": crop}, (100, 50))
+    large = cp.Part({"frames": "large", "count": 2, "crop": crop}, (100, 50))
+    assert [list(b) for b in small.box] == [[0, 0, 200, 100], [50, 25, 150, 75]]
+    assert [list(b) for b in large.box] == [[0, 0, 800, 400], [200, 100, 600, 300]]

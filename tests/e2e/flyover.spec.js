@@ -363,6 +363,57 @@ test("the orthophoto of the table is drawn in perspective; night darkens the fly
   expect(errors).toEqual([]);
 });
 
+test("the real table drawn instead of photographed: Settings → View → Photo of the table in the flyover", async ({ page }) => {
+  const errors = await openApp(page, "/app/?layout=../layouts/ebl-lab.json#view");
+  // a red test photo, and a real table with a relief and its rim under it (level, in the lab's turquoise)
+  await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 400;
+    c.height = 200;
+    const g = c.getContext("2d");
+    g.fillStyle = "#ff0000";
+    g.fillRect(0, 0, 400, 200);
+    const a = window.__arail;
+    a.world.layout.view = { ...a.world.layout.view, ortho: { image: c.toDataURL("image/png"), bounds_mm: [-200, -400, 1600, 600] } };
+    a.display.flyMarkers = false;
+    a.world.addObject({
+      id: "survey", type: "tabletop", kind: "physical", surface: "turquoise", position: [700, 100], width_mm: 1800, depth_mm: 1000,
+      relief: { cell_mm: 100, cols: 19, rows: 11, unit_mm: 1, heights: new Array(19 * 11).fill(0), edges: [{ rim: true, p: [0, 0, 0, 1800, 0, 0, 1800, 1000, 0, 0, 1000, 0, 0, 0, 0] }] },
+    });
+  });
+  await enterFlyover(page);
+  await setCamera(page, { target: [700, 100], distance: 2600, yaw_deg: 90, pitch_deg: 35 });
+  const sample = (x, y) => page.evaluate(([px, py]) => {
+    const a = window.__arail;
+    a.world.settings.labels = false;
+    a.render();
+    const H = a.pose().H, w = H[6] * px + H[7] * py + H[8];
+    const u = Math.round((H[0] * px + H[1] * py + H[2]) / w), v = Math.round((H[3] * px + H[4] * py + H[5]) / w);
+    return [...a.ctx.getImageData(u, v, 1, 1).data].slice(0, 3);
+  }, [x, y]);
+  await expect.poll(() => sample(163, 337)).toEqual([255, 0, 0]); // the photo
+  await page.locator("#optFlyPhoto").uncheck();
+  expect(await page.evaluate(() => window.__arail.display.flyPhoto)).toBe(false);
+  await expect.poll(() => sample(163, 337)).toEqual([104, 172, 149]); // the table's top in its colour (#68ac95)
+  expect(await page.evaluate(() => window.__arail.lastView.tops.size)).toBe(1);
+  // and back
+  await page.locator("#optFlyPhoto").check();
+  await expect.poll(() => sample(163, 337)).toEqual([255, 0, 0]);
+  // a photo that cannot be loaded: the drawn table stands in, also with the setting on
+  await page.evaluate(() => {
+    const a = window.__arail;
+    a.world.layout.view = { ...a.world.layout.view, ortho: { image: "no-such-photo.png", bounds_mm: [-200, -400, 1600, 600] } };
+  });
+  await expect.poll(() => sample(163, 337)).toEqual([104, 172, 149]);
+  // at night the drawn table is darker
+  await page.locator("#optFlyPhoto").uncheck();
+  await page.evaluate(() => window.__arail.world.setTime("23:30"));
+  await expect.poll(async () => (await sample(163, 337))[1]).toBeLessThan(110);
+  const night = await sample(163, 337);
+  expect(night[2]).toBeGreaterThan(night[0]); // (the night's blue over the turquoise)
+  expect(errors).toEqual([]);
+});
+
 test("blank space where there is no table: an orthophoto without a real table's outline gets no default table", async ({ page }) => {
   const errors = await openApp(page);
   // the lab without its table modules and its orthophoto: a default table around markers and objects, as nothing shows the real table

@@ -25,7 +25,7 @@ import { Tabletop } from "./tabletop.js";
 import { Carousel, ChristmasTree, FerrisWheel, MarketGate, MarketSquare, MarketStall, MiniTrain } from "./market.js";
 
 export { Platform, BusTerminal, Building, Tree, Forest, Area, Road, Track, Label, Tabletop, BusStop, BusLine, StationBuilding, Underpass };
-export { TABLE_SURFACES, TABLE_THICKNESS_MM, drawTable, defaultTableBounds, hasPhysicalTable } from "./tabletop.js";
+export { TABLE_SURFACES, TABLE_THICKNESS_MM, drawTable, defaultTableBounds, hasPhysicalTable, segmentInRect } from "./tabletop.js";
 export { ROAD_KINDS, DEAD_ENDS, TURNING_AREAS, TURNING_M, deadEnds, roadKind, offsetPolyline, slicePolyline, drawStreetLamp, stripColour, GAUGE_M } from "./road.js";
 export {
   NORMS, STREET_PROFILES, PATH_PROFILES, ZONE_PROFILE, TRAM_LAYOUTS, TRAM_TRACKS, PARKING_LAYOUTS, PASS_M, ROAD_RIDE_M, crossSection, profileOf, bikeDefault, bikeNorm,

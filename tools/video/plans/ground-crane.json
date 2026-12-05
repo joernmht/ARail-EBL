@@ -1,0 +1,38 @@
+{
+  "about": "From the ground, at the eye height of the model's people (the camera 20 mm over the table, looking almost level): on the truck lane beside the gantry crane of the container terminal. Purely virtual: the drawn table, without its photo.",
+  "page": "layout=../layouts/ebl-neustadt.json&layers=sbahn,waldhof,wintermarkt,market-visitors,terminal",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 4,
+  "eval": "app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        397.5,
+        82.9
+      ],
+      [
+        444.6,
+        74.7
+      ]
+    ],
+    "distance": [
+      286.8,
+      286.8
+    ],
+    "yaw_deg": [
+      30,
+      27
+    ],
+    "pitch_deg": [
+      5,
+      5
+    ]
+  },
+  "frames": 130,
+  "out": "build/video/ground-crane"
+}

@@ -1,11 +1,15 @@
 {
-  "about": "The hybrid terminal, second camera: one frame of the clip beside the truck, frozen; the crane lifts the container off the wagon and sets it down on the truck's rear trailer.",
+  "about": "The hybrid terminal, second camera: one frame of the clip beside the truck, frozen; the crane lifts the container off the wagon and sets it down on the truck's rear trailer. At the clip's own size (1920 px; there is no larger original of this clip).",
   "page": "example=container-train",
+  "source_max": 1920,
   "clip": "examples/media/ebl-terminal-truck.mp4",
   "start": 230,
   "frames": 222,
   "proc_max": 1600,
-  "track": { "from": -45, "hold": 90 },
+  "track": {
+    "from": -45,
+    "hold": 90
+  },
   "keep_rolling": true,
   "freeze": true,
   "speed": 6.5,

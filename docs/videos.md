@@ -101,30 +101,68 @@ moves away from the markers to stay steady (a few pixels).
 
 ## The project page's video
 
-The video spans the whole width of the project page, 16:9 (1280 × 720, 70 s, looping). It is a
+The video spans the whole width of the project page, 16:9 (1920 × 1080, 83 s, looping). It is a
 short story told after the concept of [Short videos](short-videos.md): the real lab (*A real lab is
-awesome.*), the one fade from the real lab into ARail (*But what if… there are houses.*), then views of
-ARail, each idea with its line typed into a terminal box: trees, cars, the ways to the office, the
-container terminal, travellers (close-ups on the platforms), trams and buses (close), bikes, the night, the
-game, the missions; at the end the whole town in the chair's blue: *What if all that is possible? What
-if all this is customizable overnight? Would your work still be the same?*
+awesome.*), the one fade from the real lab into ARail (*But what if…*), then views of ARail, each
+idea with its line typed into a terminal box: houses, trees, cars, the ways to the office, the
+container terminal, travellers, trams and buses, bikes, the night, the game, the missions; at the end
+the town in the chair's blue: *What if all that is possible? What if all this is customizable
+overnight? Would your work still be the same?*
+
+Every line has exactly two views, and the two are different perspectives
+([Two views a line](short-videos.md#two-views-a-line)): the phone over the table, the phone at the
+tracks, the flyover from above, the flyover from the ground, a page of the site. The plan's parts
+say theirs (`view`), and `arail-compose --check` refuses a plan that breaks the rule.
 
 Only the curve is shown moving in ARail over a real clip: its poses are stabilized as above. The
 other clips are drawn with the app's tracker alone, which is not steady enough for a moving shot. So
 each of them, like each photo, is one picture held: the simulation runs on (trains, buses, people),
 and a slow move within the picture (the `crop` from one box to another: a push in, or a pan) keeps it
-alive. The close-ups, the bikes and the town at the end are flyover shots.
+alive. The views from above and from the ground are flyover shots of the drawn table, without its
+photo; there the camera itself moves a little, and the crop is the whole frame.
 
-The station and the container train are rendered from copies of their clips at 1280 px
-(`page-videos.sh` makes them): the browser of the render loads the whole clip as one file, and the
-full-size station clip is too large for it.
+### Full-size material
+
+The photos and clips in the repository are small copies (photos 1200 or 1600 px wide, clips 1920 px),
+and the app works a photo at 1600 px and a clip at 1280 px at most. For a video both limits are
+lifted where the lab's originals are at hand (the phone's files of 9 October 2026: photos of
+8160 × 6144, clips of 3840 × 2160; they are not in the repository):
+
+- `ARAIL_ORIGINALS=<dir> sh tools/video/originals.sh` writes copies of the photos the videos use at
+  3840 px, the frame of the container train's photo, and cuts of the real lab's clips at their own
+  size, to `build/video/originals/` and `build/video/clips/`, without metadata. Without the
+  originals it copies the clips of `examples/media/`, and the photos of `web/` are used.
+- A plan's `serve` puts such a copy in place of the file of `web/` (`"lab-map/photos/132513.jpg":
+  "build/video/originals/132513.jpg"`); if the copy is not there, the file of `web/` is served. The
+  photo's pose and its digital layer are found by the photo's name, so they are those of the small
+  copy.
+- A plan's `source_max` raises the size the app works and draws the picture in (`app.sourceMax`;
+  the longest side in px). The frames then have the size of the picture: 3840 × 2892 for a photo.
+- The crops of a story are written in shares of the frame (`[0, 0.125, 1, 0.875]`), so one plan fits
+  the frames of the full-size copy and of the small one.
+- The flyover's canvas is at most 1920 px wide: flyover shots are rendered at 1920 × 1080
+  (`viewport` `[2310, 1142]`), the size of the video.
+- A recorded page is laid out for 1280 × 720 and recorded at 1.5 pixels per pixel (`scale` in
+  `screen.mjs`'s plan): 1920 × 1080.
+
+**Look at every picture of full-size material at 1:1 before it goes into a public video.** The
+videos show the table only, and an original shows more than its small copy did: people, screens,
+papers, signs on the wall, the room. Crop it, or leave the picture out. Photos 132504 (a sign on the
+wall, a lit screen) and 132821 (monitors, posters) are left out for this reason; of the station
+clip the video keeps the left four fifths, of the upright clip at the tracks a band without the wall.
+
+A clip is loaded into the render's browser whole, from a small server of the render's own (every
+frame of the converted clip is a key frame: 6 s at 2160 × 3840 are 110 MB). So cut a clip at full
+size to what the shot needs, as `originals.sh` does with the curve of the turn (its first 6 s). The
+clips whose frames are held (the station, the container train; `station.json`,
+`terminal-wagons.json`) are not in the page's video and are still rendered from copies at 1280 px.
 
 The video has no sound yet; see [Sound](short-videos.md#sound).
 
 ### The shots on their own
 
 `arail-compose tools/video/plans/hero.json --shots <dir>` writes each view as a video of its own
-(`01-real-lab.mp4`, `02-town-curve.mp4` …): its crop, its fade from the real picture into ARail, no
+(`01-real-lab.mp4`, `02-real-lab-tracks.mp4` …): its crop, its fade from the real picture into ARail, no
 lines, no sound, no crossfade into its neighbours. The shots of this video are kept with the chair's
 presentations (`visuals/arail-shots/` in the presentations repository), to cut them into talks or
 combine them again after an update: a shot rendered anew replaces its file, a plan of `clip` parts
@@ -137,14 +175,16 @@ What there is to cut from, and what the video uses (the clips are described in
 
 | Material | Size | In the video |
 | --- | --- | --- |
-| `examples/media/ebl-station-trains.mp4` | 10 s, 1920 × 1080 | the real lab at the start; frame 40, held, in ARail |
-| `examples/media/ebl-curve-trains.mp4` | 10 s, 1080 × 1920 | the turn: the real curve fading into the town, moving (frames 20–169) |
+| `examples/media/ebl-station-trains.mp4` | 10 s, 1920 × 1080 (original 3840 × 2160) | the real lab at the start, the left four fifths of the picture |
+| `examples/media/ebl-track-level.mp4` | 3.6 s, 1920 × 1080 (original 2160 × 1215, a band of an upright clip) | the real lab from the height of its trains: the hook's second view |
+| `examples/media/ebl-curve-trains.mp4` | 10 s, 1080 × 1920 (original 2160 × 3840) | the turn: the real curve fading into the town, moving (frames 20–149) |
 | `examples/media/ebl-terminal-wagons.mp4` | 10 s, 1920 × 1080 | not in this video: its held frames cut off the truck's trailers (and at frame 200 its markers are not found) |
-| `examples/media/ebl-terminal-truck.mp4` | 10 s, 1920 × 1080 | frame 230, held: the crane loads the truck |
-| `web/media/ebl-container-train.jpg` | photo, 1600 × 900 | the hybrid container train, the crane working |
-| `web/lab-map/photos/` | 125 photos, 35 with a digital layer | 5 in this video (132542 also at night) (`plans/photos/`, each in the app with the layout of its digital layer, `?photo=`); 132730 is left out (seen from the far left, its buildings lean), the others of Waldhof show little of ARail |
-| the game page and the big game | pages of this site | recorded as they are used (`screen.mjs`) |
-| the flyover | rendered | the travellers on the platforms, trams and buses at the station square, the bikes and the station square at night, close; the whole town at the end |
+| `examples/media/ebl-terminal-truck.mp4` | 10 s, 1920 × 1080 (there is no larger original) | frame 230, held: the crane loads the truck |
+| `web/media/ebl-container-train.jpg` | photo, 1600 × 900 (original: a frame of 3840 × 2160) | the hybrid container train, the crane working |
+| `web/lab-map/photos/` | 125 photos, 35 with a digital layer (originals 8160 × 6144) | 4 in this video (132542 also at night) (`plans/photos/`, each in the app with the layout of its digital layer, `?photo=`); 132730 is left out (seen from the far left, its buildings lean), 132504 and 132821 show more than the table at full size, the others of Waldhof show little of ARail |
+| the game page, the big game, the builder | pages of this site | recorded as they are used (`screen.mjs`) |
+| the flyover from above | rendered, 1920 × 1080 | the town at the curve, the Stadtpark, the Markt, the terminal, the travellers on the platforms, trams and buses at the station square, the bikes, the station, the town at night; the whole town at the end |
+| the flyover from the ground | rendered, 1920 × 1080 | at the eye height of the model's people: the pedestrian zone, the level crossing, the Markt, beside the crane, on the platforms, the kerb as a tram passes, the bike lane, the street at night, the bus station |
 | `examples/media/ebl-lab-video.mp4` | 16 s, 1920 × 1080 | not used: it carries an editor's watermark |
 | the hump simulation's diagrams | `tools/hump.mjs --svg` | not used: the hump is not in the app yet |
 | the EBL's digital twin (screen recording from the deck of 22 October 2026) | 70 s, 1600 × 900 | not used: the twin is the lab's own project, not ARail. Its first 14 s are on How it works (`web/media/ebl-twin.mp4`) |
@@ -191,7 +231,8 @@ of `render.mjs`. The main ones:
 | `warm_s`, `speed` | the simulation runs a while first; its speed during the shot |
 | `track`, `freeze` | the clip tracked up to `start`, then held; the app's Freeze |
 | `until`, `wait` | the simulation runs on (the picture held) until a moment, e.g. `h.phase === 'lower'` (the crane) |
-| `fly` | a flyover camera path: target, distance, yaw and pitch, each a value or `[from, to]` |
+| `fly` | a flyover camera path: target, distance, yaw and pitch, each a value or `[from, to]`; a pitch under the app's 8° puts the camera at the eye height of the model's people (its height is distance × sin(pitch)) |
+| `serve`, `source_max` | [full-size material](#full-size-material): a larger copy in place of a file of `web/`, and the size the app works the picture in |
 | `record` | pass 1: the raw pose of each frame, for `arail-stabilize` |
 | `poses` | pass 2: each frame drawn with these poses and one focal length |
 | `inject` | scripts for the video only, e.g. `tools/video/sky.js` (the town's sky) |
@@ -207,7 +248,8 @@ file` keeps the picture's motion, so trying other settings is quick.
 
 **`node tools/video/screen.mjs <plan.json>`** records a page of the site as it is used: the plan's
 steps go to a page, move the mouse, click, type and wait, a cursor is drawn into the page, and the
-picture is captured as it changes (Chrome's screencast) and resampled to 30 frames a second. A page
+picture is captured as it changes (Chrome's screencast, at `scale` pixels per pixel of the window)
+and resampled to 30 frames a second. A page
 that only runs CSS animations sends the screencast nothing: its `animate` step steps them frame by
 frame instead. The plans are in `plans/screens/`.
 
@@ -219,7 +261,7 @@ come from the plan's `say` (`arail-compose <plan> --cues <file>`); `sh tools/vid
 runs both and composes the video. The design: [Short videos](short-videos.md#the-design).
 
 **`arail-compose <plan.json>`** joins rendered shots into a video: each shot (a directory of
-frames, or a `clip`, from frame `first`) cropped (a box, or `[from, to]` for a slow push), faded in
+frames, or a `clip`, from frame `first`) cropped (a box in px or in shares of the frame, or `[from, to]` for a slow push), faded in
 from the one before (`fade`, frames), over the bare picture (`bare`: the photo or the clip without
 the overlay, faded in; `still` holds one frame of the clip, for a shot with the app's Freeze), the
 last frames into the first (`loop`); then H.264 for
@@ -228,7 +270,8 @@ A shot can also be tinted in one colour (`tint`, the blue of the end), carry lin
 text, when and how long; the PNGs of `typewriter.mjs` in the plan's `overlay` are laid over) and
 sounds (`sounds`, mixed into an AAC track with the plan's `typing` under each line). `--shots
 <dir>` writes each shot on its own; `--cues <file>` only the lines' cues; `--check` only checks,
-before anything is rendered, that every shot lies within the frames its plan in `tools/video/plans`
+before anything is rendered, that every line has exactly two views of different perspectives (the
+parts' `view`), that every shot lies within the frames its plan in `tools/video/plans`
 renders (`first` + `count`; a page's recording at the least its steps' times), that no two plans
 render into the same shot's frames, and that every clip is long enough.
 
@@ -241,8 +284,8 @@ arail-stabilize build/video/town-raw.json -o build/video/town-poses.json --motio
 node tools/video/render.mjs tools/video/plans/town-pass2.json
 ```
 
-`tools/video/page-videos.sh` runs all shots (the town; the held frames of the station, the container train and the truck; the terminal's photos; the photos of the photo map; the bikes; the game pages) and both compositions (`hero.json`, the project page's
-video, and `terminal-card.json`); it takes about an hour. It checks both compositions first
+`tools/video/page-videos.sh` runs `originals.sh`, all shots of the videos (the town at the curve; the photos of the photo map, the terminal's photo and the frame beside the truck; the flyover from above and from the ground; the pages) and both compositions (`hero.json`, the project page's
+video, and `terminal-card.json`); it takes about two hours. It checks both compositions first
 (`arail-compose --check`), so a shot longer than what its plan renders fails at once, not at the end.
 
 ## What could run live

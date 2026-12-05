@@ -1,6 +1,10 @@
 {
-  "about": "Photo 132542 of the photo map (Neustadt) in ARail at night: the clock held at 22:30, the town's windows, street lamps and the lights of trains, buses and cars lit.",
+  "about": "Photo 132542 of the photo map (Neustadt) in ARail at night: the clock held at 22:30, the town's windows, street lamps and the lights of trains, buses and cars lit. Over the photo's full-size copy (3840 px, tools/video/originals.sh) where it is there; else over the copy in web/.",
   "page": "photo=132542",
+  "serve": {
+    "lab-map/photos/132542.jpg": "build/video/originals/132542.jpg"
+  },
+  "source_max": 3840,
   "frames": 110,
   "proc_max": 1600,
   "warm_s": 30,

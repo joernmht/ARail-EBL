@@ -1,0 +1,38 @@
+{
+  "about": "From above, close: the container terminal with its gantry crane, the yard and a container train. Purely virtual: the drawn table, without its photo.",
+  "page": "layout=../layouts/ebl-neustadt.json&layers=sbahn,waldhof,wintermarkt,market-visitors,terminal",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 4,
+  "eval": "app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        430,
+        100
+      ],
+      [
+        480,
+        100
+      ]
+    ],
+    "distance": [
+      900,
+      780
+    ],
+    "yaw_deg": [
+      112,
+      104
+    ],
+    "pitch_deg": [
+      32,
+      28
+    ]
+  },
+  "frames": 130,
+  "out": "build/video/above-terminal"
+}

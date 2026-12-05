@@ -92,6 +92,7 @@ export class Panels {
           toggle("optSnap", "Snap to the grid", () => g.snap, (v) => { g.snap = v; placing(); }),
           toggle("optGridCamera", "Grid in camera view", () => !!d.gridInCamera, (v) => (d.gridInCamera = v)),
           toggle("optFlyMarkers", "Markers in the flyover", () => d.flyMarkers !== false, (v) => (d.flyMarkers = v)),
+          toggle("optFlyPhoto", "Photo of the table in the flyover", () => d.flyPhoto !== false, (v) => (d.flyPhoto = v)),
         ),
       ),
       section("Camera",

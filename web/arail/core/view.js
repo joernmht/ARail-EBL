@@ -118,8 +118,15 @@ export class View {
      * flyover's orthophoto): there the real lab is visible as in the camera view, see `showsReal`.
      */
     this.groundPhoto = null;
+    /**
+     * The table modules whose tops the virtual camera draws itself, on their reliefs up to their rims (the
+     * flyover without the table's photo, app/flyover.js): they do not draw their tops again. A Set, or null.
+     */
+    this.tops = null;
     /** Rectangles of labels drawn so far (labels avoid overlapping each other). */
     this.placed = [];
+    /** Set by `withClip`: the clip of the drawings queued meanwhile, or null. */
+    this.clip = null;
     /**
      * Height (mm) added to every point drawn, `(x, y) => z`, or null: things on a raised table module
      * or on a bridge are drawn up there (core/elevation.js). `World#draw` sets it for each object.
@@ -320,7 +327,36 @@ export class View {
    * @param {((ctx: CanvasRenderingContext2D, view: View) => void) & {plain?: boolean}} draw
    */
   add(layer, key, draw) {
+    // (within `withClip`: each drawing behind the clip, with a canvas state of its own)
+    const clip = this.clip;
+    if (clip) {
+      this.items.push({
+        layer, key, seq: this.seq++, plain: false,
+        draw: (ctx, view) => {
+          ctx.save();
+          clip(ctx);
+          draw(ctx, view);
+          ctx.restore();
+        },
+      });
+      return;
+    }
     this.items.push({ layer, key, seq: this.seq++, draw, plain: draw.plain === true });
+  }
+
+  /**
+   * Queue what `draw` draws behind a clip: `clip(ctx)` sets the canvas' clipping region (image px) before each of
+   * its drawings (a train under a table's bridge is hidden behind the bridge's deck, core/elevation.js). Returns
+   * what `draw` returns.
+   */
+  withClip(clip, draw) {
+    const before = this.clip;
+    this.clip = clip || before;
+    try {
+      return draw();
+    } finally {
+      this.clip = before;
+    }
   }
 
   ground(order, draw) {
@@ -397,6 +433,33 @@ export class View {
     const draw = plain((ctx) => this._path(ctx, pts, true, style), !style.dash);
     if (style.layer === "overlay") this.overlay(draw, style.order ?? 0);
     else this.ground(style.order ?? 0, draw);
+  }
+
+  /**
+   * A polygon or a polyline in space, each point with its own height ([x, y, z] mm, as given: not lifted), in the
+   * ground layer: for what knows its heights already (a track's rails along a relief; no height is looked up
+   * while it is drawn). False, and nothing drawn, when a point of it lies behind the camera: the caller then
+   * draws it the other way ({@link View#polygon}, {@link View#line}, which cut it off there).
+   * @param {number[][]} points [x, y, z]
+   * @param {boolean} closed a polygon (filled), else a line
+   * @param {object} [style] as for {@link View#polygon}
+   */
+  shape(points, closed, style = {}) {
+    const before = this.lift;
+    this.lift = null;
+    const pts = [];
+    for (const p of points) {
+      const q = this.depth(p[0], p[1], p[2]) >= NEAR_MM ? this.project(p[0], p[1], p[2]) : null;
+      if (!q) {
+        this.lift = before;
+        return false;
+      }
+      pts.push(q);
+    }
+    this.lift = before;
+    if (this.offImage(pts, this._margin(style))) return true;
+    this.ground(style.order ?? 0, plain((ctx) => this._path(ctx, pts, closed, style), !style.dash));
+    return true;
   }
 
   /**

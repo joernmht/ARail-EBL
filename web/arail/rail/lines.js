@@ -559,7 +559,9 @@ export class RailLine extends LayoutObject {
     for (const t of this.trains) {
       const i = this._stretchOf(t);
       if (t.state !== "run" || i < 0) continue;
-      drawTrain(view, g.stretches[i].line, { head: t.x, dir: t.r, cars: t.cars, doors: 0 });
+      // (on its line's heights: under a table's bridge on the deck below, behind the bridge's deck)
+      const line = g.stretches[i].line, long = carsLength(t.cars) * line.m;
+      this.world.elevation.along(view, line.points, t.x, t.x - t.r * long, () => drawTrain(view, line, { head: t.x, dir: t.r, cars: t.cars, doors: 0 }));
     }
   }
 }

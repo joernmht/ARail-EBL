@@ -113,12 +113,14 @@ The tracks come in two designs (`design`):
 
 ## On the table
 
-Bf Neustadt has the module **Hump yard** (off by default): a virtual table module at the west end of
-the EBL table, 6.1 m long, 45 mm below the table, with the object `hump-yard` on it. Its push track
-starts at the table's edge, at the table's level, in line with the main line west; from there the
-yard falls away to the west. Switch the module on (or open
-`app/?layout=../layouts/ebl-neustadt.json&layers=sbahn,waldhof,hump`) and look at it in the
-flyover (F): the module lies beyond the photos.
+Bf Neustadt has the module **Hump yard** (off by default): a virtual table module in the aisle in
+front of Waldhof, 6.1 m long, 45 mm below the table, with the object `hump-yard` on it. A virtual
+lead (`track-hump-lead`) leaves Waldhof's track 5 at its east end and turns in a loop of 437.5 mm
+radius (H0's R2) on a small module of its own into the push track, which begins at the table's level;
+from there the yard falls away to the west, along Waldhof. (Until December 2026 the module lay at
+the west end of the table, in line with the main line west: over the real curve of the table there.)
+Switch the module on (or open `app/?layout=../layouts/ebl-neustadt.json&layers=sbahn,waldhof,hump`)
+and look at it in the flyover (F).
 
 ![The module Hump yard in the flyover, a time-lapse: a train pushed over the crest on the right, its cuts sorted into six tracks on the left, two retarders braking in orange](assets/hump-yard-on-the-table.jpg)
 

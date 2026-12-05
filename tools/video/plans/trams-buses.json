@@ -1,10 +1,38 @@
 {
-  "about": "Close-up in the flyover: the station square of Bf Neustadt, its tram stop (Neustadt Bf) and the bus station, trams and buses coming in.",
+  "about": "Trams and buses, close, from above: the bus station at Bf Neustadt's station square, a bus at its bay, the tram tracks of Bahnhofstraße beside it (the flyover; the Wintermarkt stands on the square).",
   "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
   "warm_s": 40,
   "warm_speed": 10,
   "speed": 1,
-  "fly": { "target": [[3050, -215], [3350, -215]], "distance": [420, 360], "yaw_deg": [158, 170], "pitch_deg": [23, 19] },
+  "fly": {
+    "target": [
+      [
+        3900,
+        -430
+      ],
+      [
+        3870,
+        -430
+      ]
+    ],
+    "distance": [
+      500,
+      450
+    ],
+    "yaw_deg": [
+      160,
+      166
+    ],
+    "pitch_deg": [
+      28,
+      26
+    ]
+  },
   "frames": 130,
-  "out": "build/video/trams-buses"
+  "out": "build/video/trams-buses",
+  "eval": "app.flyover.orthophoto = () => null;"
 }

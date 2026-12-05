@@ -10,6 +10,7 @@ import test from "node:test";
 import { CD, Camera, FlyCamera, HumpYardObject, OVERLAY, TASK_PUSH, View, createWorld, pickBoxes, registry, standardYard, toRad, validateLayout } from "../../web/arail/index.js";
 import { withLayers } from "../../web/arail/core/layers.js";
 import { DE } from "../../web/arail/i18n/de.js";
+import { YardBoard } from "../../web/game/yard.js";
 import { readJSON } from "./helpers.js";
 
 const W = 1280, H = 720;
@@ -66,25 +67,42 @@ const run = (world, seconds, dt = 0.1) => {
   for (let t = 0; t < seconds; t += dt) world.step(dt);
 };
 
-test("Bf Neustadt's module Hump yard: on its table module, the push track meeting the table at its west end", () => {
+test("Bf Neustadt's module Hump yard: in the aisle in front of Waldhof, its push track fed from Waldhof's track 5 at the table's level", () => {
   const json = readJSON("web/layouts/ebl-neustadt.json");
   assert.deepEqual(validateLayout(json, registry), [], "valid with every module on");
   const layer = json.layers.find((l) => l.id === "hump");
   assert.ok(layer && layer.enabled === false, "a module, off by default");
-  const world = createWorld(withLayers(json, ["hump"]), { seed: 7 });
-  const hump = world.getObject("hump-yard"), table = world.getObject("table-hump"), lab = world.getObject("table-lab");
+  const world = createWorld(withLayers(json, ["sbahn", "waldhof", "hump"]), { seed: 7 });
+  const hump = world.getObject("hump-yard"), table = world.getObject("table-hump"), lead = world.getObject("track-hump-lead");
   assert.ok(hump instanceof HumpYardObject);
-  assert.deepEqual(world.problemsOf(hump), [], "it stands on its table module");
-  // the yard lies on its module
+  for (const o of [hump, table, lead, world.getObject("table-hump-lead")]) assert.deepEqual(world.problemsOf(o), [], `${o.id} has no problems`);
+  // the yard lies on its module, and the module beside the real tables, not over them
   const [a, , c] = hump.footprint(), t = table.footprint();
   const xs = t.map((p) => p[0]), ys = t.map((p) => p[1]);
   assert.ok(a[0] >= Math.min(...xs) && c[0] <= Math.max(...xs) && a[1] >= Math.min(...ys) && c[1] <= Math.max(...ys), "within its module");
-  // the push track starts at the real table's west edge, at its level: the module lies 45 mm lower
+  for (const real of world.objects.filter((o) => o.spec.type === "tabletop" && o.spec.kind === "physical")) {
+    const r = real.footprint(), rx = r.map((p) => p[0]), ry = r.map((p) => p[1]);
+    const apart = Math.max(...rx) <= Math.min(...xs) || Math.min(...rx) >= Math.max(...xs) || Math.max(...ry) <= Math.min(...ys) || Math.min(...ry) >= Math.max(...ys);
+    assert.ok(apart, `the yard's module does not lie over the real table ${real.id}`);
+  }
+  // the lead begins at the end of Waldhof's track 5 and ends where the push track begins, at the table's level
+  const iw5 = world.getObject("track-iw5").spec.points, lp = lead.spec.points;
+  const end5 = iw5.reduce((m, p) => (p[0] > m[0] ? p : m));
+  near(Math.hypot(lp[0][0] - end5[0], lp[0][1] - end5[1]), 0, 1, "the lead leaves track 5 at its end");
   const yard = hump.yard, g = hump.geometry, start = yard.planAt([yard.root], 0);
-  const [x0] = g.at(start.x, start.y), labWest = Math.min(...lab.footprint().map((p) => p[0]));
-  near(x0, labWest, 40, "the push track begins at the table's edge");
-  near(table.spec.level_mm + g.z(yard.height([yard.root], 0)), 0, 6, "and at its level");
+  const [x0, y0] = g.at(start.x, start.y), last = lp[lp.length - 1];
+  near(Math.hypot(x0 - last[0], y0 - last[1]), 0, 30, "the push track begins where the lead ends");
+  near(table.spec.level_mm + g.z(yard.height([yard.root], 0)), 0, 6, "and at the table's level");
   assert.ok(g.z(yard.height([yard.root], yard.crest_m)) > g.z(yard.height([yard.root], 0)), "the crest above it");
+  // the yard master's game switches on this module alone (YardBoard.layers), without Waldhof's table and track 5:
+  // the lead lies on its own module from its first point on, and the game's camera sees all of it
+  const alone = createWorld(json, { seed: 7 });
+  alone.setLayers(YardBoard.layers);
+  for (const id of ["hump-yard", "table-hump", "track-hump-lead", "table-hump-lead"]) assert.deepEqual(alone.problemsOf(alone.getObject(id)), [], `${id} with the module alone`);
+  assert.equal(alone.getObject("track-iw5"), null);
+  assert.ok(alone.elevation.sync().onModules(lp), "every point of the lead on a table module");
+  const [ax0, ay0, ax1, ay1] = YardBoard.area;
+  for (const [x, y] of lp) assert.ok(x >= ax0 && x <= ax1 && y >= ay0 && y <= ay1, `the game looks at the lead's point ${Math.round(x)}, ${Math.round(y)}`);
   // off by default: Bf Neustadt without the module has no hump
   assert.equal(createWorld(json, { seed: 7 }).getObject("hump-yard"), null);
 });

@@ -18,6 +18,11 @@
  * underpasses) and the ground everywhere else. The view lifts what is drawn by these heights
  * (`World#draw`, `View#lift`): most things by the street level, the railway (tracks, platforms,
  * trains) by the ground, so that trains pass under a bridge; table modules draw their own heights.
+ *
+ * A real table may have a bridge of its own: a deck over another, with a track on each (a relief's
+ * second sheet, objects/tabletop.js). The ground there is the top deck. A track runs on without a
+ * jump: one that comes in at the lower deck's height stays on the lower deck under the bridge
+ * (`lineLift`), and so do its trains.
  * @module arail/core/elevation
  */
 import { polylineAt, polylineLengths, polylineProject } from "./math.js";
@@ -42,6 +47,18 @@ export const CROSSING_NORMS = {
   pathGradient: 0.06,
   railGradient: 0.0125,
 };
+
+const NO_WALLS = Object.freeze([]);
+const NONE = Object.freeze([]);
+
+/** Spacing (mm) of the points along a track at which it is asked whether it runs under a bridge. */
+const DIVE_STEP = 5;
+
+/** The deck below counts for a track only where it fits the track's height better than the top deck by this (mm). */
+const DIVE_CLEAR = 5;
+
+/** A train this near (mm along its line) to a stretch under a bridge is drawn behind the bridge's deck. */
+const DIVE_NEAR = 60;
 
 /** Heights closer than this (mm) are the same. */
 const EPS = 0.5;
@@ -84,7 +101,7 @@ export class Elevation {
   /** @param {import("./world.js").World} world */
   constructor(world) {
     this.world = world;
-    /** The table modules, the highest first: [{obj, level, fp, box}]. */
+    /** The table modules, the highest first: [{obj, level, low, z, on, fp, box}] (level, low: its highest and lowest point; z: its height at a point while it slopes or has a relief, else null; on: whether there is table at a point of a relief, else null). */
     this.modules = [];
     /** @type {Map<string, Profile>} */
     this.profiles = new Map();
@@ -92,9 +109,12 @@ export class Elevation {
     this.decks = [];
     /** True while everything lies at the track level (nothing to lift). */
     this.flat = true;
-    /** For the view (`View#lift`), null while flat: lift by the street level, by the ground. */
+    /** For the view (`View#lift`), null while flat: lift by the street level, by the ground; and by the height the table's photo lies at. */
     this.streetLift = null;
     this.groundLift = null;
+    this.unders = [];
+    this._dives = new WeakMap();
+    this._lifts = new WeakMap();
   }
 
   /** Work the heights out again when objects, the marker map or the scale have changed; returns this. */
@@ -118,14 +138,27 @@ export class Elevation {
       const xs = fp.map((p) => p[0]), ys = fp.map((p) => p[1]);
       const g = o.geometry, rect = g.center && g.width > 0 && g.depth > 0 && Number.isFinite(g.angle)
         ? { cx: g.center[0], cy: g.center[1], c: Math.cos(g.angle), s: Math.sin(g.angle), hw: g.width / 2, hd: g.depth / 2 } : null;
-      modules.push({ obj: o, level: +o.groundLevel() || 0, fp, rect, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+      // a sloping module (a ramp): its height at each point; `level` its highest, `low` its lowest
+      const ends = typeof o.levels === "function" ? o.levels().map((v) => +v || 0) : [+o.groundLevel() || 0];
+      const level = Math.max(...ends), low = Math.min(...ends);
+      // (a module with a relief has holes, no table there: its height is NaN in them)
+      const relief = typeof o.reliefAt === "function" && typeof o.relief === "function" && !!o.relief();
+      const z = relief ? (x, y) => o.reliefAt(x, y) : level - low >= EPS && typeof o.levelAt === "function" ? (x, y) => o.levelAt(x, y) : null;
+      const on = relief ? (x, y) => o.covers(x, y) : null;
+      modules.push({ obj: o, level, low, z, on, fp, rect, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
     }
     modules.sort((a, b) => b.level - a.level);
     // a module no higher one overlaps is the ground wherever it is (the last one found is asked first)
     modules.forEach((m, i) => {
-      m.alone = modules.slice(0, i).every((h) => h.level === m.level || h.box[0] > m.box[2] || h.box[2] < m.box[0] || h.box[1] > m.box[3] || h.box[3] < m.box[1]);
+      m.alone = modules.slice(0, i).every((h) => (h.level === m.level && !h.z && !m.z) || h.box[0] > m.box[2] || h.box[2] < m.box[0] || h.box[1] > m.box[3] || h.box[3] < m.box[1]);
     });
     this.modules = modules;
+    /** The table modules with a relief (objects/tabletop.js): the flyover lays the table's photo on them. */
+    this.reliefs = modules.filter((m) => m.on).map((m) => m.obj);
+    /** Those of them with a deck under a bridge (a second sheet of heights). */
+    this.unders = this.reliefs.filter((o) => typeof o.underAt === "function" && !!o.relief()?.under);
+    this._dives = new WeakMap();
+    this._lifts = new WeakMap();
     this._last = null;
     this.profiles = new Map();
     this.decks = [];
@@ -157,9 +190,10 @@ export class Elevation {
       this.profiles.set(o.id, p);
       this.decks.push(...p.decks);
     }
-    this.flat = !this.decks.length && modules.every((m) => Math.abs(m.level) < EPS);
+    this.flat = !this.decks.length && modules.every((m) => Math.abs(m.level) < EPS && Math.abs(m.low) < EPS);
     this.streetLift = this.flat ? null : (x, y) => this.street(x, y);
     this.groundLift = this.flat ? null : (x, y) => this.ground(x, y);
+    this.surfaceLift = this.flat ? null : (x, y) => this.surface(x, y);
   }
 
   /* ---------------------------------------------------------------- the ground */
@@ -178,15 +212,178 @@ export class Elevation {
   ground(x, y) {
     // what is drawn comes in runs of points close together: the module found last first
     const last = this._last;
-    if (last && last.alone && onModule(last, x, y)) return last.level;
+    if (last && last.alone && !last.z && onModule(last, x, y)) return last.level;
+    // the highest top there: the modules come by their highest point, a sloping one or a relief may lie lower here
+    let best = null, z = 0;
     for (const m of this.modules) {
+      if (best && m.level <= z) break;
       const b = m.box;
-      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && onModule(m, x, y)) {
-        this._last = m;
-        return m.level;
+      if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+      // (a relief answers both at once: its height, or NaN in a hole and off its grid)
+      if (m.on ? !inRect(m, x, y) : !onModule(m, x, y)) continue;
+      const h = m.z ? m.z(x, y) : m.level;
+      if (h !== h) continue;
+      if (!best || h > z) {
+        best = m;
+        z = h;
       }
     }
-    return 0;
+    if (!best) return 0;
+    this._last = best;
+    return z;
+  }
+
+  /**
+   * Height (mm) the table's photo lies at (the flyover): the ground, and in a hole of a relief the height of the
+   * hole's rim (the table's edge is then the photo's own outline, not the grid's). Call `sync()` first.
+   */
+  surface(x, y) {
+    for (const o of this.reliefs) {
+      const r = o.reliefAt(x, y);
+      if (r === r) break;
+      const s = o.surfaceAt(x, y);
+      if (s === s) return s;
+    }
+    return this.ground(x, y);
+  }
+
+  /** The pieces of the reliefs' edges that reach into a rectangle of the layout (Tabletop#reliefWalls). */
+  walls(x0, y0, x1, y1) {
+    let out = null;
+    for (const o of this.reliefs) {
+      const w = o.reliefWalls(x0, y0, x1, y1);
+      if (w.length) out = out ? out.concat(w) : w;
+    }
+    return out || NO_WALLS;
+  }
+
+  /** Height (mm) of the deck under a table's bridge at a point (a relief's second sheet), NaN where there is none. Call `sync()` first. */
+  under(x, y) {
+    for (const o of this.unders) {
+      const h = o.underAt(x, y);
+      if (h === h) return h;
+    }
+    return NaN;
+  }
+
+  /**
+   * Where a line on the railway (a track's points, a rail line's stretch) runs UNDER a table's bridge: the
+   * stretches [from, to] along it (mm) on which it lies on the deck below. A track has no jump in it: along the
+   * line the height goes on from where there is only one deck, and under a bridge it is the deck whose height is
+   * the nearer to the height just before. Empty for most lines. Cached with the heights.
+   * @param {number[][]} points
+   * @returns {number[][]}
+   */
+  dives(points) {
+    this.sync();
+    if (!this.unders.length || !points || points.length < 2) return NONE;
+    const hit = this._dives.get(points);
+    if (hit) return hit;
+    const cum = polylineLengths(points), L = cum[cum.length - 1], n = Math.max(1, Math.ceil(L / DIVE_STEP));
+    const top = [], low = [];
+    let any = false;
+    for (let k = 0; k <= n; k++) {
+      const q = polylineAt(points, (L * k) / n, cum).point, u = this.under(q[0], q[1]);
+      top.push(this.ground(q[0], q[1]));
+      low.push(u);
+      if (u === u) any = true;
+    }
+    let out = NONE;
+    if (any) {
+      // from a place with one deck only, both ways along the line
+      const on = new Array(n + 1).fill(false), start = low.findIndex((u) => u !== u);
+      if (start >= 0) {
+        for (const dir of [1, -1]) {
+          let z = top[start];
+          for (let k = start + dir; k >= 0 && k <= n; k += dir) {
+            // (where the two decks lie at one height, beside the bridge, it is the ground)
+            on[k] = low[k] === low[k] && Math.abs(top[k] - z) - Math.abs(low[k] - z) > DIVE_CLEAR;
+            z = on[k] ? low[k] : top[k];
+          }
+        }
+      }
+      out = [];
+      for (let k = 0; k <= n; ) {
+        if (!on[k]) {
+          k++;
+          continue;
+        }
+        let j = k;
+        while (j < n && on[j + 1]) j++;
+        // (half a step beyond: the samples either side lie in the open)
+        out.push([Math.max(0, (L * (k - 0.5)) / n), Math.min(L, (L * (j + 0.5)) / n)]);
+        k = j + 1;
+      }
+      if (!out.length) out = NONE;
+    }
+    this._dives.set(points, out);
+    return out;
+  }
+
+  /**
+   * The heights a line on the railway is drawn at where it passes under a table's bridge (see `dives`): a lift
+   * `(x, y) => z` for the view (the deck below on those stretches, else the ground), or null when it is the ground
+   * all along (nearly always).
+   */
+  lineLift(points) {
+    const d = this.dives(points);
+    if (!d.length) return null;
+    let lift = this._lifts.get(points);
+    if (!lift) {
+      const cum = polylineLengths(points);
+      lift = (x, y) => {
+        const u = this.under(x, y);
+        if (u !== u) return this.ground(x, y);
+        const s = polylineProject(points, [x, y], cum).s;
+        // (a little beyond the stretch as well: a rail or a sleeper's end beside the track's point where it comes in
+        // under the bridge is under it already; in the open beside the bridge the two decks are one)
+        for (const [a, b] of d) if (s >= a - DIVE_NEAR && s <= b + DIVE_NEAR) return u;
+        return this.ground(x, y);
+      };
+      this._lifts.set(points, lift);
+    }
+    return lift;
+  }
+
+  /**
+   * Draw what runs along a line on the railway (a train: `draw()` queues it on the view) at the line's heights:
+   * where the line passes under a table's bridge (`dives`) on the deck below, and while it is there
+   * (`from` … `to`: the stretch of the line it takes up, mm) hidden behind the bridge's deck. Returns what `draw` returns.
+   */
+  along(view, points, from, to, draw) {
+    const lift = view.lift ? this.lineLift(points) : null;
+    if (!lift) return draw();
+    const lo = Math.min(from, to) - DIVE_NEAR, hi = Math.max(from, to) + DIVE_NEAR;
+    const under = this.dives(points).some(([a, b]) => hi >= a && lo <= b);
+    return view.withLift(lift, () => (under ? view.withClip(this.bridgeClip(view), draw) : draw()));
+  }
+
+  /**
+   * The clip that hides what is under the tables' bridges behind their decks: everything but the decks' outlines
+   * (Tabletop#bridges) in the view's image. `(ctx) => void`, or null when there is no bridge in the picture; worked
+   * out once for a view.
+   */
+  bridgeClip(view) {
+    if (view._bridgeClip !== undefined) return view._bridgeClip;
+    const loops = [];
+    view.withLift(null, () => {
+      for (const o of this.unders) {
+        for (const loop of o.bridges().loops) {
+          const img = view.projectAll(loop);
+          if (img) loops.push(img);
+        }
+      }
+    });
+    view._bridgeClip = loops.length ? (ctx) => {
+      ctx.beginPath();
+      ctx.rect(-1e5, -1e5, 2e5, 2e5);
+      for (const loop of loops) {
+        loop.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+        ctx.closePath();
+      }
+      ctx.clip("evenodd");
+    } : null;
+    return view._bridgeClip;
   }
 
   /** Height (mm) of what people and vehicles move on: a street off the ground there, else the ground. Call `sync()` first. */
@@ -355,14 +552,31 @@ export class Elevation {
     // (a street drawn up to the edge of a module ends on it)
     const G = S.map((s) => {
       const q = polylineAt(pts, s, cum).point;
-      return this.moduleAt(q[0], q[1], 0.5)?.level ?? 0;
+      const m = this.moduleAt(q[0], q[1], 0.5);
+      if (!m) return 0;
+      if (!m.z) return m.level;
+      if (onModule(m, q[0], q[1])) return this.ground(q[0], q[1]);
+      // just off the edge of a sloping module or a relief: its height a little way in (a millimetre towards its middle)
+      const c = m.rect ? [m.rect.cx, m.rect.cy] : [(m.box[0] + m.box[2]) / 2, (m.box[1] + m.box[3]) / 2];
+      const d = Math.hypot(c[0] - q[0], c[1] - q[1]) || 1, x = q[0] + (c[0] - q[0]) / d, y = q[1] + (c[1] - q[1]) / d;
+      const h = m.z(x, y);
+      return h === h ? Math.max(h, this.ground(x, y)) : this.ground(q[0], q[1]);
     });
     const lo = G.slice(), hi = G.map(() => Infinity);
     for (const r of asked) {
       for (let k = 0; k < N; k++) {
-        if (S[k] < r.s0 - 1e-6 || S[k] > r.s1 + 1e-6) continue;
-        if (r.min != null) lo[k] = Math.max(lo[k], r.min);
-        if (r.max != null) hi[k] = Math.min(hi[k], r.max);
+        if (S[k] < r.s0 - 1e-6 || S[k] > r.s1 + 1e-6 || r.max == null) continue;
+        hi[k] = Math.min(hi[k], r.max);
+      }
+    }
+    // (where the street must lie below the ground, under a track on a raised table, the GROUND does not hold it up:
+    // else it would climb onto the table behind the track and come down from there. What a crossing asks as the
+    // least height still holds it up, as before)
+    for (let k = 0; k < N; k++) if (hi[k] < lo[k]) lo[k] = hi[k];
+    for (const r of asked) {
+      for (let k = 0; k < N; k++) {
+        if (S[k] < r.s0 - 1e-6 || S[k] > r.s1 + 1e-6 || r.min == null) continue;
+        lo[k] = Math.max(lo[k], r.min);
       }
     }
     // up: the street climbs at most at its gradient to what holds it up; where it cannot come down
@@ -499,11 +713,19 @@ export function interpolate(X, Y, v) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** Is (x, y) on a module: in its rectangle (a table module) or its footprint? */
-function onModule(m, x, y) {
+/** Is (x, y) in the module's rectangle (or polygon), whatever its relief says? */
+function inRect(m, x, y) {
   const r = m.rect;
   if (!r) return inside(m.fp, x, y);
   const dx = x - r.cx, dy = y - r.cy;
   return Math.abs(dx * r.c + dy * r.s) <= r.hw && Math.abs(dy * r.c - dx * r.s) <= r.hd;
+}
+
+function onModule(m, x, y) {
+  const r = m.rect;
+  if (!r) return inside(m.fp, x, y) && (!m.on || m.on(x, y));
+  const dx = x - r.cx, dy = y - r.cy;
+  return Math.abs(dx * r.c + dy * r.s) <= r.hw && Math.abs(dy * r.c - dx * r.s) <= r.hd && (!m.on || m.on(x, y));
 }
 
 /** Is (x, y) inside the polygon (even-odd)? No arrays: it is asked for every point drawn. */

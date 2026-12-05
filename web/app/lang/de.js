@@ -362,6 +362,7 @@ const APP_DE = {
   "{what}: {n} by {measure}, from 0 % (left) to 100 % (right): {bins}": "{what}: {n} nach {measure}, von 0 % (links) bis 100 % (rechts): {bins}",
   "{name} is not in the picture right now.": "{name} ist gerade nicht im Bild.",
   "Markers in the flyover": "Marker im Überflug",
+  "Photo of the table in the flyover": "Foto des Tisches im Überflug",
   "Focal length": "Brennweite",
   "Settings": "Einstellungen",
 

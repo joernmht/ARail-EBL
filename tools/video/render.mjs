@@ -33,13 +33,21 @@
 //   poses       file from arail-stabilize: every frame is drawn with its pose and one focal
 //               length, the tracker skipped (pass 2)
 //   images      false: no frames written (a pass that only records)
+//   source_max  the longest side (px) the app works and draws a photo or a clip in (the app's own: 1600
+//               and 1280): a video from full-size material sets it to the material's size
+//   serve       {"lab-map/photos/132513.jpg": "build/video/originals/132513.jpg"}: a file of web/ served
+//               from another file, e.g. a photo's larger copy (tools/video/originals.sh); a file that
+//               is not there is skipped, and web/'s own copy served
 //   fly         flyover camera path: {target, distance, yaw_deg, pitch_deg}, each a value or
-//               [from, to] (eased); target [x, y] or [[x, y], [x, y]]
+//               [from, to] (eased); target [x, y] or [[x, y], [x, y]]. The eye is distance x
+//               sin(pitch) above the table; a pitch under the app's 8 degrees (down to 0.5) is taken
+//               as it is: a camera at the eye height of the model's people, looking almost level
 //   wait        JavaScript condition (app): before a flyover shot, the simulation runs until it
 //               is true; lead_s seconds more, then the shot starts
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,7 +82,7 @@ const repo = (p) => (p ? resolve(ROOT, p) : null);
 const {
   page: query = "example=neustadt", start = 0, fps = 30, quality = 0.95, viewport = [1600, 1000], labels = false,
   warm_s = 0, warm_speed = 1, track = null, keep_rolling = false, freeze = false, speed = null, fly = null, lead_s = 0,
-  images = true, proc_max = 1280,
+  images = true, proc_max = 1280, source_max = null,
 } = plan;
 const frames = Number(opt("--frames") ?? plan.frames ?? 0);
 const only = opt("--only") ? new Set(opt("--only").split(",").map(Number)) : null;
@@ -98,7 +106,29 @@ function seekableClip(file) {
 const clip = plan.clip ? seekableClip(repo(plan.clip)) : null;
 const poses = plan.poses ? JSON.parse(readFileSync(repo(plan.poses), "utf8")) : null;
 
-const browser = await chromium.launch();
+/** Files of web/ served from elsewhere (`serve`): only those that are there. */
+const served = new Map();
+for (const [path, file] of Object.entries(plan.serve || {})) {
+  if (existsSync(repo(file))) served.set(normalize(join(WEB, path)), repo(file));
+  else console.log(`serve: ${file} is not there; web/${path} as it is`);
+}
+
+/**
+ * The clip, from a server of its own on this machine: a clip of the lab at full size (hundreds of
+ * megabytes once every frame is a key frame) is more than a routed answer carries into the page.
+ */
+const clipServer = clip
+  ? await new Promise((res) => {
+      const s = createServer((req, r) => {
+        r.writeHead(200, { "Content-Type": "video/webm", "Content-Length": statSync(clip).size, "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Private-Network": "true" });
+        createReadStream(clip).pipe(r);
+      });
+      s.listen(0, "127.0.0.1", () => res(s));
+    })
+  : null;
+
+// (a page may not fetch from this machine's own addresses unless the browser is told so)
+const browser = await chromium.launch({ args: ["--disable-features=BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights,LocalNetworkAccessChecks"] });
 const page = await browser.newPage({ viewport: { width: viewport[0], height: viewport[1] } });
 page.on("pageerror", (e) => console.log("page error:", e.message));
 page.on("crash", () => console.log("page crashed"));
@@ -106,9 +136,9 @@ page.on("console", (m) => m.type() === "error" && console.log("console:", m.text
 // the web directory and the clip, served from disk
 await page.route(`${ORIGIN}/**`, async (route) => {
   const url = new URL(route.request().url());
-  if (url.pathname === "/__clip.webm" && clip) return route.fulfill({ path: clip, contentType: "video/webm" });
   let file = normalize(join(WEB, decodeURIComponent(url.pathname)));
   if (!file.startsWith(WEB + sep) && file !== WEB) return route.fulfill({ status: 403 });
+  file = served.get(file) || file;
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   if (!existsSync(file)) return route.fulfill({ status: 404 });
   return route.fulfill({ path: file, contentType: TYPES[extname(file).toLowerCase()] || "application/octet-stream" });
@@ -143,6 +173,14 @@ const step = (ms) => page.evaluate((ms) => {
   window.__step(window.__t);
 }, ms);
 await page.evaluate((procMax) => (window.__procMax = procMax), proc_max);
+// full-size material: the app's limit raised, and the picture it has loaded already taken at its new size
+if (source_max) {
+  await page.evaluate((max) => {
+    const app = window.__arail, o = app.source;
+    app.sourceMax = { image: max, video: max };
+    if (o?.el && o.kind !== "live") app.setSource(o.el, o.kind, o.nw, o.nh, o.name, o.objectUrl, { track: !o.untracked, known: o.registered });
+  }, source_max);
+}
 for (let i = 0; i < 10; i++) await step(dt);
 
 await page.evaluate(async ({ labels, code }) => {
@@ -188,7 +226,8 @@ if (clip) {
   await page.evaluate(async (url) => {
     const blob = await (await fetch(url)).blob();
     window.__arail.loadVideo(URL.createObjectURL(blob), "clip");
-  }, `${ORIGIN}/__clip.webm`);
+  }, `http://127.0.0.1:${clipServer.address().port}/clip.webm`);
+  clipServer.close();
   await page.waitForFunction(() => window.__arail.source?.kind === "video" && window.__arail.source.el.readyState >= 2, null, { timeout: 120000, polling: 250 });
   await page.evaluate((focal) => {
     const app = window.__arail, v = app.source.el;
@@ -229,6 +268,8 @@ const flyCam = (u) => page.evaluate(({ fly, u }) => {
   const f = window.__arail.flyover, e = u * u * (3 - 2 * u), at = (v) => (Array.isArray(v) ? v[0] + (v[1] - v[0]) * e : v);
   const target = Array.isArray(fly.target[0]) ? [0, 1].map((k) => at([fly.target[0][k], fly.target[1][k]])) : fly.target;
   f.anim = null;
+  // a camera at eye height looks almost level: lower than the app's own flyover goes
+  f.cam.minPitch = Math.min(f.cam.minPitch, Math.max(0.5, Math.min(...[fly.pitch_deg].flat())) * Math.PI / 180);
   f.cam.set({ target, distance: at(fly.distance), yaw: (at(fly.yaw_deg) * Math.PI) / 180, pitch: (at(fly.pitch_deg) * Math.PI) / 180 });
 }, { fly, u });
 if (fly) {

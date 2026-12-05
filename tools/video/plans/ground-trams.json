@@ -1,0 +1,38 @@
+{
+  "about": "From the ground, at the eye height of the model's people (the camera 20 mm over the table, looking almost level): the kerb of Bahnhofstraße, a tram passing in front of the Wintermarkt. Purely virtual: the drawn table, without its photo.",
+  "page": "example=neustadt",
+  "viewport": [
+    2310,
+    1142
+  ],
+  "warm_s": 40,
+  "warm_speed": 10,
+  "speed": 1,
+  "eval": "app.flyover.orthophoto = () => null;",
+  "fly": {
+    "target": [
+      [
+        2909.6,
+        -493.5
+      ],
+      [
+        2941.8,
+        -512.8
+      ]
+    ],
+    "distance": [
+      382.1,
+      382.1
+    ],
+    "yaw_deg": [
+      20,
+      16
+    ],
+    "pitch_deg": [
+      3,
+      3
+    ]
+  },
+  "frames": 150,
+  "out": "build/video/ground-trams"
+}

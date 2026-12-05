@@ -18,7 +18,8 @@
 import { cameraCentre } from "./geometry.js";
 import { clamp, inv3, toDeg, toRad, wrapAngle } from "./math.js";
 
-/** Lowest and highest pitch: the camera never looks along the table nor beyond the vertical. */
+/** Lowest and highest pitch: the camera never looks along the table nor beyond the vertical. A camera of its
+ * own can go lower (`minPitch`): a video's camera at the eye height of the model's people looks almost level. */
 export const PITCH_MIN = toRad(8);
 export const PITCH_MAX = toRad(90);
 
@@ -37,9 +38,11 @@ export class FlyCamera {
    * @param {number} [options.fovY] vertical field of view (radians)
    * @param {number} [options.minDistance=25] closest approach (mm)
    * @param {number} [options.maxDistance=60000] farthest distance (mm)
+   * @param {number} [options.minPitch=PITCH_MIN] lowest pitch (radians, above 0)
    */
-  constructor({ target, distance, yaw, pitch, fovY, minDistance = 25, maxDistance = 60000 } = {}) {
+  constructor({ target, distance, yaw, pitch, fovY, minDistance = 25, maxDistance = 60000, minPitch = PITCH_MIN } = {}) {
     const d = FLYCAM_DEFAULTS;
+    this.minPitch = minPitch;
     this.minDistance = minDistance;
     this.maxDistance = maxDistance;
     this.target = [...(target || d.target)];
@@ -55,13 +58,13 @@ export class FlyCamera {
     if (target && Number.isFinite(+target[0]) && Number.isFinite(+target[1])) this.target = [+target[0], +target[1]];
     if (Number.isFinite(distance)) this.distance = clamp(distance, this.minDistance, this.maxDistance);
     if (Number.isFinite(yaw)) this.yaw = wrapAngle(yaw);
-    if (Number.isFinite(pitch)) this.pitch = clamp(pitch, PITCH_MIN, PITCH_MAX);
+    if (Number.isFinite(pitch)) this.pitch = clamp(pitch, this.minPitch, PITCH_MAX);
     if (Number.isFinite(fovY)) this.fovY = clamp(fovY, toRad(10), toRad(100));
     return this;
   }
 
   clone() {
-    return new FlyCamera({ ...this.state(), minDistance: this.minDistance, maxDistance: this.maxDistance });
+    return new FlyCamera({ ...this.state(), minDistance: this.minDistance, maxDistance: this.maxDistance, minPitch: this.minPitch });
   }
 
   /** Plain copy of the camera state (for animations). */
