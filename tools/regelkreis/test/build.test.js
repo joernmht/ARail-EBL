@@ -82,3 +82,21 @@ test("a configuration of an earlier version fails with what to change; a malform
   assert.doesNotThrow(() => checkConfig({ open: { "a.js:x": "why" }, depth: 3 }));
   assert.throws(() => analyse([{ file: "a.js", source: "" }], { ignore: ["a.js:x", { path: "a.js:pos", why: "kinematics" }] }), /"ignore" entry 2 \(\{"path":"a.js:pos","why":"kinematics"\}\) is neither/);
 });
+
+test("the page: text of the analysed code cannot end the inline script or open a comment in it, and a title is taken as it is", async () => {
+  const { page } = await import("../src/build.js");
+  const { analysis, model } = generate(loadConfig(EXAMPLE));
+  void analysis;
+  const nasty = "x < 3 <!--<script> </script> $' $& $`";
+  const html = page({ ...model, title: "Costs in $'s <b>", description: nasty });
+  // the model, as the browser's script reads it: one statement in one element, the text as it was
+  const m = /<script>window\.REGELKREIS_MODEL = (.*);<\/script>/.exec(html);
+  assert.ok(m, "the model is inline, on one line");
+  assert.ok(!m[1].includes("<"), "no < of the model reaches the HTML parser");
+  assert.equal(JSON.parse(m[1]).description, nasty);
+  assert.equal(JSON.parse(m[1]).title, "Costs in $'s <b>");
+  // (a string as the replacement would expand $' to the rest of the template)
+  assert.equal(html.match(/<title>.*<\/title>/g).length, 1);
+  assert.match(html, /<title>Costs in \$(&#39;|')s &lt;b&gt;<\/title>/);
+  assert.equal(html.match(/<\/html>/g).length, 1);
+});

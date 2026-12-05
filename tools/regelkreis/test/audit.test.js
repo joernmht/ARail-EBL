@@ -107,3 +107,68 @@ test("an ignore with a receiver (file:name@via) covers that property only, not e
   assert.deepEqual(wide.analysis.candidates, []);
   assert.deepEqual(wide.problems, []);
 });
+
+test("an ignore for a whole name takes no state with it: a state is left out through its receiver only", () => {
+  const src = `class D {
+    effects(fx, e) { fx.mood = Math.max(-1, fx.mood + e.mood); }
+    wait(p, dt) { p.mood = Math.max(0, p.mood - 0.01 * dt); }
+  }`;
+  // (before: the state's writes were dropped with the helper's, and the state was gone from the diagram and the audit without a word)
+  assert.throws(() => run(src, { states: ["mood"], ignore: ["a.js:mood"] }), /"ignore" has a\.js:mood, which leaves out every write of "mood" in a\.js, and "mood" is a state \(line 2\)\. Name the receiver whose writes are meant: "a\.js:mood@fx"/);
+  assert.throws(() => run(src, { states: ["mood"], ignore: ["a.js:*"] }), /"ignore" has a\.js:\*, which leaves out every write of "mood"/);
+  const r = run(src, { states: ["mood"], ignore: ["a.js:mood@fx"], open: { "a.js:mood": "shown" } });
+  assert.deepEqual(r.analysis.states.map((s) => [s.id, s.writes.length]), [["a.js:mood", 1]], "p.mood is the state, fx.mood is left out");
+  assert.deepEqual(r.problems, []);
+});
+
+test("an ignore is in use only while what it leaves out is updated like a state: a name that is only set by now makes it stale", () => {
+  const countdown = `class T {
+    tick(st, dt) { st.timer = Math.max(0, st.timer - dt); if (st.timer <= 0) st.timer = this.headway(); }
+  }`;
+  const cfg = { states: [], ignore: [{ state: "a.js:timer", why: "a countdown" }] };
+  assert.deepEqual(run(countdown, cfg).problems, []);
+  assert.deepEqual(run(countdown, { states: [] }).analysis.candidates.map((c) => c.id), ["a.js:timer"], "without the entry it is found");
+  // the countdown is gone, the resets stay: the entry and its reason are out of date
+  const set = `class T {
+    tick(st) { if (this.due(st)) st.timer = this.headway(); }
+    reset(st) { st.timer = 0; }
+  }`;
+  assert.deepEqual(run(set, cfg).problems, ['"ignore" has a.js:timer, which matches nothing that is updated like a state: remove it.']);
+  // a state left out through a receiver: any write of it counts, a plain one too (it would be a write of the state)
+  const record = `class R {
+    close(r) { r.bad = 1; }
+    learn(m, r) { m.bad += 0.2 * (r.bad - m.bad); }
+  }`;
+  const kept = run(record, { states: ["bad"], ignore: ["a.js:bad@r"], open: { "a.js:bad": "shown" } });
+  assert.deepEqual(kept.problems, []);
+  assert.deepEqual(kept.analysis.states[0].writes.map((w) => w.kind), ["lag"]);
+});
+
+test("links name where they reach as {file, line, col} only, couplings too (no syntax trees in the analysis)", () => {
+  const r = run(`class A { step(dt) { this.stress += 0.1 * this.load * dt; this.load = Math.min(1, this.load + 0.01 * dt); } }`, { states: ["stress", "load"] });
+  const c = r.analysis.links.find((l) => l.kind === "coupling");
+  assert.deepEqual(Object.keys(c.at).sort(), ["col", "file", "line"]);
+  assert.doesNotThrow(() => JSON.stringify(r.analysis));
+  assert.ok(!JSON.stringify(r.analysis).includes('"type":"'), "no acorn nodes in the analysis");
+});
+
+test("the command line: audit exits 1 and names the problem; 0 when all is well", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "regelkreis-"));
+  writeFileSync(join(dir, "a.js"), GAME);
+  const bin = new URL("../bin/regelkreis.js", import.meta.url).pathname;
+  const cli = (config) => {
+    writeFileSync(join(dir, "regelkreis.config.json"), JSON.stringify({ include: ["a.js"], states: ["patience", "strain", "mood"], ...config }));
+    return spawnSync(process.execPath, [bin, "audit", "-c", join(dir, "regelkreis.config.json")], { encoding: "utf8" });
+  };
+  const bad = cli({});
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /1 problem:\n- a\.js:mood is in no loop and feeds none/);
+  assert.match(bad.stdout, /^open +a\.js:mood$/m);
+  const good = cli({ open: { "a.js:mood": "shown" } });
+  assert.equal(good.status, 0, good.stderr);
+  assert.match(good.stdout, /^closed loop +a\.js:patience —\(< 60 → _call \(a decision\)\)→ a\.js:patience$/m);
+});

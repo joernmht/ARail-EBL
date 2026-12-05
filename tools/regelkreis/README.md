@@ -169,16 +169,18 @@ A project without access to this repository from its CI can vendor `src/`, `view
 2. **Every mechanism is known.** A property that is updated like a state but is not among the `states` fails the audit. That means a first-order lag, or a sum (rate, impulse) held within limits. New code that adds a mechanism has to say what it is: a state of the diagram (then rule 1 applies to it), or `ignore`d with the reason, for example `{ "state": "src/sim.js:pos", "why": "kinematics" }`. Counters (`n++`) and sums without limits are not taken for mechanisms.
 3. **The configuration is true.** These each fail too:
    - an acknowledgement of a state that is not open any more;
-   - an `ignore` that matches nothing;
+   - an `ignore` that leaves out nothing: no write of a state, and nothing that is updated like one (a name that is only set by now is stale too);
    - a declared link to an end that does not exist.
 
 For the example:
 
 ```
 $ node bin/regelkreis.js audit -c examples/bus-stop/regelkreis.config.json
+closed loop   examples/bus-stop/sim.js:expected —(headway (declared))→ bus —(boarding, left behind (declared))→ examples/bus-stop/sim.js:mood —(< 0.3 in _report)→ examples/bus-stop/sim.js:patience —(< 70 → _call (a decision))→ examples/bus-stop/sim.js:expected
+closed loop   examples/bus-stop/sim.js:mood —(< 0.3 in _report)→ examples/bus-stop/sim.js:patience —(< 70 → _call (a decision))→ examples/bus-stop/sim.js:expected —(headway (declared))→ bus —(boarding, left behind (declared))→ examples/bus-stop/sim.js:mood
 closed loop   examples/bus-stop/sim.js:patience —(< 70 → _call (a decision))→ examples/bus-stop/sim.js:patience
-closed loop   examples/bus-stop/sim.js:mood —(< 0.3 in _report)→ …:patience —(< 70 → _call (a decision))→ …:expected —(headway (declared))→ bus —(…)→ …:mood
-…
+
+Every state is in a loop or feeds one (or is acknowledged as open), and every mechanism is known.
 ```
 
 The page shows the same: each state's group says whether it is in a closed loop, feeds one or is open, and its details give the way round the loop.

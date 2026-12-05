@@ -80,7 +80,7 @@ The **control loops** (mood, patience, goodwill, strain, learning) are drawn fro
 
 The same test runs the **audit** of the loops:
 
-- **A new property updated like a state fails until the configuration names it.** That is a first-order lag, or a sum held within limits such as `x = Math.min(1, x + r * dt)`. Add it to `states`, or to `ignore` with the reason (`{ "state": "file:name", "why": "…" }`).
+- **A new property updated like a state fails until the configuration names it.** That is a first-order lag, or a sum held within limits such as `x = Math.min(1, x + r * dt)`. Add it to `states`, or to `ignore` with the reason (`{ "state": "file:name", "why": "…" }`). If the name is one of the `states` (a helper's `mood` beside the real one), name the receiver: `file:name@receiver`. An ignore that leaves out nothing any more fails as well: remove it.
 - **Every state must be in a loop or feed one.** It must lead, through a threshold, a decision, a read or a declared link, to something that comes back. A state that is open on purpose goes into `open` with the reason.
 
 The diagrams of the guides in `docs/` are Mermaid, drawn in the chair's design by the `tud-uml` skill of [tud_cro_chaircd](https://github.com/joernmht/tud_cro_chaircd) (`skills/tud-uml`, its rules in `reference/rules.md`). Edit the source in `docs/diagrams/*.mmd`, or write a new ```` ```mermaid ```` block, and render again: `node <tud_cro_chaircd>/skills/tud-uml/scripts/render.mjs docs/<guide>.md --rewrite --prefix <guide>`.

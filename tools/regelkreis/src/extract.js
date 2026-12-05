@@ -65,16 +65,10 @@ export function analyse(files, config = {}) {
   const ignoreMatchers = ignorePatterns.map((p) => matcher([p]));
   const ignoreHits = new Set();
   // "file:key" covers every write of that name in the file; "file:key@via" only those through that receiver (p.mood: "p")
-  const ignored = (name, via = null) => {
-    let hit = false;
-    ignoreMatchers.forEach((m, k) => {
-      if (ignorePatterns[k].includes("@") ? via != null && m(`${name}@${via}`) : m(name)) {
-        ignoreHits.add(k);
-        hit = true;
-      }
-    });
-    return hit;
-  };
+  /** The entries of `ignore` that leave out a write of `name` (file:key) through `via`: their places in the list. */
+  const ignoring = (name, via = null) => ignorePatterns.flatMap((p, k) => ((p.includes("@") ? via != null && ignoreMatchers[k](`${name}@${via}`) : ignoreMatchers[k](name)) ? [k] : []));
+  /** What was left out by `ignore` and is not a state by its name, by entry and file:key: to tell which entries leave out a mechanism. */
+  const ignoredFound = new Map();
   const diagnostics = [];
   const units = [...files].sort((a, b) => a.file.localeCompare(b.file)).map(({ file, source }) => unit(file, source));
 
@@ -495,18 +489,35 @@ export function analyse(files, config = {}) {
       const target = n.type === "AssignmentExpression" ? n.left : n.argument;
       const { fn, at } = fnOf(u, anc);
       const s = stateOf(target, fn, u);
-      if (!s || ignored(`${u.file}:${s.key}`, s.via)) return;
+      if (!s) return;
+      const id = `${u.file}:${s.key}`;
+      const left = ignoring(id, s.via);
+      // a state by its name is left out through its receiver only: an entry for the whole name would take the file's state with it, without a word
+      const whole = left.find((k) => !ignorePatterns[k].includes("@"));
+      if (whole != null && isState(s.key)) {
+        throw new Error(`"ignore" has ${ignorePatterns[whole]}, which leaves out every write of "${s.key}" in ${u.file}, and "${s.key}" is a state (line ${n.loc.start.line}). `
+          + `Name the receiver whose writes are meant: "${id}@${s.via ?? "<receiver>"}".`);
+      }
       const c = classify(n, unwrap(target), u, fn, anc, at);
       if (!c) return;
       if (!isState(s.key)) {
-        // not a state of the configuration: remembered, to find what is updated like one (see `candidates`)
+        // not a state of the configuration: remembered, to find what is updated like one (see `candidates`);
+        // what `ignore` leaves out is remembered beside it, to tell an entry that leaves out a mechanism from a stale one
         if (n.type === "AssignmentExpression") {
-          const id = `${u.file}:${s.key}`;
-          const f = found.get(id) || found.set(id, { id, file: u.file, key: s.key, kinds: new Set(), saturated: false, lines: [] }).get(id);
-          f.kinds.add(c.kind);
-          if (c.lo != null || c.hi != null) f.saturated = true;
-          f.lines.push(n.loc.start.line);
+          const into = left.length ? left.map((k) => `${k} ${id}`) : [id];
+          for (const key of into) {
+            const m = left.length ? ignoredFound : found;
+            const f = m.get(key) || m.set(key, { id, file: u.file, key: s.key, kinds: new Set(), saturated: false, lines: [] }).get(key);
+            f.kinds.add(c.kind);
+            if (c.lo != null || c.hi != null) f.saturated = true;
+            f.lines.push(n.loc.start.line);
+          }
         }
+        return;
+      }
+      // a write of a state, left out through its receiver: the entry is in use
+      if (left.length) {
+        for (const k of left) ignoreHits.add(k);
         return;
       }
       const st = stateOfKey(u.file, s.key);
@@ -952,14 +963,15 @@ export function analyse(files, config = {}) {
         for (const w of other.writes) if (fns.has(w.fn) && w.kind !== "set") links.push({ kind: "use", write: { file: w.file, line: w.line, col: w.col }, from: st.id, use: use.fn, fn: w.fn, to: other.id });
       }
     }
-    for (const c of st.couplings) links.push({ kind: "coupling", from: st.id, to: c.to, fn: c.fn, line: c.line, write: c.write });
+    for (const c of st.couplings) links.push({ kind: "coupling", from: st.id, to: c.to, fn: c.fn, line: c.line, write: { file: c.write.file, line: c.write.line, col: c.write.col } });
   }
 
   /* -------------------------------------------------------------- out, sorted */
 
   const strip = (w) => {
-    const { node, guardNodes, rateNodes, refNode, ...rest } = w;
-    void node; void guardNodes; void rateNodes; void refNode;
+    // (the syntax trees stay inside: the analysis is plain data)
+    const { node, guardNodes, rateNodes, refNode, nodes, ...rest } = w;
+    void node; void guardNodes; void rateNodes; void refNode; void nodes;
     return rest;
   };
   const byLine = (a, b) => a.file.localeCompare(b.file) || a.line - b.line || (a.col ?? 0) - (b.col ?? 0) || String(a.fn).localeCompare(String(b.fn));
@@ -978,8 +990,12 @@ export function analyse(files, config = {}) {
     ...(l.write ? { line: l.line, writeLine: l.write.line } : {}),
   })).filter((l) => (seen.has(linkKey(l)) ? false : seen.add(linkKey(l)))).sort((a, b) => linkKey(a).localeCompare(linkKey(b)));
   // what is updated like a state but is not one of the configuration: a lag, or a sum (rate, impulse) held within limits
+  const mechanism = (f) => f.kinds.has("lag") || (f.saturated && (f.kinds.has("rate") || f.kinds.has("impulse") || f.kinds.has("accumulator")));
+  // an entry of `ignore` is in use when what it leaves out would be a candidate (or is a write of a state, above):
+  // one whose name is only set by now is stale, like one that matches nothing
+  for (const [key, f] of ignoredFound) if (mechanism(f)) ignoreHits.add(+key.split(" ")[0]);
   const candidates = [...found.values()]
-    .filter((f) => f.kinds.has("lag") || (f.saturated && (f.kinds.has("rate") || f.kinds.has("impulse") || f.kinds.has("accumulator"))))
+    .filter(mechanism)
     .map((f) => ({ id: f.id, file: f.file, key: f.key, kinds: [...f.kinds].sort(), saturated: f.saturated, lines: [...new Set(f.lines)].sort((a, b) => a - b) }))
     .sort((a, b) => a.id.localeCompare(b.id));
   return {
