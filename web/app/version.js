@@ -8,6 +8,8 @@ import { h } from "./ui.js";
 
 /** How often an open page asks for the version of the site, and when it is shown again. */
 const EVERY_MS = 10 * 60 * 1000;
+/** How long the notice is in the page before its sentence is written into its live region (which is read out when it changes). */
+const SAY_MS = 100;
 
 /** The version the page was published with ("dev": not published, nothing is checked). */
 export function pageVersion(doc = document) {
@@ -44,7 +46,12 @@ export async function refreshFiles() {
   await Promise.all([...own].map((u) => fetch(u, { cache: "reload" }).catch(() => null)));
 }
 
-/** The notice of a new version: Reload (after `beforeReload`, e.g. the layout's edits saved) or Later (`later`). */
+/**
+ * The notice of a new version: Reload (after `beforeReload`, e.g. the layout's edits saved) or Later (`later`).
+ * Its sentence is there twice: to be seen, and for screen readers in a live region that comes into the page
+ * empty and is filled a moment later. They read out what changes in a live region, and often say nothing
+ * about one that appears with its text.
+ */
 function showNotice(beforeReload, later) {
   const reload = h("button", {
     class: "btn small", type: "button",
@@ -59,35 +66,50 @@ function showNotice(beforeReload, later) {
       location.reload();
     },
   }, "Reload");
-  const el = h("div", { class: "update-notice", id: "updateNotice", role: "status" },
-    h("span", {}, "A new version of ARail is available."),
+  const text = h("span", { "aria-hidden": "true" }, "A new version of ARail is available.");
+  const say = h("span", { class: "visually-hidden", role: "status" });
+  const el = h("div", { class: "update-notice", id: "updateNotice" },
+    text,
+    say,
     reload,
     h("button", { class: "btn small", type: "button", onclick: () => { el.remove(); later?.(); } }, "Later"));
   document.body.append(el);
+  setTimeout(() => (say.textContent = text.textContent), SAY_MS);
   return el;
 }
 
 /**
  * Ask the site for its version now, every ten minutes and when the page is shown again; a page older
  * than it shows the notice. After Later it is quiet for ten minutes, also when the page is shown again
- * (`check(true)` asks all the same). Nothing on a page that was not published.
+ * (`check(true)` asks all the same), and asks again when they are over: the ten minutes count from Later.
+ * Nothing on a page that was not published.
  * @param {{url?: string, every?: number, beforeReload?: () => void}} [opts]
  * @returns {{check: (now?: boolean) => Promise<boolean>, stop: () => void} | null}
  */
 export function watchVersion({ url = new URL("../version.json", import.meta.url).href, every = EVERY_MS, beforeReload = null } = {}) {
   const page = pageVersion();
   if (page === "dev") return null;
-  let quietUntil = 0;
+  let quietUntil = 0, timer = null;
   const check = async (now = false) => {
     if (document.getElementById("updateNotice")) return true;
     if (now !== true && Date.now() < quietUntil) return false;
     const outdated = isOutdated(page, await siteVersion(url));
-    if (outdated && !document.getElementById("updateNotice")) showNotice(beforeReload, () => (quietUntil = Date.now() + every - 1000));
+    if (outdated && !document.getElementById("updateNotice")) showNotice(beforeReload, later);
     return outdated;
+  };
+  // the regular question, counted from now
+  const restart = () => {
+    clearInterval(timer);
+    timer = setInterval(() => check(), every);
+  };
+  // Later: quiet until the next regular question, which comes `every` from now and is no longer quiet
+  const later = () => {
+    quietUntil = Date.now() + every - 1000;
+    restart();
   };
   const visible = () => document.visibilityState === "visible" && check();
   check(true);
-  const timer = setInterval(() => check(), every);
+  restart();
   document.addEventListener("visibilitychange", visible);
   return { check, stop: () => { clearInterval(timer); document.removeEventListener("visibilitychange", visible); } };
 }

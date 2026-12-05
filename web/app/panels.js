@@ -203,22 +203,9 @@ export class Panels {
       if (v === "control") this.feedStatus = null;
       else this.focalRow = null;
     }
-    this.settingsView = open ? v : "simulate";
+    // closed: the address names a section that is still open, else the simulation
+    this.settingsView = open ? v : Object.keys(this.settingsOpen).find((k) => this.settingsOpen[k]) ?? "simulate";
     if (this.app.activeTab === "settings") history.replaceState(null, "", `${location.pathname}${location.search}#${this.settingsView}`);
-  }
-
-  /**
-   * Show a part of Settings: "simulate" (the panel at its top), or "view" or "control", which is opened
-   * and scrolled to.
-   */
-  setSettingsView(v) {
-    this.settingsView = v;
-    if (v in this.settingsOpen) this.settingsOpen[v] = true;
-    if (this.app.activeTab === "settings") {
-      this.renderSettings(document.getElementById("panel-settings"));
-      this.showSettingsView();
-    }
-    history.replaceState(null, "", `${location.pathname}${location.search}#${v}`);
   }
 
   /** Scroll the folded section linked last into view, its title focused (nothing for the simulation). */

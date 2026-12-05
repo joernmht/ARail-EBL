@@ -6,7 +6,7 @@ The app is an **interactive presentation** of the lab: the chapter **Examples** 
 
 The live camera needs a secure page: https (GitHub Pages) or `localhost`. Photos and videos work everywhere.
 
-**New versions.** Each deploy stamps the commit it publishes (`version.json`, and the meta `arail-version` of the app and the game page). An open page asks for it when it starts, every ten minutes and when it is shown again. If the page is older (a tab left open, or files the browser kept in its cache), a notice at the top says *A new version of ARail is available*. **Reload** saves the layout's edits, fetches the page's files again past the cache and loads the new version; **Later** hides it for ten minutes. A page served locally (`dev`) checks nothing.
+**New versions.** Each deploy stamps the commit it publishes (`version.json`, and the meta `arail-version` of the app and the game page). An open page asks for it when it starts, every ten minutes and when it is shown again. If the page is older (a tab left open, or files the browser kept in its cache), a notice at the top says *A new version of ARail is available*. **Reload** saves the layout's edits, fetches the page's files again past the cache and loads the new version; **Later** hides it for ten minutes, counted from the click. A screen reader reads the notice out when it comes. A page served locally (`dev`) checks nothing.
 
 ![The app in the flyover: the example town on its table modules in front of the lab table at 17:01, with the panel beside it](assets/app-screenshot.jpg)
 
@@ -192,7 +192,7 @@ Changes are kept in the browser (per layout file). Export the layout to share it
 
 ### Settings
 
-The tab opens on **Simulation**. Below it, folded away because they are seldom needed, **View** and **Control system**: click a title to open it. They are closed each time the app starts. `#simulate` in the app URL opens Settings; `#view` and `#control` open it with that section open and scrolled to (and the URL names the section opened last).
+The tab opens on **Simulation**. Below it, folded away because they are seldom needed, **View** and **Control system**: click a title to open it. They are closed each time the app starts. `#simulate` in the app URL opens Settings; `#view` and `#control` open it with that section open and scrolled to (and the URL names the section opened last that is still open, also when you come back to Settings from another chapter; with none open it is `#simulate`).
 
 **View**
 
