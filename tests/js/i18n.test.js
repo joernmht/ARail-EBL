@@ -126,6 +126,35 @@ test("every text the code asks for by name has a German translation", () => {
   assert.deepEqual(missing, [], "texts without a German translation");
 });
 
+test("the object types and simulations have their names, descriptions and settings in German", () => {
+  const t = appTranslator();
+  // what reads the same in German: units, the names of systems and gauges, goods with German names
+  const same = /^(mm|km|25 kV 50 Hz AC|3 kV DC|PZB 90|ETCS Level \d.*|GSM-R|FRMCS|G[ABC])$/;
+  const goods = new Set(registry.objects.get("market-stall").params.find((p) => p.key === "goods").options.map((o) => o[1]));
+  const missing = [];
+  const ask = (text, where) => {
+    if (typeof text !== "string" || !/[A-Za-z]{2}/.test(text) || same.test(text) || goods.has(text)) return;
+    if (!t.has(text) && t.translate(text) === text) missing.push(`${where}: ${text}`);
+  };
+  let settings = 0;
+  for (const [kind, types] of [["object type", registry.objects], ["simulation", registry.simulations]]) {
+    for (const [type, C] of types) {
+      ask(C.label, `${kind} ${type}`);
+      ask(C.description, `${kind} ${type}`);
+      for (const p of C.params || []) {
+        settings += 1;
+        for (const text of [p.label, p.help, p.unit]) ask(text, `${kind} ${type}, ${p.key}`);
+        // (the options of a select: [value, text] or the text alone; a function lists things of the layout)
+        for (const o of Array.isArray(p.options) ? p.options : []) ask(Array.isArray(o) ? o[1] : o, `${kind} ${type}, ${p.key}`);
+      }
+    }
+  }
+  assert.ok(settings > 200, `looked at ${settings} settings`);
+  assert.deepEqual(missing, [], "texts of settings without a German translation");
+  // the surfaces of a table module, the lab's painted table among them
+  assert.equal(t.translate("turquoise (the lab's painted table)"), "türkis (der gestrichene Tisch des Labors)");
+});
+
 test("the game page's title screen has its texts in German: the menus, the captions, its markup", () => {
   const t = appTranslator();
   const texts = new Set();
