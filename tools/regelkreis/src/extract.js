@@ -56,7 +56,12 @@ export function analyse(files, config = {}) {
   const cfg = { ...DEFAULTS, ...config, clamp: { ...DEFAULTS.clamp, ...(config.clamp || {}) } };
   const isState = matcher(cfg.states);
   // ignore: "file:key" globs, or { state, why } (the reason is for the reader of the configuration)
-  const ignorePatterns = cfg.ignore.map((x) => (typeof x === "string" ? x : x.state));
+  if (!Array.isArray(cfg.ignore)) throw new Error(`"ignore" must be a list, of "file:name" patterns or { "state": "file:name", "why": "…" }`);
+  const ignorePatterns = cfg.ignore.map((x, k) => {
+    if (typeof x === "string") return x;
+    if (x && typeof x === "object" && typeof x.state === "string") return x.state;
+    throw new Error(`"ignore" entry ${k + 1} (${JSON.stringify(x)}) is neither a "file:name" pattern nor { "state": "file:name", "why": "…" }`);
+  });
   const ignoreMatchers = ignorePatterns.map((p) => matcher([p]));
   const ignoreHits = new Set();
   const ignored = (name) => {
@@ -407,9 +412,10 @@ export function analyse(files, config = {}) {
     } else return null;
 
     // a parameter of the function: the function is an accumulator, its calls are the impulses
+    // (the time step is not such a parameter: x = x + dt is a rate of 1)
     const param = fn?.params.find((p) => {
       const d = unwrap(delta);
-      return d.type === "Identifier" && d.name === p.name;
+      return d.type === "Identifier" && d.name === p.name && !cfg.time.includes(p.name);
     });
     if (param) return { kind: "accumulator", param, sign, lo, hi, init };
 
@@ -770,10 +776,10 @@ export function analyse(files, config = {}) {
       // a guard clause: `if (x >= c || done) return;` then the action: the threshold is x < c, and it leads to the rest of the function
       const clause = guardClause(anc, parent);
       if (clause) {
-        st.thresholds.push({ op: NEGATE[op], c: cText, fn: fn?.name ?? "(module)", line: n.loc.start.line, file: u.file, actions: [fn?.name, ...callsAfter(clause, anc)].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i), guards: own.map((g) => g.text), node: parent, clause: true });
+        st.thresholds.push({ op: NEGATE[op], c: cText, fn: fn?.name ?? "(module)", line: n.loc.start.line, file: u.file, actions: [fn?.name, ...callsAfter(clause, anc)].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i), guards: own.map((g) => g.text), node: parent, clause: true, branch: fn ? { start: clause.end, end: fn.node.end } : null });
         return;
       }
-      st.thresholds.push({ op, c: cText, fn: fn?.name ?? "(module)", line: n.loc.start.line, file: u.file, actions: actionsOf(anc, parent, u), guards: own.map((g) => g.text), node: parent });
+      st.thresholds.push({ op, c: cText, fn: fn?.name ?? "(module)", line: n.loc.start.line, file: u.file, actions: actionsOf(anc, parent, u), guards: own.map((g) => g.text), node: parent, branch: branchOf(anc, parent) });
       return;
     }
     // a read in a function that also updates the state is part of the update (a guard, a bound)
@@ -867,6 +873,14 @@ export function analyse(files, config = {}) {
     return null;
   }
 
+  /** The source range a threshold governs: the branch taken when it holds (null: none known). */
+  function branchOf(anc, cmp) {
+    const owner = enclosingTestOwner(anc, cmp);
+    if (!owner) return null;
+    const body = owner.type === "LogicalExpression" ? owner.right : owner.consequent;
+    return { start: body.start, end: body.end };
+  }
+
   /** What a threshold leads to: the calls made when it holds. */
   function actionsOf(anc, cmp, u) {
     const owner = enclosingTestOwner(anc, cmp);
@@ -916,7 +930,7 @@ export function analyse(files, config = {}) {
         for (const other of all) {
           if (other.file !== th.file) continue;
           const fns = reach(th.file, a);
-          for (const w of other.writes) if ((fns.has(w.fn) || (w.via === a && w.fn === th.fn)) && w.kind !== "set") links.push({ kind: "action", from: st.id, threshold: th, action: a, to: other.id, fn: w.fn, decision: decisions.get(`${th.file}#${a}`) || null });
+          for (const w of other.writes) if ((fns.has(w.fn) || (w.via === a && w.fn === th.fn && th.branch && w.node.start >= th.branch.start && w.node.end <= th.branch.end)) && w.kind !== "set") links.push({ kind: "action", write: { file: w.file, line: w.line, col: w.col }, from: st.id, threshold: th, action: a, to: other.id, fn: w.fn, decision: decisions.get(`${th.file}#${a}`) || null });
         }
       }
     }
@@ -926,7 +940,7 @@ export function analyse(files, config = {}) {
       if (th.actions.some((a) => /^[\w$]+$/.test(a))) continue;
       for (const other of all) {
         if (other === st || other.file !== th.file) continue;
-        for (const w of other.writes) if (reach(th.file, th.fn).has(w.fn) && w.kind !== "set") links.push({ kind: "threshold", from: st.id, threshold: th, to: other.id, fn: w.fn });
+        for (const w of other.writes) if (reach(th.file, th.fn).has(w.fn) && w.kind !== "set") links.push({ kind: "threshold", write: { file: w.file, line: w.line, col: w.col }, from: st.id, threshold: th, to: other.id, fn: w.fn });
       }
     }
     // a function that reads the state and gives another one an impulse
@@ -934,7 +948,7 @@ export function analyse(files, config = {}) {
       for (const other of all) {
         if (other === st || other.file !== use.file) continue;
         const fns = reach(use.file, use.fn);
-        for (const w of other.writes) if (fns.has(w.fn) && w.kind !== "set") links.push({ kind: "use", from: st.id, use: use.fn, fn: w.fn, to: other.id });
+        for (const w of other.writes) if (fns.has(w.fn) && w.kind !== "set") links.push({ kind: "use", write: { file: w.file, line: w.line, col: w.col }, from: st.id, use: use.fn, fn: w.fn, to: other.id });
       }
     }
     for (const c of st.couplings) links.push({ kind: "coupling", from: st.id, to: c.to, fn: c.fn, line: c.line, write: c.write });
@@ -955,11 +969,11 @@ export function analyse(files, config = {}) {
     uses: dedupeUses(s.uses).sort(byLine),
   }));
   const ids = new Set(out.map((s) => s.id));
-  const linkKey = (l) => `${l.kind}|${l.from}|${l.to}|${l.action ?? ""}|${l.use ?? ""}|${l.fn ?? ""}|${l.threshold?.line ?? l.line ?? ""}`;
+  const linkKey = (l) => `${l.kind}|${l.from}|${l.to}|${l.action ?? ""}|${l.use ?? ""}|${l.fn ?? ""}|${l.threshold?.line ?? l.line ?? ""}|${l.at ? `${l.at.file}:${l.at.line}:${l.at.col}` : ""}`;
   const seen = new Set();
   const outLinks = links.filter((l) => ids.has(l.from) && ids.has(l.to)).map((l) => ({
     kind: l.kind, from: l.from, to: l.to, ...(l.action ? { action: l.action } : {}), ...(l.threshold ? { threshold: { op: l.threshold.op, c: l.threshold.c, line: l.threshold.line, fn: l.threshold.fn } } : {}),
-    ...(l.fn ? { fn: l.fn } : {}), ...(l.use ? { use: l.use } : {}), ...(l.decision ? { decision: { fn: l.decision.fn, line: l.decision.line } } : {}),
+    ...(l.fn ? { fn: l.fn } : {}), ...(l.use ? { use: l.use } : {}), ...(l.write?.file ? { at: l.write } : {}), ...(l.decision ? { decision: { fn: l.decision.fn, line: l.decision.line } } : {}),
     ...(l.write ? { line: l.line, writeLine: l.write.line } : {}),
   })).filter((l) => (seen.has(linkKey(l)) ? false : seen.add(linkKey(l)))).sort((a, b) => linkKey(a).localeCompare(linkKey(b)));
   // what is updated like a state but is not one of the configuration: a lag, or a sum (rate, impulse) held within limits

@@ -63,6 +63,7 @@ export function loadConfig(file) {
  * @returns {{files: string[], analysis: object, model: object, json: string, html: string}}
  */
 export function generate(cfg) {
+  checkConfig(cfg);
   const files = findFiles(cfg.root, cfg.include || ["**/*.js"], cfg.exclude || []);
   if (!files.length) throw new Error(`No files match ${JSON.stringify(cfg.include)} under ${cfg.root}`);
   const sources = files.map((file) => ({ file, source: readFileSync(join(cfg.root, file), "utf8") }));
@@ -71,6 +72,16 @@ export function generate(cfg) {
   const model = { ...diagram(analysis, cfg, audited), open: cfg.depth ?? 2, description: cfg.description || null, files, diagnostics: analysis.diagnostics };
   const json = `${JSON.stringify(model, null, 1)}\n`;
   return { files, analysis, audit: audited, model, json, html: page(model, cfg) };
+}
+
+/**
+ * Fails, with what to change, on a configuration of an earlier version: `open` was the depth the
+ * groups start open to (now `depth`), and is the map of the states acknowledged as open.
+ */
+export function checkConfig(cfg) {
+  if (typeof cfg.open === "number") throw new Error(`"open": ${cfg.open} is the depth of an earlier version: it is called "depth" now ("depth": ${cfg.open}). "open" acknowledges open states: { "file:name": "why" }.`);
+  if (cfg.open != null && (typeof cfg.open !== "object" || Array.isArray(cfg.open))) throw new Error(`"open" must be a map of the states acknowledged as open: { "file:name": "why" }`);
+  if (cfg.depth != null && !Number.isInteger(cfg.depth)) throw new Error(`"depth" must be a whole number: how deep the groups start open`);
 }
 
 /** The page: the template with the viewer's style, its script and the model inline. */

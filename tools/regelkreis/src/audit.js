@@ -90,18 +90,20 @@ export function audit(analysis, config = {}) {
   const label = (path) => path.map((v, k) => (k ? ` —(${edges.get(path[k - 1]).get(v)})→ ${v}` : v)).join("");
 
   const acknowledged = config.open || {};
+  const isAck = (id) => Object.hasOwn(acknowledged, id);
+  for (const [id, why] of Object.entries(acknowledged)) if (typeof why !== "string" || !why.trim()) problems.push(`${id} is acknowledged as open without a reason: say why in "open".`);
   const states = [...ids].sort().map((id) => {
     if (inLoop(id)) {
       const path = way(id, (w) => w === id) || [id, id];
-      if (acknowledged[id]) problems.push(`${id} is acknowledged as open, but it is in a closed loop now: remove it from "open".`);
+      if (isAck(id)) problems.push(`${id} is acknowledged as open, but it is in a closed loop now: remove it from "open".`);
       return { id, status: "loop", path, text: label(path) };
     }
     const path = way(id, (w) => inLoop(w));
     if (path) {
-      if (acknowledged[id]) problems.push(`${id} is acknowledged as open, but it feeds a loop now: remove it from "open".`);
+      if (isAck(id)) problems.push(`${id} is acknowledged as open, but it feeds a loop now: remove it from "open".`);
       return { id, status: "feeds", path, text: label(path) };
     }
-    if (acknowledged[id]) return { id, status: "open", path: [id], why: acknowledged[id], text: id };
+    if (isAck(id)) return { id, status: "open", path: [id], why: acknowledged[id] || null, text: id };
     problems.push(`${id} is in no loop and feeds none: what changes it does not come back. Link it (in the code, or declared in "links"), or acknowledge it in "open" with the reason.`);
     return { id, status: "open", path: [id], text: id };
   });

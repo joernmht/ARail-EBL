@@ -69,3 +69,29 @@ test("the configuration stays true: stale acknowledgements, ignores that match n
     "a.js:patience is acknowledged as open, b",
   ]);
 });
+
+test("an acknowledgement counts whatever its reason; an empty reason is its own problem", () => {
+  const r = run(GAME, { states: ["patience", "strain", "mood"], open: { "a.js:mood": "" } });
+  assert.equal(status(r).mood, "open");
+  assert.deepEqual(r.problems, ["a.js:mood is acknowledged as open without a reason: say why in \"open\"."]);
+});
+
+test("a threshold that calls an accumulator is linked to that call only, not to the others in its function", () => {
+  const src = `class T {
+    _mood(by) { this.mood = Math.max(0, Math.min(100, this.mood + by)); }
+    tired() { if (this.strain >= 70) this._mood(-10); this._mood(1); }
+    work(dt) { this.strain = Math.min(100, this.strain + dt); }
+  }`;
+  const analysis = analyse([{ file: "a.js", source: src }], { states: ["mood", "strain"] });
+  const links = analysis.links.filter((l) => l.kind === "action" && l.from === "a.js:strain");
+  assert.equal(links.length, 1);
+  const linked = analysis.states.find((s) => s.key === "mood").writes.filter((w) => w.fn === "tired");
+  assert.deepEqual(linked.map((w) => w.value), ["−10", "1"], "both impulses are found");
+  // the diagram draws the threshold's signal to the −10 only
+  return import("../src/diagram.js").then(({ diagram }) => {
+    const model = diagram(analysis, {});
+    const from = model.signals.filter((s) => s.from.endsWith(".th0") && s.from.includes("strain"));
+    assert.equal(from.length, 1);
+    assert.match(JSON.stringify(model.root), new RegExp(`"id":"${from[0].to.replace(/[.]/g, "\\.")}"[^}]*Δ = −10`));
+  });
+});

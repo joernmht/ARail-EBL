@@ -127,3 +127,9 @@ test("a longer sum: x = clamp(x + a − b · p − c) is an impulse of a − b �
   const w = state(r, "health").writes[0];
   assert.deepEqual([w.kind, w.value, w.lo, w.hi], ["impulse", "0.05 − 3 · p / full − 10 / full", "0", "1"]);
 });
+
+test("x = x + dt is a rate of 1, not an accumulator of the parameter dt", () => {
+  const r = one(`class A { work(dt) { this.strain = Math.min(100, this.strain + dt); } }`, ["strain"]);
+  const w = state(r, "strain").writes[0];
+  assert.deepEqual([w.kind, w.rate, w.hi], ["rate", "1", "100"]);
+});

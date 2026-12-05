@@ -73,3 +73,12 @@ test("the layout, closed and open: every signal routed, no block on another, lin
     }
   }
 });
+
+test("a configuration of an earlier version fails with what to change; a malformed ignore says which entry", async () => {
+  const { checkConfig } = await import("../src/build.js");
+  const { analyse } = await import("../src/extract.js");
+  assert.throws(() => checkConfig({ open: 3 }), /"open": 3 is the depth of an earlier version: it is called "depth" now/);
+  assert.throws(() => checkConfig({ open: ["a"] }), /"open" must be a map/);
+  assert.doesNotThrow(() => checkConfig({ open: { "a.js:x": "why" }, depth: 3 }));
+  assert.throws(() => analyse([{ file: "a.js", source: "" }], { ignore: ["a.js:x", { path: "a.js:pos", why: "kinematics" }] }), /"ignore" entry 2 \(\{"path":"a.js:pos","why":"kinematics"\}\) is neither/);
+});

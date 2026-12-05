@@ -8,4 +8,4 @@
 export { analyse, DEFAULTS } from "./extract.js";
 export { diagram } from "./diagram.js";
 export { audit } from "./audit.js";
-export { build, check, findFiles, generate, globToRegExp, loadConfig, page } from "./build.js";
+export { build, check, checkConfig, findFiles, generate, globToRegExp, loadConfig, page } from "./build.js";

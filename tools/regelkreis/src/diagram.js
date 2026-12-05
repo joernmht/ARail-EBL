@@ -36,7 +36,7 @@ export function diagram(analysis, config = {}, audited = null) {
   function stateGroup(st) {
     const gid = `st-${slug(st.id)}`;
     const children = [];
-    const g = { id: gid, sum: `${gid}.sum`, int: `${gid}.int`, out: `${gid}.int`, impulses: new Map(), first: null };
+    const g = { id: gid, sum: `${gid}.sum`, int: `${gid}.int`, out: `${gid}.int`, impulses: new Map(), at: new Map(), first: null };
     stateGroups.set(st.id, g);
     const ref = (w) => ({ file: w.file, line: w.line });
     const lags = st.writes.filter((w) => w.kind === "lag");
@@ -60,6 +60,7 @@ export function diagram(analysis, config = {}, audited = null) {
           details: { text: w.reset ? "A reset at an event: the state is limited to a value (in the diagram an impulse of the size that takes it there)." : random ? "An impulse at an event; a random draw decides it." : "An impulse: a step of the state at an event.", eq: w.reset ? w.value : `Δ = ${w.value}`, expr: w.expr, guards: w.guards, chance: w.chance, choice: w.choice, ref: ref(w), via: w.via },
         });
         sig(id, `${gid}.impulses.sum`, { sign: "+", style: "event" });
+        g.at.set(`${w.file}:${w.line}:${w.col}`, id);
         const list = g.impulses.get(w.fn) || [];
         list.push(id);
         g.impulses.set(w.fn, list);
@@ -187,7 +188,8 @@ export function diagram(analysis, config = {}, audited = null) {
   for (const l of analysis.links) {
     const a = stateGroups.get(l.from), b = stateGroups.get(l.to);
     if (!a || !b) continue;
-    const targets = b.impulses.get(l.fn) || [];
+    // the impulse the link reaches (by where its write is), else those of its function
+    const targets = l.at ? [b.at.get(`${l.at.file}:${l.at.line}:${l.at.col}`)].filter(Boolean) : b.impulses.get(l.fn) || [];
     if (l.kind === "threshold") {
       const thIdx = analysis.states.find((s) => s.id === l.from).thresholds.findIndex((t) => t.line === l.threshold.line && t.fn === l.threshold.fn);
       for (const t of targets) sig(`${a.id}.th${thIdx}`, t, { label: `in ${l.threshold.fn}`, style: "event" });
