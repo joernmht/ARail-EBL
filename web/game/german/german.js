@@ -358,6 +358,13 @@ class Terminal {
     this.page.draw();
   }
 
+  /** No container is chosen any more: nothing is moved, whatever has come for it meanwhile. */
+  drop() {
+    this.chosen = null;
+    this.page.hint("");
+    this.page.draw();
+  }
+
   put(to, from = this.chosen) {
     const g = this.page.game, id = g.top(from);
     const res = g.act("move", from, to);
@@ -369,7 +376,7 @@ class Terminal {
   /** Q W E R: a wagon; 1 to 6: a stack (first where from, then where to); Escape: no choice. */
   key(e) {
     const k = e.key.toLowerCase(), w = WAGON_KEYS.indexOf(k);
-    if (k === "escape" && this.chosen) this.pick(this.chosen);
+    if (k === "escape" && this.chosen) this.drop();
     else if (w >= 0) this.pick(`W${w + 1}`);
     else if (/^[1-6]$/.test(k)) {
       if (this.chosen && this.chosen !== `S${k}`) this.put(`S${k}`);

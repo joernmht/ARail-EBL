@@ -216,6 +216,25 @@ test("the terminal: a truck that waits for a container still on a train to come 
   assert.match(full.over, /the yard is full/);
 });
 
+test("the terminal: no container number comes twice, however long the game goes on", () => {
+  const g = new GermanTerminalGame({ seed: 1 }), seen = new Set();
+  let made = 0;
+  // only the arrivals: every train is taken as it comes, 2000 containers are far beyond 8 letters times 99
+  while (made < 2000) {
+    g.t = g.nextTrain;
+    g._trains();
+    for (const d of g.due) {
+      assert.equal(seen.has(d.wants), false, `${d.wants} is made a second time (container ${made + 1})`);
+      seen.add(d.wants);
+      made += 1;
+    }
+    g.due = [];
+    g.queue = [];
+  }
+  assert.equal(seen.size, g.boxes);
+  assert.ok(seen.has("A1") && seen.has("H99") && seen.has("A100"), "the letters go round, the numbers go on");
+});
+
 test("the terminal: it ends with too many trains before it, or too many trucks at the gate", () => {
   for (const seed of SEEDS) for (const computer of [false, true]) {
     const g = play(GermanTerminalGame, seed, computer), st = g.state();
