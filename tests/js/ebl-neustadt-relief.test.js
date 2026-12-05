@@ -64,21 +64,20 @@ test("Bf Neustadt: the real table is one module with a relief; every real track 
 });
 
 test("Bf Neustadt: as the layout opens, and with each of its modules on, no track has a step in the ground under it", () => {
-  // (a virtual module laid over the real table covers it, as on the table: the depot of the module Operations
-  // lies over tracks of the back deck's ramp; those are left out where they run under it)
+  // A virtual module laid over the real table covers it, as on the table, and a real track that runs under one is
+  // checked like every other: a module laid at the wrong level over a track shows as the step it makes. (The depot's
+  // plate of the module Operations lay with its front edge on a track of the back deck's ramp, 8 mm above it; it
+  // begins behind that track now, where the table is at the track level.)
   const ids = json.layers.filter((l) => l.enabled === false).map((l) => l.id);
   for (const extra of [null, ...ids]) {
     const world = createWorld(json, { seed: 2 });
     if (extra) world.setLayers([...world.layers().filter((l) => l.enabled).map((l) => l.id), extra]);
-    const el = world.elevation.sync();
-    const table = world.getObject("table-ebl");
+    const el = world.elevation.sync(), table = world.getObject("table-ebl");
     for (const t of world.objects.filter((o) => o.type === "track" && o.geometry)) {
       const h = [], height = heightOn(world, t);
       for (const [x, y] of along(t.geometry.points)) {
-        if (!t.spec.virtual && table.covers(x, y) && Math.abs(el.ground(x, y) - table.levelAt(x, y)) > 1e-6) {
-          h.length = 0; // under a virtual module on the real table: the stretch before it is checked, a new one begins
-          continue;
-        }
+        // (no module lies over a real track at another height, not even over all of one, where no step would show)
+        if (!t.spec.virtual && table.covers(x, y)) assert.ok(Math.abs(el.ground(x, y) - table.levelAt(x, y)) <= 1e-6, `${extra ?? "default"}: a module lies over ${t.id} at ${Math.round(x)}, ${Math.round(y)}, ${(el.ground(x, y) - table.levelAt(x, y)).toFixed(1)} mm above the table`);
         h.push(height(x, y));
         if (h.length > 1) assert.ok(Math.abs(h[h.length - 1] - h[h.length - 2]) <= STEP_MM, `${extra ?? "default"}: ${t.id} steps by ${Math.abs(h[h.length - 1] - h[h.length - 2]).toFixed(1)} mm at ${Math.round(x)}, ${Math.round(y)}`);
       }
@@ -133,6 +132,11 @@ test("Bf Neustadt: at Waldhof south the two ramp tracks pass under the strip tha
   }
   // the tracks ON the bridge stay on its deck
   for (const id of ["track-strecke-11-part12", "track-strecke-12-part9", "track-strecke-13-part5"]) assert.deepEqual(el.dives(world.getObject(id).geometry.points), [], id);
+  // A track that lies where the table has two decks ALL along reaches out from under no bridge: nothing tells which
+  // deck it runs on, and it is on the top one. These are the pieces of Strecke 11 and 13 on the bridge. A new track
+  // of this kind fails here: is the top deck where it runs? (One for the deck below has to begin or end beside the bridge.)
+  const within = world.objects.filter((o) => o.type === "track" && o.geometry).filter((o) => along(o.geometry.points).every(([x, y]) => !Number.isNaN(el.under(x, y)))).map((o) => o.id).sort();
+  assert.deepEqual(within, ["track-strecke-11-part12", "track-strecke-11-part13", "track-strecke-11-part15", "track-strecke-13-part5"]);
 });
 
 test("Bf Neustadt: between markers 32 and 33 the raised deck has no jump: its edge is one straight line, its top one slope", () => {

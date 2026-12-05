@@ -883,7 +883,7 @@ export class Flyover {
     // tracks drawn on it are lifted to
     const el = this.app.world.elevation?.sync?.() ?? null, lift = el && !el.flat ? el.surfaceLift : null;
     const walls = lift && el.reliefs.length ? (xa, ya, xb, yb) => el.walls(xa, ya, xb, yb) : null;
-    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}|${lift ? `${this.app.world.objectsVersion}/${this.app.world.map.version}/${this.app.world.scale}` : ""}`;
+    const c = this.app.canvas, key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${b.join(",")}|${lift ? el.groundVersion : ""}`;
     const moving = key !== this._lastPoseKey;
     this._lastPoseKey = key;
     const cache = (entry.cache ||= { canvas: document.createElement("canvas"), key: null, exact: false });
@@ -922,10 +922,10 @@ export class Flyover {
     const tops = (el?.reliefs || []).filter((o) => o.topMesh());
     if (!tops.length) return;
     view.tops = new Set(tops);
-    const c = this.app.canvas, w = this.app.world;
+    const c = this.app.canvas;
     // (at night darker, as the table's photo: only what is drawn of the table, not the blank space round it)
     const dark = night > 0.01 ? Math.round(0.62 * Math.min(1, night) * 50) / 50 : 0;
-    const key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${w.objectsVersion}/${w.map.version}/${w.scale}|${view.px}|${dark}`;
+    const key = `${view.H.map((v) => v.toPrecision(8)).join(",")}|${c.width}x${c.height}|${el.groundVersion}|${view.px}|${dark}`;
     const cache = (this._tops ||= { canvas: document.createElement("canvas"), key: null });
     if (cache.key !== key) {
       if (cache.canvas.width !== c.width || cache.canvas.height !== c.height) {
@@ -959,34 +959,38 @@ export class Flyover {
     for (const id of map.ids()) {
       const e = map.get(id), s = map.sizeOf(id);
       // (a sticker is flat: all of it at the height of the table under its middle, also beside a deck's edge)
+      // (the lift that held before is back after each sticker, also when this is called inside another lift)
       const h = lift ? lift(e.x, e.y) : 0;
-      view.lift = h ? () => h : null;
-      const at = (dx, dy) => [e.x + dx * Math.cos(e.theta) - dy * Math.sin(e.theta), e.y + dx * Math.sin(e.theta) + dy * Math.cos(e.theta)];
-      const sq = (h) => [at(-h, -h), at(h, -h), at(h, h), at(-h, h)];
-      view.polygon(sq(0.7 * s), { fill: "#ffffff", order: -70, stroke: seen.has(id) ? OVERLAY.tracked : null, width: 2.5 });
-      view.polygon(sq(0.5 * s), { fill: "#111111", order: -69.5 });
-      const p = view.project(e.x, e.y, 0), q = view.project(...at(0.5 * s, 0), 0);
-      if (!p || !q) continue;
-      const r = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      view.ground(-69, (ctx) => {
-        const px = view.px, size = Math.max(9 * px, Math.min(13 * px, r * 0.9));
-        ctx.font = `700 ${size}px ${FONT}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        if (r > size * 0.9) {
-          ctx.fillStyle = view.dim("#ffffff", 0.5);
-          ctx.fillText(String(id), p[0], p[1]);
-        } else {
-          const y = p[1] - Math.max(r * 1.6, size * 0.4) - size * 0.6;
-          ctx.lineWidth = 3 * px;
-          ctx.strokeStyle = "rgba(255,255,255,0.85)";
-          ctx.strokeText(String(id), p[0], y);
-          ctx.fillStyle = "#111111";
-          ctx.fillText(String(id), p[0], y);
-        }
-      });
+      view.withLift(h ? () => h : null, () => this._drawMarker(view, id, e, s, seen.has(id)));
     }
-    view.lift = null;
+  }
+
+  /** One sticker, at the view's lift. */
+  _drawMarker(view, id, e, s, tracked) {
+    const at = (dx, dy) => [e.x + dx * Math.cos(e.theta) - dy * Math.sin(e.theta), e.y + dx * Math.sin(e.theta) + dy * Math.cos(e.theta)];
+    const sq = (h) => [at(-h, -h), at(h, -h), at(h, h), at(-h, h)];
+    view.polygon(sq(0.7 * s), { fill: "#ffffff", order: -70, stroke: tracked ? OVERLAY.tracked : null, width: 2.5 });
+    view.polygon(sq(0.5 * s), { fill: "#111111", order: -69.5 });
+    const p = view.project(e.x, e.y, 0), q = view.project(...at(0.5 * s, 0), 0);
+    if (!p || !q) return;
+    const r = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    view.ground(-69, (ctx) => {
+      const px = view.px, size = Math.max(9 * px, Math.min(13 * px, r * 0.9));
+      ctx.font = `700 ${size}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (r > size * 0.9) {
+        ctx.fillStyle = view.dim("#ffffff", 0.5);
+        ctx.fillText(String(id), p[0], p[1]);
+      } else {
+        const y = p[1] - Math.max(r * 1.6, size * 0.4) - size * 0.6;
+        ctx.lineWidth = 3 * px;
+        ctx.strokeStyle = "rgba(255,255,255,0.85)";
+        ctx.strokeText(String(id), p[0], y);
+        ctx.fillStyle = "#111111";
+        ctx.fillText(String(id), p[0], y);
+      }
+    });
   }
 }
 

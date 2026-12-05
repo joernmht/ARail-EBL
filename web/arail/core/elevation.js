@@ -112,6 +112,11 @@ export class Elevation {
     /** For the view (`View#lift`), null while flat: lift by the street level, by the ground; and by the height the table's photo lies at. */
     this.streetLift = null;
     this.groundLift = null;
+    this.surfaceLift = null;
+    /** Counts up whenever the ground changes: a table module added, removed or set, the marker map or the scale (not with other objects). */
+    this.groundVersion = 0;
+    /** The modules with a relief, and those of them with a deck under a bridge. */
+    this.reliefs = [];
     this.unders = [];
     this._dives = new WeakMap();
     this._lifts = new WeakMap();
@@ -153,6 +158,13 @@ export class Elevation {
       m.alone = modules.slice(0, i).every((h) => (h.level === m.level && !h.z && !m.z) || h.box[0] > m.box[2] || h.box[2] < m.box[0] || h.box[1] > m.box[3] || h.box[3] < m.box[1]);
     });
     this.modules = modules;
+    // (the ground itself: which modules, as they were set last. What is drawn of the ground alone, the table's photo
+    // on its heights, is kept while this stands, also while other objects change)
+    const ground = `${w.map.version}|${w.scale}|${modules.map((m) => `${m.obj.id}:${m.obj._specVersion ?? 0}`).join(",")}`;
+    if (ground !== this._ground) {
+      this._ground = ground;
+      this.groundVersion++;
+    }
     /** The table modules with a relief (objects/tabletop.js): the flyover lays the table's photo on them. */
     this.reliefs = modules.filter((m) => m.on).map((m) => m.obj);
     /** Those of them with a deck under a bridge (a second sheet of heights). */

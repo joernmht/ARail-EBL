@@ -928,7 +928,7 @@
       "enabled": false,
       "exclusive": true,
       "objects": [
-        {"id": "table-bw", "type": "tabletop", "name": "Table module Betriebswerk", "position": [4800, 935], "width_mm": 1600, "depth_mm": 540},
+        {"id": "table-bw", "type": "tabletop", "name": "Table module Betriebswerk", "position": [4800, 952.5], "width_mm": 1600, "depth_mm": 505},
         {"id": "depot-neustadt", "type": "depot", "name": "Betriebswerk Neustadt", "position": [4900, 935], "rotation_deg": 180, "length_m": 80, "bays": 2, "stabling": 2},
         {"id": "track-bw-1", "type": "track", "name": "Depot lead, workshop track 1", "track_id": "BW1", "virtual": true, "points": [[4417, 989.6], [4025, 989.6]]},
         {"id": "track-bw-3", "type": "track", "name": "Depot lead, stabling track 1", "track_id": "BW3", "virtual": true, "points": [[4463, 825.8], [4025, 825.8]]}
