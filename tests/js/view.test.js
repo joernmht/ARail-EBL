@@ -204,6 +204,60 @@ test("a light's glow fades out as the camera comes near it, instead of turning t
   assert.equal(near.drawn, null, "and is not drawn");
 });
 
+test("a tree's crown and the Christmas tree's baubles fade out as the flyover's camera comes near them, instead of covering the picture", () => {
+  const diag = Math.hypot(W, H);
+  const flyView = (cam) => {
+    const rec = stateContext();
+    const camera = new Camera(W, H);
+    const { H: hom, focal, pose } = cam.homography(W, H);
+    camera.setManualFocal(focal);
+    return { ...rec, view: new View({ ctx: rec.ctx, camera, H: hom, pose, scale: 87, virtual: true }) };
+  };
+  // nearFade itself: as ever up to a quarter of the diagonal, nothing from half of it
+  const { view: any } = flyView(new FlyCamera({ target: [0, 0], distance: 1000, pitch: toRad(30) }));
+  assert.equal(any.nearFade(0.24 * diag), 1);
+  assert.ok(Math.abs(any.nearFade(0.375 * diag) - 0.5) < 1e-9);
+  assert.equal(any.nearFade(0.5 * diag), 0);
+  assert.equal(any.nearFade(40 * diag), 0);
+
+  // a tree of 12 m (138 mm in H0, its crown 41 mm round a point 94 mm up): the camera looks at the crown's
+  // middle from ever nearer, level with it
+  const h = (12 * 1000) / 87;
+  const crownAt = (distance) => {
+    // FlyCamera looks at a point on the ground: one behind the tree, so that its line of sight passes the crown's middle
+    const pitch = toRad(20), back = (0.68 * h) / Math.tan(pitch);
+    const rec = flyView(new FlyCamera({ target: [back, 0], distance: distance + back / Math.cos(pitch), yaw: 0, pitch }));
+    drawTree(rec.view, [0, 0], 12);
+    rec.view.render();
+    const crown = rec.ops.filter((o) => o.op === "fill" && o.path.some((q) => q.curve && q.pts[0].length === 7));
+    return crown.length ? { r: Math.max(...crown.map((o) => o.path[0].pts[0][2])), alpha: crown[0].globalAlpha } : null;
+  };
+  const far = crownAt(600);
+  assert.ok(far && far.r < 0.2 * diag && far.alpha === 1, `0.6 m away: the crown as ever (${far && Math.round(far.r)} px)`);
+  let fading = null;
+  for (let d = 400; d > 5 && !fading; d -= 5) {
+    const c = crownAt(d);
+    if (c && c.alpha < 1) fading = c;
+  }
+  assert.ok(fading && fading.r > 0.25 * diag && fading.r < 0.5 * diag && fading.alpha > 0, `nearer it fades (${fading && Math.round(fading.r)} px, ${fading?.alpha})`);
+  for (const d of [20, 8, 2]) assert.equal(crownAt(d), null, `${d} mm from the crown's middle: no crown over the picture`);
+
+  // the Wintermarkt's tree on Bf Neustadt, the camera where the video's scout found the picture all yellow
+  const world = createWorld(readJSON("web/layouts/ebl-neustadt.json"));
+  const tree = world.getObject("christmas-tree");
+  assert.ok(tree?.geometry?.decorations.length > 10, "a tree with baubles");
+  const big = (cam) => {
+    const rec = flyView(cam);
+    tree.draw(rec.view);
+    rec.view.render();
+    return Math.max(0, ...rec.ops.filter((o) => o.op === "fill").flatMap((o) => o.path.filter((q) => q.curve && q.pts[0].length === 5).map((q) => q.pts[0][2])));
+  };
+  const seen = big(new FlyCamera({ target: tree.geometry.center, distance: 600, yaw: toRad(110), pitch: toRad(28) }));
+  assert.ok(seen > 1 && seen < 40, `from 0.6 m: baubles of a few pixels (${seen})`);
+  const inside = big(new FlyCamera({ target: [600, 80], distance: 1300, yaw: toRad(110), pitch: toRad(28) }));
+  assert.ok(inside < 0.5 * diag, `with the camera in the tree no bauble larger than half the diagonal (${Math.round(inside)} px)`);
+});
+
 test("lights and trees outside the image are not queued", () => {
   const { ctx } = stateContext();
   const view = topView(ctx, { night: 1 });

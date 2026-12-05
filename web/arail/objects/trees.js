@@ -34,7 +34,11 @@ export function drawTree(view, p, heightM, kind = "deciduous", color = null) {
   // trunk and crown lie between base and top, at most a crown radius (the widest part) to the side
   const reach = Math.max(2 * view.px, scale * view.m(heightM * 0.3)) + view.px;
   if (view.boxOffImage(Math.min(base[0], top[0]) - reach, Math.min(base[1], top[1]) - reach, Math.max(base[0], top[0]) + reach, Math.max(base[1], top[1]) + reach)) return;
+  // with the camera in the crown or right at it, the flat crown would cover the picture: faded out
+  const near = view.nearFade(scale * view.m(heightM * (kind === "conifer" ? 0.2 : 0.3)));
+  if (!(near > 0)) return;
   view.solid(view.depth(p[0], p[1], 0), (ctx) => {
+    if (near < 1) ctx.globalAlpha *= near;
     const trunkTop = kind === "conifer" ? 0.25 : 0.45;
     const tx = base[0] + (top[0] - base[0]) * trunkTop, ty = base[1] + (top[1] - base[1]) * trunkTop;
     ctx.strokeStyle = view.dim(PALETTE.trunk);

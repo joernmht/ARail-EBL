@@ -652,31 +652,41 @@ export class ChristmasTree extends LayoutObject {
       const cam = view.cam(d.p[0], d.p[1], d.p[2]), nc = view.normalToCamera(d.n);
       return nc[0] * cam[0] + nc[1] * cam[1] + nc[2] * cam[2] < 0;
     };
+    // (a bauble or a light right in front of the camera would cover the picture: faded out, View#nearFade)
     const dots = [];
+    const dot = (q, r, colour) => {
+      const near = view.nearFade(r);
+      if (near > 0) dots.push([q, r, colour, near]);
+    };
     for (const d of g.decorations) {
       if (!visible(d)) continue;
       const q = view.project(d.p[0], d.p[1], d.p[2]);
-      if (q) dots.push([q, Math.max(1.2 * view.px, view.pxPerMM(d.p[0], d.p[1], d.p[2]) * d.r), view.dim(d.colour, 0.55)]);
+      if (q) dot(q, Math.max(1.2 * view.px, view.pxPerMM(d.p[0], d.p[1], d.p[2]) * d.r), view.dim(d.colour, 0.55));
     }
     if (lit && night > 0.05) {
       for (const d of g.lights) {
         if (!visible(d)) continue;
         const q = view.project(d.p[0], d.p[1], d.p[2]);
         const tw = 0.65 + 0.35 * Math.sin(view.time * 2 + d.phase);
-        if (q) dots.push([q, Math.max(1 * view.px, view.pxPerMM(d.p[0], d.p[1], d.p[2]) * this.mm(0.13)), `rgba(255,236,170,${(night * tw).toFixed(3)})`]);
+        if (q) dot(q, Math.max(1 * view.px, view.pxPerMM(d.p[0], d.p[1], d.p[2]) * this.mm(0.13)), `rgba(255,236,170,${(night * tw).toFixed(3)})`);
       }
     }
     const top = view.project(g.top[0], g.top[1], g.top[2]);
     const s = top ? Math.max(3 * view.px, view.pxPerMM(g.top[0], g.top[1], g.top[2]) * this.mm(0.9)) : 0;
+    const star = top ? view.nearFade(s) : 0;
     const deco = (ctx) => {
-      for (const [q, r, colour] of dots) {
+      const opacity = ctx.globalAlpha;
+      for (const [q, r, colour, near] of dots) {
+        ctx.globalAlpha = opacity * near;
         ctx.fillStyle = colour;
         ctx.beginPath();
         ctx.arc(q[0], q[1], r, 0, 2 * Math.PI);
         ctx.fill();
       }
-      if (top) {
+      ctx.globalAlpha = opacity;
+      if (star > 0) {
         // the star: five points, upright on the picture
+        ctx.globalAlpha = opacity * star;
         ctx.fillStyle = night > 0.05 && lit ? "#ffe27a" : view.dim(CD.gelb, 0.4);
         ctx.strokeStyle = view.dim("#8a6a00", 0.5);
         ctx.lineWidth = 0.8 * view.px;
@@ -688,6 +698,7 @@ export class ChristmasTree extends LayoutObject {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        ctx.globalAlpha = opacity;
       }
     };
     deco.plain = true;
