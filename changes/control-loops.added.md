@@ -1,1 +1,8 @@
-- **The control loops, drawn from the code** (hidden page `web/loops/`, `tools/regelkreis`, `npm run loops`): mood, patience, goodwill, strain and what is learned, as a block diagram of control engineering. Each state is an integrator with its limits, fed by the rates and the impulses the code gives it; its thresholds lead to what they make happen, and a person's decision sits between where a role phones the player and the answer goes back. The diagram zooms and pans, and every loop is a group that opens and closes; a block shows its equation, its condition, its probability and its line of code. The page is not linked and not indexed. `tests/js/loops.test.js` fails while it is not what the code gives.
+- **The control loops, drawn from the code** (hidden page `web/loops/`, `tools/regelkreis`, `npm run loops`): mood, patience, goodwill, strain and what is learned, as a block diagram of control engineering.
+  - Each state is an integrator with its limits, fed by the rates and the impulses the code gives it.
+  - Its thresholds lead to what they make happen. Where a role phones the player, the player's decision sits between, and the answer goes back.
+  - The diagram zooms and pans, and every loop is a group that opens and closes. A block shows its equation, its condition, its probability and its line of code.
+  - The page is not linked and not indexed. `tests/js/loops.test.js` fails while it is not what the code gives.
+- **Every mechanism in a loop** (`tests/js/loops.test.js`, the audit of `tools/regelkreis`):
+  - Every state must be in a closed loop or feed one. The moods of the simulations are only shown, not fed back, and are acknowledged as open with that reason.
+  - A property that new code updates like a state (a first-order lag, a sum held within limits) fails the test until `tools/loops.config.json` names it, as a state or ignored with its reason.

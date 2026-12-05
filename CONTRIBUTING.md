@@ -78,6 +78,11 @@ When you change the code, change the models in the same commit, and read the act
 
 The **control loops** (mood, patience, goodwill, strain, learning) are drawn from the code on a hidden page, `web/loops/`, by `tools/regelkreis`. After changing how such a state changes, its thresholds or its constants, run `npm run loops` and commit `web/loops/` with the change. `tests/js/loops.test.js` fails until you do. A state to add, or a link the code makes only through another module or through time, goes into `tools/loops.config.json` (see `tools/regelkreis/docs/configuration.md`).
 
+The same test runs the **audit** of the loops:
+
+- **A new property updated like a state fails until the configuration names it.** That is a first-order lag, or a sum held within limits such as `x = Math.min(1, x + r * dt)`. Add it to `states`, or to `ignore` with the reason (`{ "state": "file:name", "why": "…" }`).
+- **Every state must be in a loop or feed one.** It must lead, through a threshold, a decision, a read or a declared link, to something that comes back. A state that is open on purpose goes into `open` with the reason.
+
 The diagrams of the guides in `docs/` are Mermaid, drawn in the chair's design by the `tud-uml` skill of [tud_cro_chaircd](https://github.com/joernmht/tud_cro_chaircd) (`skills/tud-uml`, its rules in `reference/rules.md`). Edit the source in `docs/diagrams/*.mmd`, or write a new ```` ```mermaid ```` block, and render again: `node <tud_cro_chaircd>/skills/tud-uml/scripts/render.mjs docs/<guide>.md --rewrite --prefix <guide>`.
 
 ## Working in parallel

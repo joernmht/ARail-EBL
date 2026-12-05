@@ -55,7 +55,20 @@ function matcher(patterns) {
 export function analyse(files, config = {}) {
   const cfg = { ...DEFAULTS, ...config, clamp: { ...DEFAULTS.clamp, ...(config.clamp || {}) } };
   const isState = matcher(cfg.states);
-  const ignored = matcher(cfg.ignore);
+  // ignore: "file:key" globs, or { state, why } (the reason is for the reader of the configuration)
+  const ignorePatterns = cfg.ignore.map((x) => (typeof x === "string" ? x : x.state));
+  const ignoreMatchers = ignorePatterns.map((p) => matcher([p]));
+  const ignoreHits = new Set();
+  const ignored = (name) => {
+    let hit = false;
+    ignoreMatchers.forEach((m, k) => {
+      if (m(name)) {
+        ignoreHits.add(k);
+        hit = true;
+      }
+    });
+    return hit;
+  };
   const diagnostics = [];
   const units = [...files].sort((a, b) => a.file.localeCompare(b.file)).map(({ file, source }) => unit(file, source));
 
@@ -461,6 +474,7 @@ export function analyse(files, config = {}) {
   /* -------------------------------------------------------------- pass 1: the writes */
 
   const states = new Map(); // `${file}:${key}` → state
+  const found = new Map(); // properties outside the configuration's states, with how they are written
   const accumulators = [];
   const stateOfKey = (file, key) => {
     const id = `${file}:${key}`;
@@ -474,9 +488,20 @@ export function analyse(files, config = {}) {
       const target = n.type === "AssignmentExpression" ? n.left : n.argument;
       const { fn, at } = fnOf(u, anc);
       const s = stateOf(target, fn, u);
-      if (!s || !isState(s.key) || ignored(`${u.file}:${s.key}`)) return;
+      if (!s || ignored(`${u.file}:${s.key}`)) return;
       const c = classify(n, unwrap(target), u, fn, anc, at);
       if (!c) return;
+      if (!isState(s.key)) {
+        // not a state of the configuration: remembered, to find what is updated like one (see `candidates`)
+        if (n.type === "AssignmentExpression") {
+          const id = `${u.file}:${s.key}`;
+          const f = found.get(id) || found.set(id, { id, file: u.file, key: s.key, kinds: new Set(), saturated: false, lines: [] }).get(id);
+          f.kinds.add(c.kind);
+          if (c.lo != null || c.hi != null) f.saturated = true;
+          f.lines.push(n.loc.start.line);
+        }
+        return;
+      }
       const st = stateOfKey(u.file, s.key);
       if (s.via) st.vias.add(s.via);
       if (fn?.cls) st.classes.add(fn.cls);
@@ -891,7 +916,7 @@ export function analyse(files, config = {}) {
         for (const other of all) {
           if (other.file !== th.file) continue;
           const fns = reach(th.file, a);
-          for (const w of other.writes) if (fns.has(w.fn) && w.kind !== "set") links.push({ kind: "action", from: st.id, threshold: th, action: a, to: other.id, fn: w.fn, decision: decisions.get(`${th.file}#${a}`) || null });
+          for (const w of other.writes) if ((fns.has(w.fn) || (w.via === a && w.fn === th.fn)) && w.kind !== "set") links.push({ kind: "action", from: st.id, threshold: th, action: a, to: other.id, fn: w.fn, decision: decisions.get(`${th.file}#${a}`) || null });
         }
       }
     }
@@ -937,8 +962,15 @@ export function analyse(files, config = {}) {
     ...(l.fn ? { fn: l.fn } : {}), ...(l.use ? { use: l.use } : {}), ...(l.decision ? { decision: { fn: l.decision.fn, line: l.decision.line } } : {}),
     ...(l.write ? { line: l.line, writeLine: l.write.line } : {}),
   })).filter((l) => (seen.has(linkKey(l)) ? false : seen.add(linkKey(l)))).sort((a, b) => linkKey(a).localeCompare(linkKey(b)));
+  // what is updated like a state but is not one of the configuration: a lag, or a sum (rate, impulse) held within limits
+  const candidates = [...found.values()]
+    .filter((f) => f.kinds.has("lag") || (f.saturated && (f.kinds.has("rate") || f.kinds.has("impulse") || f.kinds.has("accumulator"))))
+    .map((f) => ({ id: f.id, file: f.file, key: f.key, kinds: [...f.kinds].sort(), saturated: f.saturated, lines: [...new Set(f.lines)].sort((a, b) => a - b) }))
+    .sort((a, b) => a.id.localeCompare(b.id));
   return {
     states: out,
+    candidates,
+    unusedIgnores: ignorePatterns.filter((p, k) => !ignoreHits.has(k)),
     decisions: [...decisions.values()].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
     links: outLinks,
     diagnostics: [...new Set(diagnostics)].sort(),

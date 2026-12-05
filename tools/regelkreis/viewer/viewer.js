@@ -401,6 +401,8 @@ function renderDetails() {
     d.ref ? h("p", {}, "Code: ", repoLink(d.ref)) : null,
     d.file ? h("p", {}, "File: ", h("code", {}, d.file), d.classes?.length ? ` · ${d.classes.join(", ")}` : "") : null,
     d.declared ? h("p", { class: "muted small" }, "Declared in the configuration (not found in the code).") : null,
+    d.loop ? h("div", {}, h("h3", {}, d.loop.status === "loop" ? "In a closed loop" : d.loop.status === "feeds" ? "Feeds a loop" : "Open: in no loop"),
+      d.loop.status === "open" ? h("p", {}, d.loop.why || "What changes it does not come back.") : h("p", { class: "small" }, h("code", {}, d.loop.text))) : null,
     h("div", { class: "row" },
       isGroup(n) ? h("button", { type: "button", class: "btn", onclick: () => toggle(n.id) }, open.has(n.id) ? "Close" : "Open") : null,
       h("button", { type: "button", class: "btn", onclick: () => focusOn(n.id) }, "Zoom to it")),

@@ -23,7 +23,10 @@ const slug = (s) => s.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLow
  * @param {object} [config] title, repo, rev, titles ({stateId: title}), blocks and links declared by hand
  * @returns {{format: string, title: string, source: object, root: object, signals: object[]}}
  */
-export function diagram(analysis, config = {}) {
+export function diagram(analysis, config = {}, audited = null) {
+  /** Whether each state is in a loop (from audit.js), in words for the group and its details. */
+  const loopOf = new Map((audited?.states || []).map((s) => [s.id, s]));
+  const LOOP = { loop: "closed loop", feeds: "feeds a loop", open: "open" };
   const signals = [];
   const sig = (from, to, opts = {}) => signals.push({ from, to, ...opts });
   const stateGroups = new Map(); // state id → {id, sum, int, impulses: Map<fn, [blockIds]>, rates}
@@ -146,7 +149,11 @@ export function diagram(analysis, config = {}) {
     g.children = children;
     return {
       id: gid, kind: "group", title: titles[st.id] || `${st.key}`, subtitle: st.classes.join(", "),
-      summary: summaryOf(st), children, details: { file: st.file, key: st.key, classes: st.classes, vias: st.vias },
+      summary: [loopOf.has(st.id) ? LOOP[loopOf.get(st.id).status] : null, summaryOf(st)].filter(Boolean).join(" · "), children,
+      details: {
+        file: st.file, key: st.key, classes: st.classes, vias: st.vias,
+        ...(loopOf.has(st.id) ? { loop: { status: loopOf.get(st.id).status, text: loopOf.get(st.id).text, why: loopOf.get(st.id).why || null } } : {}),
+      },
     };
   }
 

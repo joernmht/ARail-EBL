@@ -26,7 +26,7 @@
         "kind": "group",
         "title": "Trip memory: share of bad trips",
         "subtitle": "TripMemory",
-        "summary": "first-order lag",
+        "summary": "closed loop · first-order lag",
         "children": [
          {
           "id": "st-web-arail-core-modes-js-bad.ref",
@@ -100,7 +100,12 @@
          ],
          "vias": [
           "m"
-         ]
+         ],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/core/modes.js:bad —(bad · anger (declared))→ choice —(trip went badly (declared))→ web/arail/core/modes.js:bad",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -112,7 +117,7 @@
         "kind": "group",
         "title": "Trip memory: time taken / expected",
         "subtitle": "TripMemory",
-        "summary": "first-order lag",
+        "summary": "closed loop · first-order lag",
         "children": [
          {
           "id": "st-web-arail-core-modes-js-ratio.ref",
@@ -186,7 +191,12 @@
          ],
          "vias": [
           "m"
-         ]
+         ],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/core/modes.js:ratio —(own ratio (declared))→ choice —(trip: took / expected (declared))→ web/arail/core/modes.js:ratio",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -198,7 +208,7 @@
         "kind": "group",
         "title": "The town's experience by hour",
         "subtitle": "Experience",
-        "summary": "first-order lag",
+        "summary": "closed loop · first-order lag",
         "children": [
          {
           "id": "st-web-arail-core-modes-js-table.ref",
@@ -272,7 +282,12 @@
          ],
          "vias": [
           "this"
-         ]
+         ],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/core/modes.js:table —(the town's ratio (declared))→ choice —(mean ratio of the hour (declared))→ web/arail/core/modes.js:table",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -308,7 +323,7 @@
         "kind": "group",
         "title": "Operator's financial health",
         "subtitle": "ContractGame",
-        "summary": "1 impulse · 9 thresholds · read by 1",
+        "summary": "closed loop · 1 impulse · 9 thresholds · read by 1",
         "children": [
          {
           "id": "st-web-arail-game-contract-manager-js-health.sum",
@@ -597,7 +612,12 @@
          ],
          "vias": [
           "this"
-         ]
+         ],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/game/contract-manager.js:health —(below 0.35: own failures × 1.5 (_rates) → penalties (declared))→ web/arail/game/contract-manager.js:health",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -622,7 +642,7 @@
         "kind": "group",
         "title": "Goodwill of the undertakings",
         "subtitle": "DispatcherGame",
-        "summary": "12 impulses · 2 thresholds · read by 1",
+        "summary": "closed loop · 12 impulses · 2 thresholds · read by 1",
         "children": [
          {
           "id": "st-web-arail-game-dispatcher-js-goodwill-ru.sum",
@@ -1090,7 +1110,12 @@
          "classes": [
           "DispatcherGame"
          ],
-         "vias": []
+         "vias": [],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/game/dispatcher.js:goodwill-{ru} —(< 62 → _call (a decision))→ web/arail/game/dispatcher.js:goodwill-{ru}",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -1115,7 +1140,7 @@
         "kind": "group",
         "title": "Patience of the three on the phone",
         "subtitle": "RouteSettingGame",
-        "summary": "1 rate · 17 impulses · 2 thresholds · read by 1",
+        "summary": "closed loop · 1 rate · 17 impulses · 2 thresholds · read by 1",
         "children": [
          {
           "id": "st-web-arail-game-route-setting-js-patience-id.sum",
@@ -1745,7 +1770,12 @@
          "classes": [
           "RouteSettingGame"
          ],
-         "vias": []
+         "vias": [],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/game/route-setting.js:patience-{id} —(< {owner: 86, dispatcher: 72, platform: 80}[id] → _call (a decision))→ web/arail/game/route-setting.js:patience-{id}",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -1770,7 +1800,7 @@
         "kind": "group",
         "title": "Works: patience of the four audiences",
         "subtitle": "WorksGame",
-        "summary": "40 impulses · 2 thresholds · read by 3",
+        "summary": "closed loop · 40 impulses · 2 thresholds · read by 3",
         "children": [
          {
           "id": "st-web-arail-game-works-js-mood-who.sum",
@@ -3020,7 +3050,12 @@
          "classes": [
           "WorksGame"
          ],
-         "vias": []
+         "vias": [],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/game/works.js:mood-{who} —(< 62 → _call (a decision))→ web/arail/game/works.js:mood-{who}",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -3032,7 +3067,7 @@
         "kind": "group",
         "title": "Works: strain of the staff",
         "subtitle": "WorksGame",
-        "summary": "12 impulses · 4 thresholds · read by 4",
+        "summary": "feeds a loop · 12 impulses · 4 thresholds · read by 4",
         "children": [
          {
           "id": "st-web-arail-game-works-js-strain.sum",
@@ -3577,7 +3612,12 @@
          ],
          "vias": [
           "p"
-         ]
+         ],
+         "loop": {
+          "status": "feeds",
+          "text": "web/arail/game/works.js:strain —(>= 70 in _after)→ web/arail/game/works.js:mood-{who}",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -3602,7 +3642,7 @@
         "kind": "group",
         "title": "Workshop: patience of fleet, development, dispatch",
         "subtitle": "WorkshopGame",
-        "summary": "28 impulses · 2 thresholds · read by 1",
+        "summary": "closed loop · 28 impulses · 2 thresholds · read by 1",
         "children": [
          {
           "id": "st-web-arail-game-workshop-js-mood-who.sum",
@@ -4501,7 +4541,12 @@
          "classes": [
           "WorkshopGame"
          ],
-         "vias": []
+         "vias": [],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/game/workshop.js:mood-{who} —(< 70 → _call (a decision))→ web/arail/game/workshop.js:mood-{who}",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -4526,7 +4571,7 @@
         "kind": "group",
         "title": "Yard: patience of hump, production, customers",
         "subtitle": "YardGame",
-        "summary": "21 impulses · 2 thresholds · read by 1",
+        "summary": "closed loop · 21 impulses · 2 thresholds · read by 1",
         "children": [
          {
           "id": "st-web-arail-game-yard-js-mood-who.sum",
@@ -5264,7 +5309,12 @@
          "classes": [
           "YardGame"
          ],
-         "vias": []
+         "vias": [],
+         "loop": {
+          "status": "loop",
+          "text": "web/arail/game/yard.js:mood-{who} —(< 60 → _call (a decision))→ web/arail/game/yard.js:mood-{who}",
+          "why": null
+         }
         },
         "at": [
          0,
@@ -5300,7 +5350,7 @@
         "kind": "group",
         "title": "Cyclists' mood",
         "subtitle": "CyclingSimulation",
-        "summary": "1 rate · 1 impulse · 2 thresholds · read by 2",
+        "summary": "open · 1 rate · 1 impulse · 2 thresholds · read by 2",
         "children": [
          {
           "id": "st-web-arail-sims-cycling-js-mood.sum",
@@ -5511,7 +5561,12 @@
          "vias": [
           "r",
           "rider"
-         ]
+         ],
+         "loop": {
+          "status": "open",
+          "text": "web/arail/sims/cycling.js:mood",
+          "why": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table"
+         }
         },
         "at": [
          0,
@@ -5536,7 +5591,7 @@
         "kind": "group",
         "title": "Market visitors' mood",
         "subtitle": "MarketSimulation",
-        "summary": "2 rates · 1 impulse · 1 threshold · read by 4",
+        "summary": "open · 2 rates · 1 impulse · 1 threshold · read by 4",
         "children": [
          {
           "id": "st-web-arail-sims-market-js-mood.sum",
@@ -5791,7 +5846,12 @@
          ],
          "vias": [
           "v"
-         ]
+         ],
+         "loop": {
+          "status": "open",
+          "text": "web/arail/sims/market.js:mood",
+          "why": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table; it is handed on as the passengers' mood when a visitor boards"
+         }
         },
         "at": [
          0,
@@ -5816,7 +5876,7 @@
         "kind": "group",
         "title": "Passengers' mood",
         "subtitle": "PassengerSimulation, Person",
-        "summary": "3 rates · 6 impulses · 2 thresholds · read by 6",
+        "summary": "open · 3 rates · 6 impulses · 2 thresholds · read by 6",
         "children": [
          {
           "id": "st-web-arail-sims-passengers-js-mood.sum",
@@ -6261,7 +6321,12 @@
          "vias": [
           "p",
           "this"
-         ]
+         ],
+         "loop": {
+          "status": "open",
+          "text": "web/arail/sims/passengers.js:mood",
+          "why": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table"
+         }
         },
         "at": [
          0,
@@ -6286,7 +6351,7 @@
         "kind": "group",
         "title": "Residents' mood",
         "subtitle": "Agent, TownSimulation",
-        "summary": "1 rate · 2 impulses · 1 threshold · read by 3",
+        "summary": "open · 1 rate · 2 impulses · 1 threshold · read by 3",
         "children": [
          {
           "id": "st-web-arail-sims-town-js-mood.sum",
@@ -6537,7 +6602,12 @@
           "a",
           "agent",
           "this"
-         ]
+         ],
+         "loop": {
+          "status": "open",
+          "text": "web/arail/sims/town.js:mood",
+          "why": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table; what a resident learns from a trip goes into the trip memory, not into the mood"
+         }
         },
         "at": [
          0,

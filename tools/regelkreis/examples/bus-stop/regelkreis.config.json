@@ -7,7 +7,7 @@
   "states": ["mood", "expected", "patience"],
   "repo": "https://github.com/joernmht/regelkreis",
   "rev": "main",
-  "open": 3,
+  "depth": 3,
   "titles": {
     "examples/bus-stop/sim.js:mood": "Passenger mood",
     "examples/bus-stop/sim.js:expected": "Expected wait (learned)",

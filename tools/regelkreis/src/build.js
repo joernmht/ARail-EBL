@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { diagram } from "./diagram.js";
+import { audit } from "./audit.js";
 import { analyse } from "./extract.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -66,9 +67,10 @@ export function generate(cfg) {
   if (!files.length) throw new Error(`No files match ${JSON.stringify(cfg.include)} under ${cfg.root}`);
   const sources = files.map((file) => ({ file, source: readFileSync(join(cfg.root, file), "utf8") }));
   const analysis = analyse(sources, cfg);
-  const model = { ...diagram(analysis, cfg), open: cfg.open ?? 2, description: cfg.description || null, files, diagnostics: analysis.diagnostics };
+  const audited = audit(analysis, cfg);
+  const model = { ...diagram(analysis, cfg, audited), open: cfg.depth ?? 2, description: cfg.description || null, files, diagnostics: analysis.diagnostics };
   const json = `${JSON.stringify(model, null, 1)}\n`;
-  return { files, analysis, model, json, html: page(model, cfg) };
+  return { files, analysis, audit: audited, model, json, html: page(model, cfg) };
 }
 
 /** The page: the template with the viewer's style, its script and the model inline. */

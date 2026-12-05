@@ -11,7 +11,8 @@
 | `exclude` | `[]` | files to leave out |
 | `out` | "regelkreis" | where `index.html` and `model.json` go |
 | `states` | `[]` | the names of the states (globs: `mood`, `patience-*`) |
-| `ignore` | `[]` | states to leave out, as `file:name` (globs: `src/a.js:*`) |
+| `ignore` | `[]` | what to leave out, as `file:name` (globs: `src/a.js:*`) or `{ "state": "file:name", "why": "…" }`: properties that are not states of the diagram, also those the audit finds updated like one (an `ignore` that matches nothing fails the audit) |
+| `open` | `{}` | states acknowledged as open, `{ "file:name": "why" }`: in no loop and feeding none, on purpose (the audit fails on any other open state, and on an acknowledgement of a state that is not open) |
 | `time` | `["dt"]` | the names of the time step: a write with one of them is a rate |
 | `random` | `["rng", "random"]` | what a random generator is called |
 | `randomMethods` | `["next", "chance", "uniform", "normal", "int", "pick", "poisson", "random", "gauss"]` | its methods |
@@ -23,7 +24,7 @@
 | `blocks` | `[]` | blocks the code does not show, declared: `{ "id", "kind", "label", "tf", "text" }` |
 | `links` | `[]` | signals declared: `{ "from", "to", "label", "sign" }`; an end is a state id (its output, or its summing point as a target) or a declared block's id |
 | `declaredTitle` | "Declared by hand" | the title of the group of declared blocks |
-| `open` | 2 | how deep the groups are open when the page opens |
+| `depth` | 2 | how deep the groups are open when the page opens |
 | `repo`, `rev` | | where the code is on GitHub (`https://github.com/owner/name`, `main`): the details link to the line |
 | `hidden` | false | `noindex, nofollow` for search engines |
 | `footer` | | HTML at the bottom of the panel (written by the page's owner, like the theme) |

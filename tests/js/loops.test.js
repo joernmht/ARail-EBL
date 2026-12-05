@@ -21,6 +21,16 @@ test("web/loops/ is what the code gives now (else: npm run loops)", () => {
   assert.deepEqual(r.stale, [], "the control loops are not what the code gives now: run `npm run loops` and commit web/loops/");
 });
 
+test("every mechanism is in a loop or feeds one, and is known (else: tools/loops.config.json)", () => {
+  // A state of the diagram that is in no loop and feeds none fails, unless "open" acknowledges it with
+  // the reason; a property that is updated like a state (a lag, a sum held within limits) and that the
+  // configuration does not name fails, until it is added to "states" or to "ignore" with the reason.
+  assert.deepEqual(made.audit.problems, [], `the control loops' audit:\n${made.audit.problems.join("\n")}`);
+  const by = Object.fromEntries(made.audit.states.map((s) => [s.id, s.status]));
+  for (const id of ["web/arail/game/dispatcher.js:goodwill-{ru}", "web/arail/game/route-setting.js:patience-{id}", "web/arail/game/works.js:mood-{who}", "web/arail/game/workshop.js:mood-{who}", "web/arail/game/yard.js:mood-{who}"]) assert.equal(by[id], "loop", id);
+  assert.equal(by["web/arail/game/works.js:strain"], "feeds");
+});
+
 test("the page is hidden: not indexed, and linked from no other page", async () => {
   assert.match(made.html, /<meta name="robots" content="noindex, nofollow">/);
   const { readFileSync, readdirSync, statSync } = await import("node:fs");

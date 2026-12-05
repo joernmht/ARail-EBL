@@ -19,6 +19,7 @@ The same code always gives the same diagram, byte for byte. So the diagram can l
 - [What it finds](#what-it-finds), in short ([all patterns](docs/patterns.md))
 - [The example](#the-example): a bus stop, from the code to the diagram
 - [Keeping it current](#keeping-it-current): `check` in CI, or a workflow that rebuilds it
+- [Is every mechanism in a loop?](#is-every-mechanism-in-a-loop): `audit`, so that new code cannot add one unseen
 - [The page](#the-page)
 - [Configuration](docs/configuration.md)
 - [Limits](#limits): what it cannot see, and how to declare it
@@ -61,6 +62,7 @@ For your own code, write a `regelkreis.config.json`. At least say where the code
 node path/to/regelkreis/bin/regelkreis.js build -c regelkreis.config.json   # writes docs/loops/index.html and model.json
 node path/to/regelkreis/bin/regelkreis.js list  -c regelkreis.config.json   # what was found, as text
 node path/to/regelkreis/bin/regelkreis.js check -c regelkreis.config.json   # exit 1 when the files are stale
+node path/to/regelkreis/bin/regelkreis.js audit -c regelkreis.config.json   # exit 1 unless every state is in a loop or feeds one
 ```
 
 Every option is in [docs/configuration.md](docs/configuration.md).
@@ -144,6 +146,7 @@ jobs:
         with: { repository: joernmht/regelkreis, path: .regelkreis }
       - run: cd .regelkreis && npm ci
       - run: node .regelkreis/bin/regelkreis.js check -c regelkreis.config.json
+      - run: node .regelkreis/bin/regelkreis.js audit -c regelkreis.config.json
 ```
 
 **Rebuild in CI** (the workflow commits the new diagram when the code changed it):
@@ -157,6 +160,28 @@ jobs:
 ```
 
 A project without access to this repository from its CI can vendor `src/`, `viewer/` and `bin/` (they need only `acorn`). It can also check from a Node test: `check(loadConfig(file)).stale` lists the files that are out of date.
+
+## Is every mechanism in a loop?
+
+`regelkreis audit` answers the question for a whole code base, and fails (exit 1) where the answer is no.
+
+1. **Every state is in a loop, or feeds one.** The states, and the blocks declared in the configuration, are the nodes of a graph. Its edges are the links: a threshold that leads to an impulse, a decision whose answer goes back, a function that reads one state and moves another, a state in the update of another, and the links declared by hand. A state on a cycle is in a **closed loop**. One with a way to such a state **feeds a loop**. Any other is **open**: something changes it, but nothing it changes comes back. An open state fails, unless the configuration acknowledges it with the reason, for example `"open": { "src/sim.js:mood": "shown, not fed back" }`.
+2. **Every mechanism is known.** A property that is updated like a state but is not among the `states` fails the audit. That means a first-order lag, or a sum (rate, impulse) held within limits. New code that adds a mechanism has to say what it is: a state of the diagram (then rule 1 applies to it), or `ignore`d with the reason, for example `{ "state": "src/sim.js:pos", "why": "kinematics" }`. Counters (`n++`) and sums without limits are not taken for mechanisms.
+3. **The configuration is true.** These each fail too:
+   - an acknowledgement of a state that is not open any more;
+   - an `ignore` that matches nothing;
+   - a declared link to an end that does not exist.
+
+For the example:
+
+```
+$ node bin/regelkreis.js audit -c examples/bus-stop/regelkreis.config.json
+closed loop   examples/bus-stop/sim.js:patience —(< 70 → _call (a decision))→ examples/bus-stop/sim.js:patience
+closed loop   examples/bus-stop/sim.js:mood —(< 0.3 in _report)→ …:patience —(< 70 → _call (a decision))→ …:expected —(headway (declared))→ bus —(…)→ …:mood
+…
+```
+
+The page shows the same: each state's group says whether it is in a closed loop, feeds one or is open, and its details give the way round the loop.
 
 ## The page
 
@@ -201,7 +226,8 @@ import { analyse, diagram, generate, build, check, loadConfig } from "regelkreis
 
 const analysis = analyse([{ file: "sim.js", source }], { states: ["mood"] }); // states, decisions, links
 const model = diagram(analysis, { title: "My loops" });                        // the block diagram
-const { json, html } = generate(loadConfig("regelkreis.config.json"));        // the files, in memory
+const { json, html, audit } = generate(loadConfig("regelkreis.config.json")); // the files, in memory, and the audit
+// audit.states: [{ id, status: "loop" | "feeds" | "open", text }], audit.problems: what fails
 ```
 
 `viewer/layout.js` lays the model out without a DOM: nested grids and orthogonal lines routed around the blocks (A* with costs for bends and for crossing other signals). It also runs in Node; the tests use it.

@@ -10,7 +10,12 @@ The **control loops** have a page of their own, a hidden one (`web/loops/`: link
 - the thresholds that make something happen;
 - the decisions between: a role phones the player, and the answer goes back.
 
-The diagram zooms, and each loop is a group that opens and closes. It is drawn from the code by `tools/regelkreis` (`npm run loops`), a tool that reads the syntax without running it, configured in `tools/loops.config.json`. `tests/js/loops.test.js` fails while the page is not what the code gives.
+The diagram zooms, and each loop is a group that opens and closes. It is drawn from the code by `tools/regelkreis` (`npm run loops`), a tool that reads the syntax without running it, configured in `tools/loops.config.json`. `tests/js/loops.test.js` fails while the page is not what the code gives. It also runs the tool's **audit**:
+
+- every state must be in a loop or feed one, else the configuration acknowledges it as open, with the reason;
+- every property the code updates like a state (a first-order lag, a sum held within limits) must be named in the configuration, as a state or ignored with the reason.
+
+So new code cannot add a mechanism that no loop sees.
 
 What it shows about the model: the mood of passengers, residents, market visitors and cyclists is only displayed (colours, cards, the overview), and no behaviour depends on it, so those loops close only through whoever watches the table. The role games close theirs in the code. The town's learning closes through the trips made, and the configuration declares that part (drawn dotted).
 
@@ -358,7 +363,7 @@ The `View` projects layout points with the camera pose and queues drawing operat
 | `tests/js/roles.test.js` | the role catalogue: sound data from the politician to the cleaning staff, the checks finding faults (also in qualifications and ways in), the typical moves, who gives what to whom (party, scale, flows; every pair that works together exchanges one; the games' ports are part of their roles' flows), the playable games' roles, `docs/roles.md` up to date |
 | `tests/js/career.test.js` | the career mode's model on a small catalogue (start, options, steps, what is missing, experience, gains, educations alongside a job or not, age) and on the real one (every job reachable from leaving school, several ways in, a job after one education from every school certificate) |
 | `tests/js/label-sheets.test.js` | label sheets on A4: one tag per container spot, centring, skipping and shifting, custom sheets |
-| `tests/js/loops.test.js` | the hidden page of the control loops is what the code gives now (else `npm run loops`), it is not linked or indexed, every role game's patience is a loop closed through a decision, and what was found agrees with the constants of the code |
+| `tests/js/loops.test.js` | the hidden page of the control loops is what the code gives now (else `npm run loops`), every state is in a loop or feeds one (or is acknowledged as open) and every mechanism is named in `tools/loops.config.json` (the audit), it is not linked or indexed, every role game's patience is a loop closed through a decision, and what was found agrees with the constants of the code |
 | `tests/js/architecture.test.js` | the architecture page against the code: every file in a package and a model, the packages' dependencies are the imports, classes, attributes and operations with their parameters, the code named in activities and their structure, the event catalog, the registry, the settings of the simulations, the data flow |
 | `tests/js/pick.test.js` | pointing at things: people, trains, buses and cars of the lab example found where they are seen, small objects before large ones, buildings on their walls, table modules at their edges, every card with a title and what the simulations add, keys that follow, the terminal's containers; a plugin's object without `shown()` drawn and picked |
 | `tests/js/systems.test.js` | railway systems: the values usual in a country and set per track, line categories, where systems change, the tracks coloured over the camera image, the system change board, the lab's module Border station |
