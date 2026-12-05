@@ -532,6 +532,57 @@ test("a release sent back: a time said to the dispatcher for that unit is judged
   assert.equal(h.mood("dispatch"), 97, "the dispatcher is where it was before the release");
 });
 
+test("a release that does not hold is withdrawn with those who were told of it; the driver at the door asks again for the release that follows", () => {
+  const told = (g) => g.outbox.filter((m) => m.flow === "vehicle-release").map((m) => m.payload);
+  const g = new WorkshopGame({ seed: 1 }), u = g.unit("105"), pl = g.pullouts[0], fleet = WORKSHOP_PEOPLE.fleet.name;
+  // nobody at the desk until the first train is nearly due: no unit is fit for it
+  run(g, pl.at - S(3) - g.t);
+  for (const t of u.tasks) Object.assign(t, { state: "done", done: t.work });
+  const f = { ...g._extra(u, "a"), must_have: true, state: "noted" };
+  u.findings.push(f);
+  assert.ok(g.release(u.id).ok);
+  // (fleet management answers while the train still waits)
+  u.rto_due = pl.at + S(4);
+  run(g, pl.at - g.t + 0.5);
+  assert.ok(g.open.some((d) => d.id === "door-105"), "the train is due: its driver stands at the unit released");
+  assert.ok(g.act("decide", "door-105", "wait"));
+  run(g, u.rto_due - g.t + 1);
+  assert.equal(u.sent_back, 1);
+  assert.ok(!g.open.some((d) => d.id === "door-105"), "sent back, there is no release to ask about");
+  // the release is withdrawn, to the same roles and with the same flow
+  assert.deepEqual(told(g).map((x) => [x.unit, x.released != null, x.withdrawn != null]), [[u.name, true, false], [u.name, false, true]]);
+  assert.deepEqual([told(g)[1].reason, told(g)[1].by], [f.what, fleet]);
+  assert.deepEqual(g.outbox.filter((m) => m.flow === "vehicle-release").map((m) => m.to), [null, null], "both go to everybody the game gives the flow to");
+  // repaired and released anew within the train's wait: the driver asks again (before: once for a unit and a train, so never for the new release)
+  for (const t of u.tasks) Object.assign(t, { state: "done", done: t.work });
+  f.state = "repaired";
+  assert.ok(g.release(u.id).ok);
+  run(g, 1);
+  assert.ok(!pl.cancelled && g.t < pl.at + S(LATE_MAX_MIN));
+  assert.ok(g.open.some((d) => d.id === "door-105"), "released anew: the driver asks again");
+  assert.deepEqual(told(g).map((x) => (x.withdrawn != null ? "withdrawn" : "released")), ["released", "withdrawn", "released"]);
+  // told to wait and not sent back, the driver does not ask twice for the same train
+  const h = new WorkshopGame({ seed: 1 }), v = h.unit("105");
+  run(h, pl.at - S(3) - h.t);
+  for (const t of v.tasks) Object.assign(t, { state: "done", done: t.work });
+  assert.ok(h.release(v.id).ok);
+  v.rto_due = pl.at + S(LATE_MAX_MIN) - S(1);
+  run(h, pl.at - h.t + 0.5);
+  assert.ok(h.act("decide", "door-105", "wait"));
+  run(h, S(6));
+  assert.ok(!h.open.some((d) => d.id === "door-105") && v.rto_t == null);
+  // kept in for a signature without authorisation: that release is withdrawn too
+  const k = new WorkshopGame({ seed: 1 }), w = k.unit("105");
+  for (const t of w.tasks) Object.assign(t, { state: "done", done: t.work });
+  w.void = true;
+  assert.ok(k.release(w.id).ok);
+  run(k, w.rto_due - k.t + 1);
+  assert.equal(w.kept, true);
+  assert.deepEqual(told(k).map((x) => (x.withdrawn != null ? "withdrawn" : "released")), ["released", "withdrawn"]);
+  assert.match(told(k)[1].reason, /signed by .+, whose authorisation has run out/);
+  assert.equal(told(k)[1].by, fleet);
+});
+
 test("a release sent back for a brake hose: the repair first, the unit's brake test right after it, also with work that may wait behind the test; and a track left free before asks about the unit again", () => {
   const g = new WorkshopGame({ seed: 1 }), u = g.unit("105");
   for (const t of u.tasks) Object.assign(t, { state: "done", done: t.work });
@@ -635,7 +686,9 @@ test("the mission Fit to run: sound, at the game's pace, a line for everything t
     assert.ok(result.passed && game.over, `seed ${seed}: ${result.score}`);
     const report = game.outbox.find((x) => x.flow === "performance-report").payload;
     assert.deepEqual([report.kind, report.units_released, report.trains_with_a_unit, report.score], ["workshop", a.released, a.gone, game.score().total]);
-    assert.equal(game.outbox.filter((x) => x.flow === "vehicle-release").length, a.released);
+    // (every release is told, and every one that did not hold is withdrawn: what stands at the end is what the account counts)
+    const told = game.outbox.filter((x) => x.flow === "vehicle-release").map((x) => x.payload);
+    assert.equal(told.filter((x) => x.released != null).length - told.filter((x) => x.withdrawn != null).length + a.kept, a.released);
   }
 });
 

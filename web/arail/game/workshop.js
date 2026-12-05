@@ -1193,6 +1193,7 @@ export class WorkshopGame extends Game {
       const noted = u.findings.filter((f) => f.state === "noted"), must = noted.find((f) => f.must_have);
       if (u.void) {
         u.kept = true;
+        this._withdraw(u, `a brake test signed by ${HANDS.lapsed}, whose authorisation has run out`);
         this.log(`${hm(this.t)} ${p.name}: "${u.name}: the brake test is signed by ${HANDS.lapsed}. That is no release. It stays in."`, "fault");
         this.irregular("kept", `kept:${u.id}`, { unit: u.name, what: "a signature without authorisation", who: p.name });
         continue;
@@ -1212,6 +1213,15 @@ export class WorkshopGame extends Game {
       if (u.restrictions.length) this.irregular("restricted", `restricted:${u.id}`, { unit: u.name, what: u.restrictions.join("; "), who: p.name });
       this._patience("fleet");
     }
+  }
+
+  /**
+   * A release does not hold: who was told of it (the dispatcher, the ECM manager, fleet
+   * management's own files) is told that the unit is withdrawn, with the same flow, so that nobody
+   * counts on it for a train.
+   */
+  _withdraw(u, reason) {
+    this.give("vehicle-release", { unit: u.name, withdrawn: hm(this.t), reason, by: PEOPLE.fleet.name });
   }
 
   /**
@@ -1238,12 +1248,15 @@ export class WorkshopGame extends Game {
     }
     // (a track left free while it waited outside before: it is a unit to ask about again)
     for (const left of this._left.values()) left.delete(u.id);
+    // (its driver at the door was answered for the release that came back: for the one that follows, the driver asks again)
+    for (const k of [...this._asked]) if (k.startsWith(`door-${u.id}:`)) this._asked.delete(k);
     // (a time said to the dispatcher for this unit rested on the release that came back: it is judged again)
     if (this.word?.unit === u.id && this.word.kept === true) {
       this.word.kept = null;
       this._mood("dispatch", -(this.word.gave ?? MOOD.kept_word));
       this.word.gave = 0;
     }
+    this._withdraw(u, f.what);
     this._mood("fleet", MOOD.noted_must);
     this.log(`${hm(this.t)} ${p.name}: "${u.name}: ${f.what}, and you write it into the release? Not returned to operation: repair it first${test ? ", and test the brakes again" : ""}. You could have asked me when it was found."`, "fault");
     this.irregular("sent-back", `sent-back:${u.id}:${f.id}`, { unit: u.name, what: f.what, who: p.name });

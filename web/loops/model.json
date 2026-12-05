@@ -4289,7 +4289,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1207
+              "line": 1208
              },
              "via": "_mood"
             }
@@ -4314,7 +4314,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1244
+              "line": 1256
              },
              "via": "_mood"
             }
@@ -4337,7 +4337,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1247
+              "line": 1260
              },
              "via": "_mood"
             }
@@ -4363,7 +4363,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1275
+              "line": 1288
              },
              "via": "_mood"
             }
@@ -4389,7 +4389,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1277
+              "line": 1290
              },
              "via": "_mood"
             }
@@ -4415,7 +4415,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1278
+              "line": 1291
              },
              "via": "_mood"
             }
@@ -4440,7 +4440,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1289
+              "line": 1302
              },
              "via": "_mood"
             }
@@ -4465,7 +4465,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1302
+              "line": 1315
              },
              "via": "_mood"
             }
@@ -4495,7 +4495,7 @@
              },
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1316
+              "line": 1329
              },
              "via": "_mood"
             }
@@ -4518,7 +4518,7 @@
              "choice": null,
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1338
+              "line": 1351
              },
              "via": "_mood"
             }
@@ -4592,11 +4592,11 @@
              0
             ],
             "details": {
-             "text": "Reads mood-{who} (lines 1380).",
+             "text": "Reads mood-{who} (lines 1393).",
              "eq": "[k, mood(k)]",
              "ref": {
               "file": "web/arail/game/workshop.js",
-              "line": 1380
+              "line": 1393
              }
             }
            }

@@ -12,8 +12,8 @@ import { inPicture } from "./picture.js";
 
 const MISSION = "/game/play/?mission=fit-to-run", SEAT = "#seat-workshop-manager", ROLE = "workshop-manager";
 
-/** Open the mission with nothing stored and no sound, start it and pause it. `live`: on the table. */
-async function start(page, { live = false } = {}) {
+/** Open the mission with nothing stored and no sound, start it and pause it. `live`: on the table; `seed`: that night, whatever the mission's own seed is. */
+async function start(page, { live = false, seed = null } = {}) {
   const errors = [], url = live ? `${MISSION}&live` : MISSION;
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(url);
@@ -28,8 +28,10 @@ async function start(page, { live = false } = {}) {
       (await import("/game/live.js")).LIVE.slow_ms = 1e9;
     });
   }
+  if (seed != null) await page.evaluate((n) => (window.__play.choice.seed = n), seed);
   await page.locator("#start").click();
   await page.waitForFunction(() => window.__play.session);
+  if (seed != null) expect(await page.evaluate(() => window.__play.session.seed)).toBe(seed);
   await page.getByRole("button", { name: "Pause" }).click();
   return errors;
 }
@@ -349,9 +351,11 @@ test("a night played through as the computer would: what does not go to plan is 
 });
 
 test("a finding written into the release: fleet management sends the unit back to the hall, the foreman says so, and it is repaired and released anew", async ({ page }) => {
-  const errors = await start(page);
+  // (the night of seed 1: a finding beyond the order turns up that fleet management wants repaired. Which nights have one is the seed's and the odds' doing.)
+  const SEED = 1;
+  const errors = await start(page, { seed: SEED });
   const said = [], asked = page.locator(`${SEAT} .play-decision:not(.waiting)`);
-  let back = null;
+  let back = null, must = null;
   for (let k = 0; k < 1500; k++) {
     const state = await page.evaluate((role) => {
       const p = window.__play, s = p.session, g = s.seat(role).game, P = new g.constructor.player();
@@ -362,10 +366,12 @@ test("a finding written into the release: fleet management sends the unit back t
       p.draw(true);
       const line = [...document.querySelectorAll(`#seat-${role} .vn-story`)].find((el) => !el.hidden)?.querySelector(".vn-line")?.textContent ?? null;
       const u = g.units.find((x) => x.sent_back);
-      return { over: s.over, open: g.open.map((d) => d.id), line, advice: Object.fromEntries(g.open.map((d) => [d.id, g.advice(d.id)])), sent: u ? { id: u.id, released: u.released_t != null, track: u.track } : null };
+      const f = g.units.flatMap((x) => x.findings).find((x) => x.must_have && x.type === "extra");
+      return { over: s.over, open: g.open.map((d) => d.id), line, advice: Object.fromEntries(g.open.map((d) => [d.id, g.advice(d.id)])), sent: u ? { id: u.id, released: u.released_t != null, track: u.track } : null, must: f ? f.what : null };
     }, ROLE);
     if (state.line) said.push(state.line);
     if (state.sent) back = state.sent;
+    if (state.must) must = state.must;
     // (once the unit sent back is released anew, there is nothing more to see)
     if (state.over || (back?.released && said.some((x) => x.includes("back to the hall")))) break;
     await heard(page);
@@ -376,6 +382,8 @@ test("a finding written into the release: fleet management sends the unit back t
       } else await page.evaluate(([role, x, o]) => window.__play.decide(role, x, o), [ROLE, id, state.advice[id]]);
     }
   }
+  // what the test rests on, said first: without such a finding nothing can be sent back, whatever the game does with one
+  expect(must, `the night of seed ${SEED} brings a finding beyond the order that must be repaired (if the odds or the draws have changed, choose a seed that has one)`).not.toBeNull();
   expect(back, "a unit is sent back").not.toBeNull();
   // the foreman says it: the fleet manager's word, and what it costs the hall
   expect(said.some((x) => /^O\. Stieglitz sends 442 \d{3} back to the hall: .+\. That is repaired before it runs\. We set up for it again/.test(x))).toBe(true);
