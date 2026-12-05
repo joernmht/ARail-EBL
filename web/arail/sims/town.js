@@ -2290,10 +2290,12 @@ export class TownSimulation extends Simulation {
    * took `jam` times its plan or more), left behind at the stop or given up waiting, soaked on foot
    * or on the bike; a bad trip costs mood, a good one gives a little back. What the trip did to the
    * mood is remembered with the way and the mode too (`felt`), and weighed the next time (`_choose`):
-   * the mean of its worst moment (`low`: at the stop, on the bike, a bike too close on the sidewalk)
-   * and its end, against the mood at its start (the peak-end rule: people remember an episode by its
-   * most intense moment and its end, Kahneman et al. 1993). A mood above calm counts as calm: the
-   * relief of getting on at last does not make the bus better than the walk. Of a trip to the train
+   * the mean of what its worst moment (`low`: at the stop, on the bike, a bike too close on the
+   * sidewalk) and its end lost against the mood at its start (the peak-end rule: people remember an
+   * episode by its most intense moment and its end, Kahneman et al. 1993), as a share of the way from
+   * calm to furious (−1 … 0). A mood above calm counts as calm: the relief of getting on at last does
+   * not make the bus better than the walk. And neither moment counts as better than the start: a mood
+   * that comes back with time (on foot, on the bike) is no merit of the mode. Of a trip to the train
    * the end is the platform. What the outcome does to the mood (−0.2 or +0.03) is added after: a trip
    * that went badly is weighed by `bad` (anger), not a second time by the mood. The town learns for the
    * hour the trip began in how long the mode's own part took against its plan (waiting and riding by
@@ -2308,8 +2310,11 @@ export class TownSimulation extends Simulation {
       : r.mode === "transit" ? !!(r.gaveUp || r.denied) : !!rain && sim("walk") + sim("bike") > SOAKED_MIN;
     r.bad = bad;
     // what the trip itself did to the mood, before its outcome is added: a trip that went badly counts by `bad` (anger), not twice
-    const calm = (x) => Math.min(CALM, x), end = r.moodAt ?? a.mood ?? CALM;
-    r.felt = Math.round(((calm(Math.min(r.low ?? end, end)) + calm(end)) / 2 - calm(r.mood0 ?? CALM)) * 1000) / 1000;
+    // (its worst moment and its end, each against its start and none better than it: that a mood comes back with
+    // time is no merit of the mode; as a share of the way from calm to furious)
+    const calm = (x) => Math.min(CALM, x), start = calm(r.mood0 ?? CALM), end = r.moodAt ?? a.mood ?? CALM;
+    const lost = (x) => Math.min(0, calm(x) - start);
+    r.felt = Math.round(((lost(Math.min(r.low ?? end, end)) + lost(end)) / 2 / CALM) * 1000) / 1000;
     a.mood = Math.min(1, Math.max(0, (a.mood ?? CALM) + (bad ? -BAD_TRIP_MOOD : GOOD_TRIP_MOOD)));
     if (r.way) a.memory?.learn(r.way, r.mode, took / Math.max(0.2, r.expected || r.planned), bad, T.everybody.learn, r.felt);
     // (the hour and the kind of day the trip began in: one over midnight is of the evening it set out in)
@@ -2582,7 +2587,7 @@ export class TownSimulation extends Simulation {
     const perMin = this.world.clock.factor > 0 ? this.world.clock.factor : 12;
     const weighed = (a.record ?? a.trips?.[a.trips.length - 1])?.weighed;
     // (a mode whose trips cost the person mood on this way counts as dearer, by a minute and more: said)
-    const moody = (x, costs = "it cost mood", lifts = "it lifted the mood") => (x >= 1 ? ` · ${costs}` : x <= -1 ? ` · ${lifts}` : "");
+    const moody = (x, costs = "it cost mood") => (x >= 1 ? ` · ${costs}` : "");
     const chose = weighed ? weighed.map((o) => `${MODES[o.mode].label} ${minutes(o.minutes * perMin)}${o.mode === (a.record ?? a.trips[a.trips.length - 1]).mode ? " (taken)" : ""}${moody(o.moodCost ?? 0)}`) : [];
     const learned = [];
     for (const m of MODE_KEYS) {
@@ -2595,7 +2600,7 @@ export class TownSimulation extends Simulation {
         bad += x.n * x.bad;
         mood += x.n * (x.mood || 0);
       }
-      if (n) learned.push(`${MODES[m].label}: ${n} ${n === 1 ? "trip" : "trips"}, ${Math.round((100 * ratio) / n)} % of the time expected${bad / n > 0.3 ? ", often badly" : ""}${moody((-mood / n) * this.taste.everybody.mood, "it costs mood", "it lifts the mood")}`);
+      if (n) learned.push(`${MODES[m].label}: ${n} ${n === 1 ? "trip" : "trips"}, ${Math.round((100 * ratio) / n)} % of the time expected${bad / n > 0.3 ? ", often badly" : ""}${moody((-mood / n) * this.taste.everybody.mood, "it costs mood")}`);
     }
     return {
       title: a.name,

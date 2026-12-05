@@ -247,10 +247,12 @@ empty streets and with a timetable that holds, and **learn** what it really take
   at the stop and on the bike: a long wait, a crowded platform or a cancelled line cost it at the
   stop, a narrow shared path on the bike, a bike too close on the sidewalk. A trip is remembered by
   its worst moment and by how it ended, not by its mean (the peak-end rule: Kahneman et al. 1993),
-  against the mood it began in; that it went badly is not counted a second time here. A mode that costs the whole mood on a way counts 20 minutes dearer
-  the next time (`modes.everybody.mood`), one that costs half of it 10; a mode on which the mood came
-  back counts as cheaper. A mood better than calm (85 %) counts as calm: the relief when the bus
-  comes at last makes no good trip of a long wait. Between trips the mood comes back to calm.
+  against the mood it began in; that it went badly is not counted a second time here. A mode that
+  costs the whole mood on a way (from calm to furious) counts 20 minutes dearer the next time
+  (`modes.everybody.mood`), one that costs half of it 10. No trip counts as better than it began: a
+  mood better than calm (85 %) counts as calm, so the relief when the bus comes at last makes no
+  good trip of a long wait, and a mood that comes back with time, on foot or on the bike, is no
+  merit of the mode. Between trips the mood comes back to calm.
 - The **town** remembers the same for everybody, by mode and hour of the day, on working days and at
   weekends (`world.experience`): what one hears from the others. An hour's trips move what is
   expected of that hour by a third, so one bad morning does not turn the town round. A person plans
@@ -275,11 +277,13 @@ they are. It changes the choice, not how long anything takes.
 **The Overview → Measured** shows the *Modal split* (the shares of all trips, and of the longer ways),
 *What the town has learned* (how long a drive takes now against empty streets, bus and tram
 against their timetable, the share of drives that were a jam) and *What the trips do to the mood* (the
-mode that costs the most of it, and the others). A person's card shows what was weighed for the way
-they are on, and what they have learned on their ways, each with "it costs mood" or "it lifts the
-mood" where that counts a minute or more. `town.modalSplit({purpose, from, to, long})` gives the
+mode that costs the most of it, and the others, in per cent of the way from calm to furious; with
+`mood` 0 it says that the mood is only shown). A person's card shows what was weighed for the way
+they are on, and what they have learned on their ways, each with "it costs mood" where that counts a
+minute or more. `town.modalSplit({purpose, from, to, long})` gives the
 shares to scripts (and `mood`: what the trips of each mode did to the mood in the mean), and the
-trips' CSV names the mode of each trip and what it did to the mood (in hundredths).
+trips' CSV names the mode of each trip and what it did to the mood (in hundredths: −100 is the
+whole way from calm to furious).
 
 #### Working it out ahead
 

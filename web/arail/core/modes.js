@@ -32,8 +32,8 @@
  * The **mood** of a person is part of this loop, not only shown: what a trip does to it (waiting at a
  * crowded stop, squeezed into the tram, left behind, a jam, a bike too close on the sidewalk) is
  * remembered for the way and the mode, by its worst moment and its end (the peak-end rule, Kahneman
- * et al. 1993), and a mode that keeps costing mood counts as dearer the next time, one on which it
- * came back as cheaper ({@link moodCost}). It is the cycle of mode choice, satisfaction with the
+ * et al. 1993), and a mode that keeps costing mood counts as dearer the next time
+ * ({@link moodCost}). It is the cycle of mode choice, satisfaction with the
  * trip and attitude towards the mode (De Vos, Singleton and Gärling 2022).
  *
  * What the town has learned can be worked out ahead (`tools/mobility-learn.mjs` runs a layout for
@@ -81,7 +81,7 @@ const COLUMNS = {
   learn: { label: "Learning", unit: "share", min: 0.01, max: 1, step: 0.01, help: "How much the last trip counts in what a person expects of a mode on a way (0.3: about the last three trips)." },
   hearsay: { label: "What the others say", unit: "trips", min: 0, max: 20, step: 0.5, help: "The town's experience counts like this many trips of one's own." },
   anger: { label: "A bad trip", unit: "min", min: 0, max: 60, step: 0.5, help: "A mode that always goes badly (a jam, left behind at the stop) counts as this much more expensive." },
-  mood: { label: "Mood", unit: "min", min: 0, max: 120, step: 0.5, help: "A mode that costs the person their whole mood on a way (from calm to furious) counts as this much more expensive, one that costs half of it as half as much; one on which the mood came back, as cheaper. 0: the mood is only shown." },
+  mood: { label: "Mood", unit: "min", min: 0, max: 120, step: 0.5, help: "A mode that costs the person their whole mood on a way (from calm to furious) counts as this much more expensive, one that costs half of it as half as much. 0: the mood is only shown." },
   jam: { label: "A jam", unit: "factor", min: 1.05, max: 5, step: 0.05, help: "A drive that takes this many times as long as on empty streets is a jam: it makes the driver unhappy." },
   quit: { label: "Half give up the car", unit: "factor", min: 1.1, max: 10, step: 0.05, help: "Of the people who come by car from beyond the layout, half come another way (or not at all) when the drive takes this many times as long as on empty streets." },
 };
@@ -334,8 +334,10 @@ export const CALM = 0.85;
 
 /**
  * What the mood a mode has left a person in on a way counts in the choice (minutes): the mood the
- * trips cost (`mood` of {@link TripMemory}, −1 … 1) × the taste `everybody.mood`. A mode that costs
- * mood counts as dearer, one on which it came back as cheaper; nothing before the first trip.
+ * trips cost (`mood` of {@link TripMemory}: −1, the whole way from calm to furious, … 0; a memory may
+ * also hold a gain, up to 1) × the taste `everybody.mood`. A mode that costs mood counts as dearer;
+ * nothing before the first trip. The town's trips only cost mood (sims/town.js `_learn`): that a
+ * mood comes back with time is no merit of the mode.
  * @param {{mood?: number} | null} own what the person remembers of the mode on the way
  * @param {object} [taste] {@link modeSettings}
  * @returns {number} minutes (more: dearer)

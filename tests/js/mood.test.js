@@ -61,7 +61,7 @@ test("what a trip did to the mood is remembered with the way and the mode, and h
   near(moodCost(m.of("home>office", "transit")), 3, 1e-9, "dearer by the mood it cost × 20 min");
   for (let i = 0; i < 30; i++) m.learn("home>office", "transit", 1.4, true, 0.3, -0.5);
   near(moodCost(m.of("home>office", "transit")), 10, 0.01, "a mode that costs half the mood every time: 10 min dearer");
-  // a mode that lifts the mood counts as cheaper; another way knows nothing of it
+  // a memory may hold a gain too, which counts as cheaper (the town's trips only cost: see below); another way knows nothing of it
   m.learn("home>office", "walk", 1, false, 0.3, 0.1);
   assert.ok(moodCost(m.of("home>office", "walk")) < 0);
   assert.equal(moodCost(m.of("home>shop", "transit")), 0);
@@ -146,6 +146,36 @@ test("one mood a person: it goes to the stop and comes back, and a trip records 
   assert.ok(pax, "with the passenger simulation");
 });
 
+test("what a trip did to the mood: its worst moment and its end against its start, the whole way from calm to furious as −1; time that heals is no merit of the mode", () => {
+  const world = createWorld(layout({}, { cycling: false }), { seed: 5 });
+  world.step(0.1);
+  const t = simOf(world, "town"), a = t.agents.find((x) => x.memory);
+  const felt = (mode, mood0, low, end, more = {}) => {
+    const r = { mode, planned: 5, expected: 5, minutes: 5 * world.clock.factor, parts: { walk: 0, wait: 0, doors: 0, ride: 0, car: 0, bike: 0 }, plannedParts: {}, start: 480, way: "home>test", mood0, low, ...more };
+    a.mood = end;
+    t._learn(a, r);
+    return r.felt;
+  };
+  // from calm to furious, and furious to the end: the whole mood, whatever the cell `mood` then makes of it
+  assert.equal(felt("transit", CALM, 0, 0), -1);
+  near(moodCost({ mood: -1 }), 20, 1e-9, "the cell's 20 min, as its help says");
+  // half the way down at the worst, calm again at the end: a quarter
+  near(felt("transit", CALM, CALM / 2, CALM), -0.25, 0.001);
+  // nothing happened: nothing; better than calm at the end (the relief of getting on) is calm
+  assert.equal(felt("transit", CALM, CALM, 1), 0);
+  // set out in a bad mood, which came back on the way: that is the time, not the mode, on foot as by car
+  assert.equal(felt("walk", 0.6, 0.6, 0.8), 0);
+  assert.equal(felt("car", 0.6, 0.6, 0.6), 0);
+  // and a worst moment is not made good by the mood coming back after it
+  near(felt("walk", 0.6, 0.3, 0.8), -0.3 / 2 / CALM, 0.001);
+  // a trip that went badly (a jam) costs mood after it, and is weighed by `bad`: not a second time here
+  a.mood = CALM;
+  const jam = { mode: "car", planned: 5, expected: 5, minutes: 15 * world.clock.factor, driveRatio: 3, parts: { walk: 0, wait: 0, doors: 0, ride: 0, car: 15 * world.clock.factor, bike: 0 }, plannedParts: {}, start: 480, way: "home>test", mood0: CALM, low: CALM };
+  t._learn(a, jam);
+  assert.deepEqual([jam.bad, jam.felt], [true, 0]);
+  near(a.mood, CALM - 0.2, 1e-9);
+});
+
 test("at a stop: one of the town whose mood is gone gives up at once, walks, and remembers the bus badly; not for a train", () => {
   const world = createWorld(layout({ bus_share: 1 }, { cycling: false }), { seed: 5 });
   world.step(0.1);
@@ -182,7 +212,7 @@ test("at a stop: one of the town whose mood is gone gives up at once, walks, and
   assert.equal(record.gaveUp, true, "it gave up waiting and walked");
   assert.deepEqual([record.end, record.mode, record.bad], ["arrived", "transit", true]);
   // (its worst moment and its end against its start: the mood came back on the walk, and the outcome, −0.2, is not in it: that is `bad`)
-  assert.ok(record.low < 0.1 && record.felt <= -0.35 && record.felt >= -0.45, `the worst moment ${record.low}, remembered as ${record.felt}`);
+  assert.ok(record.low < 0.1 && record.felt <= -0.4 && record.felt >= -0.55, `the worst moment ${record.low}, remembered as ${record.felt}`);
   const own = a.memory.of(record.way, "transit");
   assert.ok(own.mood < -0.1 && moodCost(own) > 2, `the bus counts ${moodCost(own).toFixed(1)} min dearer on this way, besides the bad trip`);
   assert.ok(t.modalSplit().mood.transit < 0);

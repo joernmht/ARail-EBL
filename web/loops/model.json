@@ -40,7 +40,7 @@
            "text": "The value the state is drawn towards at each event: bad ? 1 : 0.",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 392
+            "line": 394
            }
           }
          },
@@ -69,7 +69,7 @@
            "text": "Proportional element: the share of the deviation taken over at each event (a = rate).",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 392
+            "line": 394
            }
           }
          },
@@ -83,11 +83,11 @@
            1
           ],
           "details": {
-           "text": "Discrete integrator, sampled at the events of learn (line 392). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
+           "text": "Discrete integrator, sampled at the events of learn (line 394). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
            "eq": "bad ← bad + rate · (bad ? 1 : 0 − bad)",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 392
+            "line": 394
            }
           }
          }
@@ -131,7 +131,7 @@
            "text": "The value the state is drawn towards at each event: clamp(Number.isFinite(felt) ? felt : 0, −1, 1).",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 393
+            "line": 395
            }
           }
          },
@@ -160,7 +160,7 @@
            "text": "Proportional element: the share of the deviation taken over at each event (a = rate).",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 393
+            "line": 395
            }
           }
          },
@@ -174,11 +174,11 @@
            1
           ],
           "details": {
-           "text": "Discrete integrator, sampled at the events of learn (line 393). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
+           "text": "Discrete integrator, sampled at the events of learn (line 395). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
            "eq": "mood ← mood + rate · (clamp(Number.isFinite(felt) ? felt : 0, −1, 1) − mood)",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 393
+            "line": 395
            }
           }
          }
@@ -222,7 +222,7 @@
            "text": "The value the state is drawn towards at each event: r.",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 391
+            "line": 393
            }
           }
          },
@@ -251,7 +251,7 @@
            "text": "Proportional element: the share of the deviation taken over at each event (a = m.n ? rate : 1).",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 391
+            "line": 393
            }
           }
          },
@@ -265,11 +265,11 @@
            1
           ],
           "details": {
-           "text": "Discrete integrator, sampled at the events of learn (line 391). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
+           "text": "Discrete integrator, sampled at the events of learn (line 393). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
            "eq": "ratio ← ratio + m.n ? rate : 1 · (r − ratio)",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 391
+            "line": 393
            }
           }
          }
@@ -313,7 +313,7 @@
            "text": "The value the state is drawn towards at each event: mean.",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 514
+            "line": 516
            }
           }
          },
@@ -342,7 +342,7 @@
            "text": "Proportional element: the share of the deviation taken over at each event (a = 0.35 · bin.n / (bin.n + 4)).",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 514
+            "line": 516
            }
           }
          },
@@ -356,11 +356,11 @@
            1
           ],
           "details": {
-           "text": "Discrete integrator, sampled at the events of settle (line 514). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
+           "text": "Discrete integrator, sampled at the events of settle (line 516). With the gain and the feedback a first-order lag: X(z)/R(z) = a/(z − 1 + a), a smoother of r.",
            "eq": "table ← table + 0.35 · bin.n / (bin.n + 4) · (mean − table)",
            "ref": {
             "file": "web/arail/core/modes.js",
-            "line": 514
+            "line": 516
            }
           }
          }
@@ -6795,7 +6795,7 @@
              },
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2313
+              "line": 2318
              }
             }
            },
@@ -6827,7 +6827,7 @@
            ],
            "ref": {
             "file": "web/arail/sims/town.js",
-            "line": 2568
+            "line": 2573
            }
           }
          },
@@ -6940,11 +6940,11 @@
              5
             ],
             "details": {
-             "text": "Reads mood (lines 2461).",
+             "text": "Reads mood (lines 2466).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2461
+              "line": 2466
              }
             }
            },
@@ -6958,11 +6958,11 @@
              6
             ],
             "details": {
-             "text": "Reads mood (lines 2568, 2568).",
+             "text": "Reads mood (lines 2573, 2573).",
              "eq": "a.mood ≠ null",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2568
+              "line": 2573
              }
             }
            },
@@ -6976,11 +6976,11 @@
              7
             ],
             "details": {
-             "text": "Reads mood (lines 2621, 2621).",
+             "text": "Reads mood (lines 2626, 2626).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2621
+              "line": 2626
              }
             }
            }

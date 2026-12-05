@@ -70,6 +70,15 @@ for (const scheme of ["light", "dark"]) {
       await expect(page.locator("#townTripsCsv")).toBeVisible();
       // and what the trips did to the mood: the mode that costs the most of it (the choice counts it dearer)
       await expect(page.locator("#measures [data-measure=mode-mood] .measure-value")).toHaveText(/ −?\d+ %$/);
+      const moodNote = page.locator("#measures [data-measure=mode-mood] .measure-note");
+      await expect(moodNote).toHaveText(/a mode that costs mood is chosen less$/);
+      // with the cell `mood` at 0 the mood is only shown, and the Overview says so
+      await page.evaluate(() => {
+        const app = window.__arail, town = app.world.simulations.find((s) => s.constructor.type === "town");
+        town.taste = { ...town.taste, everybody: { ...town.taste.everybody, mood: 0 } };
+        app.overview?.update?.();
+      });
+      await expect(moodNote).toHaveText(/only shown: the mood does not count in the choice$/);
       const download = page.waitForEvent("download");
       await page.locator("#townTripsCsv").click();
       expect((await download).suggestedFilename()).toBe("town-trips.csv");

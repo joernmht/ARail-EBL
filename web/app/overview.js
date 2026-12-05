@@ -100,7 +100,7 @@ export class Overview {
       if (felt.length) {
         const pct = (m) => `${MODES[m].label} ${Math.round(split.mood[m] * 100) < 0 ? "−" : ""}${Math.abs(Math.round(split.mood[m] * 100))} %`;
         const worst = felt.reduce((b, m) => (split.mood[m] < split.mood[b] ? m : b));
-        out.push({ id: "mode-mood", label: "What the trips do to the mood", value: pct(worst), note: [...felt.filter((m) => m !== worst).map(pct), "a mode that costs mood is chosen less"].join(" · ") });
+        out.push({ id: "mode-mood", label: "What the trips do to the mood", value: pct(worst), note: [...felt.filter((m) => m !== worst).map(pct), town.taste?.everybody.mood > 0 ? "a mode that costs mood is chosen less" : "only shown: the mood does not count in the choice"].join(" · ") });
       }
       const all = this._tripStats(town)[0];
       out.push({ id: "trips", label: "Door to door", value: all ? `${Math.round(all.minutes)} min` : "–", note: all ? `mean of ${all.trips} trips` : "No trip finished yet",

@@ -291,6 +291,7 @@ const APP_DE = {
   "What the trips do to the mood": "Was die Wege mit der Stimmung machen",
   "On foot {n} %": "Zu Fuß {n} %",
   "a mode that costs mood is chosen less": "ein Verkehrsmittel, das Stimmung kostet, wird seltener gewählt",
+  "only shown: the mood does not count in the choice": "nur angezeigt: Die Stimmung zählt bei der Wahl nicht",
   "{n} days": { one: "{n} Tag", other: "{n} Tage" },
   "At the stops": "An den Haltestellen",
   "{n} stops": { one: "{n} Haltestelle", other: "{n} Haltestellen" },
