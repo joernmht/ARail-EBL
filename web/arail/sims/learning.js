@@ -63,7 +63,7 @@ export function runLearning(world, { days = 14, start = "03:00", step_s = 0.25, 
       }
     }
     const split = town?.modalSplit ? splitSince(town, trips) : null;
-    trips = town?.tripLog?.length ?? 0;
+    trips = town?.tripsLogged ?? 0;
     const kind = weekend ? "weekend" : "weekday", ratio = {};
     for (const mode of MODE_KEYS) {
       const row = world.experience.table[mode][kind];
@@ -85,14 +85,17 @@ export function runLearning(world, { days = 14, start = "03:00", step_s = 0.25, 
   return { days: out, experience: { ...world.experience.toJSON(), for: experienceKey(world) } };
 }
 
-/** The shares of the modes of the town's trips from the `from`-th of its log on (the trips of a day; the log keeps the latest only). */
-function splitSince(town, from) {
-  const log = town.tripLog, all = town.modalSplit();
-  if (log.length < from || log.length >= 5000) return all;
-  const kept = log.slice(0, from);
-  town.tripLog = log.slice(from);
+/**
+ * The shares of the modes of the town's trips since it had logged `from` of them (the trips of a day).
+ * The log keeps the latest only: of a day with more trips than it holds, the latest that many.
+ * @param {TownSimulation} town
+ * @param {number} from the town's `tripsLogged` at the day's start
+ */
+export function splitSince(town, from) {
+  const log = town.tripLog, n = Math.max(0, Math.min(log.length, town.tripsLogged - from));
+  town.tripLog = log.slice(log.length - n);
   const split = town.modalSplit();
-  town.tripLog = kept.concat(town.tripLog);
+  town.tripLog = log;
   return split;
 }
 

@@ -6502,7 +6502,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2069
+              "line": 2071
              }
             }
            },
@@ -6574,7 +6574,7 @@
              },
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2263
+              "line": 2266
              }
             }
            },
@@ -6606,7 +6606,7 @@
            ],
            "ref": {
             "file": "web/arail/sims/town.js",
-            "line": 2512
+            "line": 2515
            }
           }
          },
@@ -6629,11 +6629,11 @@
              0
             ],
             "details": {
-             "text": "Reads mood (lines 2405).",
+             "text": "Reads mood (lines 2408).",
              "eq": "a.mood ?? 0.85",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2405
+              "line": 2408
              }
             }
            },
@@ -6647,11 +6647,11 @@
              1
             ],
             "details": {
-             "text": "Reads mood (lines 2512, 2512).",
+             "text": "Reads mood (lines 2515, 2515).",
              "eq": "a.mood ≠ null",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2512
+              "line": 2515
              }
             }
            },
@@ -6665,11 +6665,11 @@
              2
             ],
             "details": {
-             "text": "Reads mood (lines 2562, 2562).",
+             "text": "Reads mood (lines 2565, 2565).",
              "eq": "a.mood ?? 0.85",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2562
+              "line": 2565
              }
             }
            }
