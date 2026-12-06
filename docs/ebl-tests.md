@@ -50,7 +50,8 @@ answer given cannot be taken back. On a keyboard, 1 to 5 choose an option and En
 
 If the questions cannot be loaded (the lab's Wi-Fi is gone, say), the page says so and offers *Try
 again*. A test that was being taken stays kept on the device and goes on from its question then;
-*Start* does not replace it with a new one.
+*Start* on the same test goes on with it too. Another test started takes its place, and *Discard the
+test* throws it away (after asking), so a file that stays away blocks nothing else.
 
 For screen readers every picture says what it shows. The plan of the station says where a lit route
 runs by places (*from signal A at the left end of the station, over 3 points, 2 of them diverging,

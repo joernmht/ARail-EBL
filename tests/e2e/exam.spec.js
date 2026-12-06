@@ -134,6 +134,38 @@ test("questions that cannot be loaded: the page says so, the test being taken is
   expect(errors).toEqual([]);
 });
 
+test("questions of the kept test that cannot be loaded do not block the other tests: another one started takes its place, or the kept one is discarded", async ({ page }) => {
+  const errors = await open(page);
+  // a Führerschein kept on this device whose questions do not come
+  await page.route("**/fuehrerschein.json", (route) => route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }));
+  await page.evaluate(() => localStorage.setItem("arail.exam.current", JSON.stringify({ exam: "fuehrerschein", seed: 7, answers: [0], at: 1, name: "Lerche Sperling" })));
+  await page.reload();
+  await page.waitForFunction(() => window.__exam?.ready);
+  const note = page.locator("#loadError");
+  await expect(note).toBeVisible();
+  // discarding asks first; kept when the student says no
+  page.once("dialog", (d) => d.dismiss());
+  await note.getByRole("button", { name: "Discard the test" }).tap();
+  await expect(note).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.current")).exam)).toBe("fuehrerschein");
+  // the Bahnsteigkarte started from the list: a new test of its own, which takes the kept one's place
+  await page.getByLabel("Your name, as on your student ID").fill("Lerche Sperling");
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await expect(page.locator("#quiz")).toBeVisible();
+  expect(await page.evaluate(() => [window.__exam.test.exam, window.__exam.answers.length])).toEqual(["bahnsteigkarte", 0]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.current")).exam)).toBe("bahnsteigkarte");
+  // the Führerschein kept again and still not there: discarded from the note, the home screen is free
+  await page.evaluate(() => localStorage.setItem("arail.exam.current", JSON.stringify({ exam: "fuehrerschein", seed: 7, answers: [0], at: 1, name: "Lerche Sperling" })));
+  await page.reload();
+  await page.waitForFunction(() => window.__exam?.ready);
+  await expect(note).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await note.getByRole("button", { name: "Discard the test" }).tap();
+  await expect(note).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem("arail.exam.current"))).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test("the same ticket kept from its link and from its code is one ticket, and a name pasted in another form opens the next test", async ({ page }) => {
   await open(page);
   // made with the name in decomposed form (o and a combining mark), as pasted from elsewhere

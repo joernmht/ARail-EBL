@@ -106,15 +106,24 @@ class ExamPage {
 
   /**
    * The questions could not be loaded (no network, the file not there): the home screen says so and
-   * offers to try again. A test that was being taken stays kept on this device and goes on then.
+   * offers to try again. A test that was being taken stays kept on this device and goes on then;
+   * the student can discard it instead (its questions may stay away), or start another test.
    */
   failed(cur) {
     this.test = null;
     this.home();
     const again = h("button", { class: "btn primary", type: "button", onclick: () => this.resume(cur) }, "Try again");
-    mount($("#loadError"), h("p", {}, "The questions could not be loaded. Check the connection and try again; a test you were taking is kept."), again);
+    const drop = h("button", { class: "btn", type: "button", onclick: () => this.discard() }, "Discard the test");
+    mount($("#loadError"), h("p", {}, "The questions could not be loaded. Check the connection and try again; a test you were taking is kept."), again, drop);
     $("#loadError").hidden = false;
     again.focus();
+  }
+
+  /** The test kept on this device thrown away from the home screen (its questions could not be loaded). */
+  discard() {
+    if (!confirm("Discard the test you were taking? Your answers so far are lost.")) return;
+    storage.remove(CURRENT_KEY);
+    $("#loadError").hidden = true;
   }
 
   /** The tickets kept, checked again (a damaged one is dropped). */
@@ -211,9 +220,9 @@ class ExamPage {
       return;
     }
     this.test = null;
-    // a test kept on this device goes on first (the home screen shows only while its questions could not be loaded)
+    // the test kept on this device goes on when it is the one started; another one started takes its place
     const kept = this.kept();
-    if (kept) return this.resume(kept);
+    if (kept?.exam === id) return this.resume(kept);
     const seed = new DataView(random(4).buffer).getUint32(0) || 1;
     await this.resume({ exam: id, seed, answers: [], at: 0, name });
   }
