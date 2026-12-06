@@ -118,7 +118,7 @@ test("what a person remembers of a way: how the last trips went against what was
   assert.equal(m.of("home>office", "car"), null);
   assert.equal(m.last("home>office"), null);
   m.learn("home>office", "car", 2, true, 0.3);
-  assert.deepEqual(m.of("home>office", "car"), { ratio: 2, n: 1, bad: 0.3 });
+  assert.deepEqual(m.of("home>office", "car"), { ratio: 2, n: 1, bad: 0.3, mood: 0 });
   m.learn("home>office", "car", 1, false, 0.3);
   near(m.of("home>office", "car").ratio, 1.7, 1e-9, "the last trip counts three tenths");
   near(m.of("home>office", "car").bad, 0.21, 1e-9);

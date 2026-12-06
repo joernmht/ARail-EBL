@@ -46,6 +46,11 @@ const FIELDS_MAX = 160;
 const STATION_PATIENCE_MIN = 75;
 /** Mood lost per second of waiting in a queue after the first minute. */
 const QUEUE_ANNOY = 0.0015;
+/**
+ * A visitor whose mood has fallen below this has had enough: what they still wanted is left, and
+ * they go home. So long queues cost the stalls their later customers, and get shorter. (Estimate.)
+ */
+export const HAD_ENOUGH = 0.5;
 /** Coats people wear (the picture of a winter evening; with the setting peopleColour `auto`). */
 const COATS = [CD.dunkelblau, grey(0.3), "#6b2433", "#2f4f3a", "#7a6248", CD.tuerkis, grey(0.55), "#3a3f6b", CD.rot];
 /** The colour of market visitors when people show the purpose of their trip. */
@@ -381,7 +386,7 @@ export class MarketSimulation extends Simulation {
   }
 
   _emptyDay() {
-    return { sold: {}, takings: 0, came: { home: 0, street: 0, train: 0 }, left: { home: 0, street: 0, train: 0, other: 0 }, rides: 0 };
+    return { sold: {}, takings: 0, came: { home: 0, street: 0, train: 0 }, left: { home: 0, street: 0, train: 0, other: 0 }, rides: 0, early: 0 };
   }
 
   /** Opening hours (clock minutes). */
@@ -782,7 +787,7 @@ export class MarketSimulation extends Simulation {
     const pax = this.passengers, limit = this._seconds(STATION_PATIENCE_MIN);
     for (const v of [...this.visitors]) {
       if (v.state !== "station" || this.world.time - (v.since ?? this.world.time) < limit) continue;
-      if (v.person && pax?.release) pax.release(v.person);
+      if (v.person && pax?.release) pax.release(v.person, { gaveUp: true });
       this._remove(v);
     }
   }
@@ -929,12 +934,14 @@ export class MarketSimulation extends Simulation {
       const best = stalls.map((o) => [score(o), o]).sort((a, b) => b[0] - a[0]).map(([, o]) => o).find((o) => this._stall(o.id).queue.length < QUEUE_MAX);
       if (!best) {
         v.mood = Math.max(0, v.mood - 0.08);
+        // one full queue too many: what else was wanted is left too
+        if (v.mood < HAD_ENOUGH) this._hadEnough(v, what);
         continue;
       }
       const s = this._stall(best.id);
       s.queue.push(v);
       v.queuedAt = this.world.time;
-      return { type: "queue", stall: best.id };
+      return { type: "queue", stall: best.id, what };
     }
     return null;
   }
@@ -979,6 +986,8 @@ export class MarketSimulation extends Simulation {
         continue;
       }
       if (!v.task) {
+        // had enough of the queues: the rest of the plan is left, and the visitor goes home
+        if (v.mood < HAD_ENOUGH && v.plan.length) this._hadEnough(v);
         v.task = this._nextTask(v, venue);
         if (!v.task) v.task = this._leaveTask(v, venue);
         if (!v.task) {
@@ -990,6 +999,18 @@ export class MarketSimulation extends Simulation {
     }
     const { neighbours, push } = crowdForces(crowd);
     crowd.forEach(({ v, venue }, i) => this._stepOnSquare(v, venue, dt, push[i], neighbours[i]));
+  }
+
+  /**
+   * A visitor in a bad mood ({@link HAD_ENOUGH}) gives up what they still wanted (`v.left`), and is
+   * counted (`today.early`): between two things to do, in a queue (which they leave), or when every
+   * queue for the next thing is full.
+   * @param {object} v
+   * @param {string} [what] what they were queuing for, or found every queue full for: left too
+   */
+  _hadEnough(v, what) {
+    v.left = [...(what ? [what] : []), ...v.plan.splice(0)];
+    this.today.early++;
   }
 
   _leaveTask(v, venue) {
@@ -1027,6 +1048,13 @@ export class MarketSimulation extends Simulation {
     }
     if (t.type === "queue" && v.queuedAt != null && this.world.time - v.queuedAt > 60) v.mood = Math.max(0, v.mood - QUEUE_ANNOY * dt);
     else v.mood = Math.min(0.95, v.mood + 0.0005 * dt);
+    // had enough while queuing (not the one at the counter): out of the queue, which is shorter for it
+    if (t.type === "queue" && v.mood < HAD_ENOUGH && this._stall(t.stall).queue[0] !== v) {
+      this._leaveQueues(v);
+      this._hadEnough(v, t.what);
+      v.task = null;
+      return;
+    }
     const goal = this._goal(v, venue);
     if (!goal) {
       this._leaveQueues(v);
@@ -1181,6 +1209,7 @@ export class MarketSimulation extends Simulation {
     if (v.plan.length) rows.push(["Still wants", v.plan.map((x) => ACTIVITY[x]).join(" · ")]);
     rows.push(...profileRows(v.profile, v.speed));
     if (v.mood < 0.8) rows.push(["Mood", `${Math.round(v.mood * 100)} %: the queues were long`]);
+    if (v.left?.length) rows.push(["Had enough", `left without ${v.left.map((x) => ACTIVITY[x]).join(" · ")}`]);
     return {
       title: v.name,
       subtitle: `Market visitor${v.profile.age === "child" ? " · child" : ""}`,
@@ -1212,6 +1241,8 @@ export class MarketSimulation extends Simulation {
       const sold = Object.entries(this.today.sold).sort((a, b) => b[1] - a[1]).slice(0, 5);
       if (sold.length) card.sections = [...(card.sections || []), { title: "Sold today", lines: sold.map(([id, n]) => `${n} × ${MARKET_GOODS[id]?.name ?? id}`) }];
       card.rows.push(["Takings today", `${Math.round(this.today.takings)} €`]);
+      // (who left with things still to do, the queues too long for their mood: `_hadEnough`)
+      if (this.today.early) card.rows.push(["Had enough today", `${this.today.early} ${this.today.early === 1 ? "person" : "people"}`]);
     }
   }
 
@@ -1246,7 +1277,7 @@ export class MarketSimulation extends Simulation {
         else if (v.task?.type === "stay") out.staying++;
       }
     }
-    return { ...out, open: this.isOpen(), sold: { ...this.today.sold }, takings: this.today.takings, came: { ...this.today.came }, left: { ...this.today.left }, rides: this.today.rides };
+    return { ...out, open: this.isOpen(), sold: { ...this.today.sold }, takings: this.today.takings, came: { ...this.today.came }, left: { ...this.today.left }, rides: this.today.rides, early: this.today.early };
   }
 }
 

@@ -61,8 +61,8 @@ export {
   singleTrack, reversals, waitFor, squeezing, entering, roomAfter, blockerAfter, movesConflict, followSpeed, speedAlong, GRIDLOCK_S, JUNCTION_WAIT_S, FOLLOW_TAU_S,
 } from "./core/transit.js";
 export {
-  MODES, MODE_KEYS, MODE_TABLE, DEFAULT_TASTE, EXPOSURE, LEARNING, DAY_KINDS, CAR_SHARE_MIN, Experience, TripMemory, carShare, chooseMode, choiceShares, experienceProblems,
-  exposure, modeProblems, modeSettings, perceived, personFactors, typicalParts, typicalShares,
+  MODES, MODE_KEYS, MODE_TABLE, DEFAULT_TASTE, EXPOSURE, LEARNING, DAY_KINDS, CAR_SHARE_MIN, CALM, Experience, TripMemory, carShare, chooseMode, choiceShares, experienceProblems,
+  exposure, modeProblems, modeSettings, moodCost, perceived, personFactors, typicalParts, typicalShares,
 } from "./core/modes.js";
 export { Walking, WALKING, NEAR_MISS_BRAKE, peopleAhead } from "./core/walking.js";
 export { ParkingSpaces, PARKED_CAR } from "./core/parking.js";

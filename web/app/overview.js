@@ -95,6 +95,13 @@ export class Overview {
         const now = (m) => w.experience.ratio(m, c.minutes, c.weekend());
         out.push({ id: "learned", label: "What the town has learned", value: `Car ${now("car").toFixed(1)}×`, note: `how long a drive takes now against empty streets · bus and tram ${now("transit").toFixed(1)}× their timetable${jams != null ? ` · ${jams} % of the drives were a jam` : ""} · ${Math.round(w.experience.days)} days` });
       }
+      // what a trip by each mode does to the mood (its worst moment and its end): a mode that costs mood is chosen less
+      const felt = MODE_KEYS.filter((m) => split.modes[m] > 0);
+      if (felt.length) {
+        const pct = (m) => `${MODES[m].label} ${Math.round(split.mood[m] * 100) < 0 ? "−" : ""}${Math.abs(Math.round(split.mood[m] * 100))} %`;
+        const worst = felt.reduce((b, m) => (split.mood[m] < split.mood[b] ? m : b));
+        out.push({ id: "mode-mood", label: "What the trips do to the mood", value: pct(worst), note: [...felt.filter((m) => m !== worst).map(pct), town.taste?.everybody.mood > 0 ? "a mode that costs mood is chosen less" : "only shown: the mood does not count in the choice"].join(" · ") });
+      }
       const all = this._tripStats(town)[0];
       out.push({ id: "trips", label: "Door to door", value: all ? `${Math.round(all.minutes)} min` : "–", note: all ? `mean of ${all.trips} trips` : "No trip finished yet",
         action: all ? h("button", { class: "btn small", type: "button", id: "townTripsCsv", onclick: () => download("town-trips.csv", town.tripsCSV(), "text/csv") }, "Download the trips (CSV)") : null });

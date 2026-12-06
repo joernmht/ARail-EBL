@@ -243,6 +243,16 @@ empty streets and with a timetable that holds, and **learn** what it really take
   they expected, and whether they went **badly**: a jam (the drive took twice its plan), left behind
   at the stop or given up waiting, soaked on foot or on the bike. A bad trip costs mood, and a mode
   that keeps going badly counts as dearer; the mode taken last time counts as cheaper (habit).
+- A person also remembers **what the trip did to their mood**. Each person has one mood, on foot,
+  at the stop and on the bike: a long wait, a crowded platform or a cancelled line cost it at the
+  stop, a narrow shared path on the bike, a bike too close on the sidewalk. A trip is remembered by
+  its worst moment and by how it ended, not by its mean (the peak-end rule: Kahneman et al. 1993),
+  against the mood it began in; that it went badly is not counted a second time here. A mode that
+  costs the whole mood on a way (from calm to furious) counts 20 minutes dearer the next time
+  (`modes.everybody.mood`), one that costs half of it 10. No trip counts as better than it began: a
+  mood better than calm (85 %) counts as calm, so the relief when the bus comes at last makes no
+  good trip of a long wait, and a mood that comes back with time, on foot or on the bike, is no
+  merit of the mode. Between trips the mood comes back to calm.
 - The **town** remembers the same for everybody, by mode and hour of the day, on working days and at
   weekends (`world.experience`): what one hears from the others. An hour's trips move what is
   expected of that hour by a third, so one bad morning does not turn the town round. A person plans
@@ -251,7 +261,9 @@ empty streets and with a timetable that holds, and **learn** what it really take
 
 So people who stand in a jam every morning come to expect it, are unhappy with the car, and some
 take the tram or the bike instead, until the streets carry those who are left: the shares settle at
-what the town's streets, stops and parking can take. It is a simple form of reinforcement learning
+what the town's streets, stops and parking can take. The mood closes a loop of its own: a mode that
+annoys is chosen less, so fewer wait or ride with it, and it annoys less (the travel mode choice
+cycle: De Vos, Singleton and Gärling 2022; Abou-Zeid et al. 2012). It is a simple form of reinforcement learning
 (a softmax over learned expected costs), the day-to-day learning of traffic assignment (Horowitz
 1984; MATSim). The cars from beyond the layout learn the same way, as one crowd (see
 [Road traffic](streets-and-buses.md#road-traffic)), and the buses and trams run as often as the
@@ -262,11 +274,16 @@ how many times as long its ways count in the choice, as if the town were of real
 3, so a way of 300 m is weighed like one of 900 m); the walk to a stop and the waiting there count as
 they are. It changes the choice, not how long anything takes.
 
-**The Overview → Measured** shows the *Modal split* (the shares of all trips, and of the longer ways)
-and *What the town has learned* (how long a drive takes now against empty streets, bus and tram
-against their timetable, the share of drives that were a jam). A person's card shows what was weighed
-for the way they are on, and what they have learned on their ways. `town.modalSplit({purpose, from,
-to, long})` gives the shares to scripts, and the trips' CSV names the mode of each trip.
+**The Overview → Measured** shows the *Modal split* (the shares of all trips, and of the longer ways),
+*What the town has learned* (how long a drive takes now against empty streets, bus and tram
+against their timetable, the share of drives that were a jam) and *What the trips do to the mood* (the
+mode that costs the most of it, and the others, in per cent of the way from calm to furious; with
+`mood` 0 it says that the mood is only shown). A person's card shows what was weighed for the way
+they are on, and what they have learned on their ways, each with "it costs mood" where that counts a
+minute or more. `town.modalSplit({purpose, from, to, long})` gives the
+shares to scripts (and `mood`: what the trips of each mode did to the mood in the mean), and the
+trips' CSV names the mode of each trip and what it did to the mood (in hundredths: −100 is the
+whole way from calm to furious).
 
 #### Working it out ahead
 
@@ -298,7 +315,8 @@ everybody by purpose or by mood. The **Overview → Measured → Town** counts t
 how many are on their way, on the bus, by bike and by car; `town.townStats()` also counts who is at home, at
 work, at school, shopping, at stops and away, the captive adults (no licence or no car), and how
 often one of them gave up waiting at a stop or found it closed (a cancelled bus strands them: they have
-no car to take instead).
+no car to take instead). Who waits for a bus or tram gives up after 20 clock minutes (longer for a
+line that runs seldom), and at once when their mood is gone (below 10 %); for a train people wait.
 
 ### Trips from door to door
 
@@ -320,7 +338,7 @@ every trip.
 | `max_people` | 300 | upper limit (phones); scales residents and visitors alike. Bf Neustadt sets 3000, so that its 25 per 100 of 9,300 residents are all shown (with 300, one in forty was) |
 | `walk_max_m` | 150 | ways up to this length (prototype metres) are walked; longer ones are chosen for |
 | `stretch` | 1 | how many times as long the ways count when people choose their mode: a layout's town is smaller than a real one (Bf Neustadt: 3) |
-| `modes` | | the tastes: a table like the people's, a row for `everybody` (`sharpness` 0.07 per min, `wait` 2, `eur_min` 0.2, `habit` 7 min, `learn` 0.3, `hearsay` 2 trips, `anger` 14 min, `jam` 2, `quit` 2.2) and one per mode: `walk` (`constant` −30 min, `minute` 1.6), `bike` (0, 1.3, `own` 0.8), `transit` (10, 1, `fare_eur` 0.6), `car` (−7, 1, `eur_km` 0.2), each with a `spread` of the people's own likings. A layout sets only the cells it changes: `"modes": {"car": {"constant": 0}}` |
+| `modes` | | the tastes: a table like the people's, a row for `everybody` (`sharpness` 0.07 per min, `wait` 2, `eur_min` 0.2, `habit` 7 min, `learn` 0.3, `hearsay` 2 trips, `anger` 14 min, `mood` 20 min (0: the mood is only shown, not weighed), `jam` 2, `quit` 2.2) and one per mode: `walk` (`constant` −30 min, `minute` 1.6), `bike` (0, 1.3, `own` 0.8), `transit` (10, 1, `fare_eur` 0.6), `car` (−7, 1, `eur_km` 0.2), each with a `spread` of the people's own likings. A layout sets only the cells it changes: `"modes": {"car": {"constant": 0}}` |
 | `together` | true | households that share their cars; children taken to school, partners and schoolmates going together |
 | `bus_share` | 0.5 | 0: nobody takes the bus or the tram; 1: everybody does where a line fits; in between people choose (before the choice of the modes it was the share of long ways by bus) |
 | `car_share` | 0.5 | 0: nobody drives in the town; 1: everybody who can; in between people choose |
@@ -394,6 +412,11 @@ At the stops this means:
   consist also counts heads against its places (its card: *On board*, *Left behind*). A person gets on if its space fits; else squeezed, down to its least, which costs mood (0.05
   per squeezed space and minute of the ride); else it is **left behind** (`passenger.denied`: full, no
   wheelchair place, or no level boarding without help) and waits for the next one, its mood down.
+- **Giving up**: of the other passengers whose mood is gone (below 10 %), 2 in 100 leave each simulated
+  second, so within about 10 clock minutes: a platform under a cancellation empties by itself, the
+  crowd thins and the rest are annoyed more slowly. The card of a stop counts them (*Gave up
+  waiting*, with the people of the town and of the market who gave up). Those decide for themselves
+  (see [Colours](#colours)); their mood at the stop is their own and goes home with them.
 - **Heights**: a platform is 0.76 m above the rails unless set (`height_m`: 0.38, 0.55, 0.76, 0.96;
   EBO § 13), a bus stop's or terminal's kerb 0.18 m (`kerb_m`, a raised bus kerb); a tram stop by its
   kind. The trains' floor at the doors is 0.76 m, a low-floor bus 0.32 m, a tram 0.30 m: a train at a

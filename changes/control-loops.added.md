@@ -4,5 +4,5 @@
   - The diagram zooms and pans, and every loop is a group that opens and closes. A block shows its equation, its condition, its probability and its line of code.
   - The page is not linked and not indexed. `tests/js/loops.test.js` fails while it is not what the code gives.
 - **Every mechanism in a loop** (`tests/js/loops.test.js`, the audit of `tools/regelkreis`):
-  - Every state must be in a closed loop or feed one. The moods of the simulations are only shown, not fed back, and are acknowledged as open with that reason.
+  - Every state must be in a closed loop or feed one. A state that is only shown, not fed back (the mood of the scripted maintenance story), is acknowledged as open with that reason.
   - A property that new code updates like a state (a first-order lag, a sum held within limits) fails the test until `tools/loops.config.json` names it, as a state or ignored with its reason.
