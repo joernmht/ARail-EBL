@@ -1,5 +1,6 @@
 /**
- * The framework's texts in German: cars, bikes and e-scooters (sims/traffic.js, sims/cycling.js).
+ * The framework's texts in German: cars, bikes and e-scooters (sims/traffic.js, sims/car.js, sims/cycling.js),
+ * and the maintenance van in the traffic (infra/van.js).
  * Part of web/arail/i18n/de.js; English text → German.
  * @module arail/i18n/de/traffic
  */
@@ -31,6 +32,19 @@ export const TEXTS = {
   "Overtaking a bike": "Überholt ein Fahrrad",
   "Behind a bike": "Hinter einem Fahrrad",
   "Cars come in where streets end at the edge of the layout, drive through the town or to a building, park and leave again.": "Autos kommen dort herein, wo Straßen am Rand der Anlage enden, fahren durch die Stadt oder zu einem Gebäude, parken und fahren wieder weg.",
+  // a vehicle of another simulation in the traffic: the maintenance van (sims/car.js, infra/van.js)
+  "on duty": "im Dienst",
+  "Maintenance van": "Instandhaltungsfahrzeug",
+  "Maintenance staff": "Instandhaltungspersonal",
+  "Job": "Auftrag",
+  "Waiting at a red light": "Wartet an einer roten Ampel",
+  "At a stop sign": "An einem Stoppschild",
+  "Giving way": "Gewährt Vorfahrt",
+  "Waiting for room behind the junction": "Wartet, bis hinter der Kreuzung Platz ist",
+  "Waiting at a zebra crossing": "Wartet am Zebrastreifen",
+  "Waiting at the level crossing": "Wartet am Bahnübergang",
+  "Waiting for people on the street": "Wartet auf Menschen auf der Fahrbahn",
+  "A maintenance van drives through the traffic like every car: it keeps its lane and its distance, and waits at lights, junctions and level crossings.": "Ein Instandhaltungsfahrzeug fährt im Verkehr wie jedes Auto: Es hält seine Spur und seinen Abstand und wartet an Ampeln, Kreuzungen und Bahnübergängen.",
   "Bikes and e-scooters": "Fahrräder und E-Scooter",
   "Riders on bikes and e-scooters: on bike lanes and paths where there are some, else on the road; on the sidewalk only where a sign allows it (or when they break the rules). Bikes in a narrow lane hold up the cars; riders and people on foot get in each other's way on shared paths. Bikes are locked to street lamps and bike stands.": "Fahrer auf Fahrrädern und E-Scootern: auf Radfahrstreifen und Radwegen, wo es welche gibt, sonst auf der Fahrbahn; auf dem Gehweg nur, wo ein Zeichen es erlaubt (oder wenn sie die Regeln brechen). Fahrräder auf einem schmalen Fahrstreifen halten die Autos auf; Radfahrer und Fußgänger kommen sich auf gemeinsamen Wegen in die Quere. Fahrräder werden an Straßenlaternen und Fahrradbügeln angeschlossen.",
   "Riders": "Fahrer",

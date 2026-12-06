@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  NORMS, ROAD_KINDS, approachPrio, createWorld, crossSection, lightAt, mustYield, parseArrows, profileOf, registry, roadKind, roomAfter, sharedConflict,
+  Car, NORMS, ROAD_KINDS, approachPrio, createWorld, crossSection, lightAt, mustYield, parseArrows, profileOf, registry, roadKind, roomAfter, sharedConflict,
   squeezing, waitFor, widthChoices, GRIDLOCK_S,
 } from "../../web/arail/index.js";
 import { paramShape } from "../../web/app/ui.js";
@@ -448,4 +448,62 @@ test("junctions: who goes first, keeping the junction clear, and squeezing past 
   const c = { v: 0 }, d = { v: 0 };
   for (let k = 0; k < 200; k++) waitFor(c, { vehicle: d }, 0.1);
   assert.equal(squeezing(c), false, "waiting behind one that does not wait for it is no gridlock");
+});
+
+test("a vehicle of another simulation in the traffic: a subclass of Car sent on a trip of its own drives by the rules of the cars", () => {
+  const w = createWorld({
+    objects: [
+      { id: "main", type: "road", name: "Main", points: [[0, 0], [4000, 0]] },
+      { id: "cross", type: "road", name: "Cross", points: [[2000, -1500], [2000, 1500]] },
+      { id: "light", type: "traffic-light", position: [2000, 0], cycle_s: 60, split: 50, main: "main" },
+    ],
+    simulations: [{ type: "traffic", cars_per_km: 0 }], clock: { start: "10:00", profiles: false },
+  }, { seed: 4 });
+  const traffic = w.simulations[0], m = 1000 / w.scale;
+  w.step(0.1);
+  assert.equal(traffic.cars.length, 0, "no cars of its own");
+  class Lorry extends Car {
+    static label = "Lorry";
+    static length_m = 9;
+    static width_m = 2.5;
+    card() {
+      return { title: "Lorry", rows: [["Load", this.load]] };
+    }
+  }
+  const crew = [{ name: "A. Zeisig" }, { name: "B. Pirol" }], arrived = [];
+  // along the street across, which has red for its first half minute
+  const lorry = traffic.send({ type: Lorry, people: crew, from: [2000, -1500], to: [2000, 1500], fields: { load: "ballast" }, onArrive: (at) => arrived.push(at) });
+  assert.ok(lorry instanceof Lorry && lorry instanceof Car);
+  assert.ok(lorry.driver === crew[0] && lorry.passengers[0] === crew[1] && lorry.load === "ballast" && lorry.length_m === 9);
+  assert.ok(traffic.cars.includes(lorry));
+  // (compared with ===: a failed comparison of a car would print the whole world it knows)
+  assert.ok(traffic.send({ type: Lorry, people: crew, from: [2000, -1500], to: [2000, 1500] }) === null, "no room to pull out behind it yet");
+  assert.ok(traffic.send({ people: crew, from: [0, 0], to: [10, 10] }) === null, "no way: the same place");
+  assert.ok(traffic.send({ people: [], from: [0, 0], to: [4000, 0] }) === null, "nobody to drive it");
+  // it stands at the red light, and the car sent after it keeps its distance to its rear
+  let stood = 0, behind = Infinity, second = null;
+  for (let i = 0; i < 1500 && !arrived.length; i++) {
+    w.step(0.05);
+    second ??= traffic.send({ people: [{ name: "C. Fink" }], from: [2000, -1500], to: [2000, 1500] });
+    if (lorry.hold === "light") stood++;
+    if (second && traffic.cars.includes(second) && traffic.cars.includes(lorry)) behind = Math.min(behind, (lorry.s - lorry.length_m * m - second.s) / m);
+  }
+  assert.equal(arrived.length, 1, "it arrives");
+  assert.ok(stood > 100, `it stood at the red light (${stood} steps)`);
+  assert.ok(second instanceof Car && !(second instanceof Lorry));
+  assert.ok(behind > 1, `the car behind keeps its distance to the lorry's rear (${behind} m)`);
+  assert.ok(!traffic.cars.includes(lorry) && lorry.s >= lorry.path.length - m);
+  assert.ok(arrived[0].parked === null);
+  // what one points at and its card are the vehicle's own
+  const pick = traffic.pickables({ m: (x) => x * m });
+  assert.deepEqual(pick.map((x) => x.label), ["Car"]);
+  assert.ok(pick[0].ref === second);
+  assert.equal(traffic.card({ ref: second }).title, "Car");
+  assert.deepEqual(lorry.card(traffic), { title: "Lorry", rows: [["Load", "ballast"]] });
+  // called off on its way: off the street, and nobody is told
+  assert.equal(traffic.withdraw(second), true);
+  assert.equal(traffic.cars.length, 0);
+  assert.equal(traffic.withdraw(second), false);
+  for (let i = 0; i < 20; i++) w.step(0.05);
+  assert.equal(arrived.length, 1);
 });
