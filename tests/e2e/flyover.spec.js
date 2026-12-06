@@ -391,13 +391,10 @@ test("the real table drawn instead of photographed: Settings → View → Photo 
     const u = Math.round((H[0] * px + H[1] * py + H[2]) / w), v = Math.round((H[3] * px + H[4] * py + H[5]) / w);
     return [...a.ctx.getImageData(u, v, 1, 1).data].slice(0, 3);
   }, [x, y]);
-  // (how far a colour is from the one meant, on its worst channel: a few units are the browser's smoothing, not another colour)
-  const off = async (want) => Math.max(...(await sample(163, 337)).map((v, i) => Math.abs(v - want[i])));
-  const TURQUOISE = [104, 172, 149]; // TABLE_SURFACES.turquoise.top, #68ac95
   await expect.poll(() => sample(163, 337)).toEqual([255, 0, 0]); // the photo
   await page.locator("#optFlyPhoto").uncheck();
   expect(await page.evaluate(() => window.__arail.display.flyPhoto)).toBe(false);
-  await expect.poll(() => off(TURQUOISE), { message: "the table's top in its colour" }).toBeLessThanOrEqual(4);
+  await expect.poll(() => sample(163, 337)).toEqual([104, 172, 149]); // the table's top in its colour (#68ac95)
   expect(await page.evaluate(() => window.__arail.lastView.tops.size)).toBe(1);
   // and back
   await page.locator("#optFlyPhoto").check();
@@ -407,7 +404,7 @@ test("the real table drawn instead of photographed: Settings → View → Photo 
     const a = window.__arail;
     a.world.layout.view = { ...a.world.layout.view, ortho: { image: "no-such-photo.png", bounds_mm: [-200, -400, 1600, 600] } };
   });
-  await expect.poll(() => off(TURQUOISE), { message: "the drawn table stands in" }).toBeLessThanOrEqual(4);
+  await expect.poll(() => sample(163, 337)).toEqual([104, 172, 149]);
   // at night the drawn table is darker
   await page.locator("#optFlyPhoto").uncheck();
   await page.evaluate(() => window.__arail.world.setTime("23:30"));
