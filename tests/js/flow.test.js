@@ -280,42 +280,54 @@ test("the cars from beyond the layout learn: an hour known for its jams sees few
 
 test("Bf Neustadt: the traffic keeps moving through a morning, nobody waits for ever", () => {
   const layout = readJSON("web/layouts/ebl-neustadt.json");
-  const world = createWorld(layout);
-  world.speed = 2;
-  world.setTime("06:30");
-  const traffic = world.simulations.find((s) => s.constructor.type === "traffic"), cycling = world.simulations.find((s) => s.constructor.type === "cycling");
-  const since = new Map();
-  let longest = 0, v = 0, n = 0, standing = 0, allSince = null, allStanding = 0, samples = 0;
-  while (world.clock.minutes < 9 * 60 + 30) {
-    world.step(0.1);
-    const all = [...traffic.cars, ...cycling.riders, ...world.transit.buses];
-    for (const x of all) {
-      // (not a bus or tram at its stop, where it stands for its people or its departure)
-      if ((x.v ?? 0) > 0.3 || x.phase === "dwelling") since.delete(x);
-      else if (!since.has(x)) since.set(x, world.time);
-      else longest = Math.max(longest, world.time - since.get(x));
-    }
-    if (world.clock.minutes >= 7 * 60) {
-      samples++;
-      let stand = 0;
-      for (const car of traffic.cars) {
-        n++;
-        v += car.v;
-        if (car.v < 0.5) stand++;
+  /** A morning from 06:30 to 09:30 with one draw: how long a vehicle stood at most, all cars at once, and the cars' speed and share at a stand from 07:00. */
+  const morning = (seed) => {
+    const world = createWorld(layout, { seed });
+    world.speed = 2;
+    world.setTime("06:30");
+    const traffic = world.simulations.find((s) => s.constructor.type === "traffic"), cycling = world.simulations.find((s) => s.constructor.type === "cycling");
+    const since = new Map();
+    let longest = 0, v = 0, n = 0, standing = 0, allSince = null, allStanding = 0;
+    while (world.clock.minutes < 9 * 60 + 30) {
+      world.step(0.1);
+      const all = [...traffic.cars, ...cycling.riders, ...world.transit.buses];
+      for (const x of all) {
+        // (not a bus or tram at its stop, where it stands for its people or its departure)
+        if ((x.v ?? 0) > 0.3 || x.phase === "dwelling") since.delete(x);
+        else if (!since.has(x)) since.set(x, world.time);
+        else longest = Math.max(longest, world.time - since.get(x));
       }
-      standing += stand;
-      // (all cars at a stand for a moment happens, at the lights and the level crossing; for a minute it is a gridlock)
-      if (traffic.cars.length >= 10 && stand === traffic.cars.length) allStanding = Math.max(allStanding, world.time - (allSince ??= world.time));
-      else allSince = null;
+      if (world.clock.minutes >= 7 * 60) {
+        let stand = 0;
+        for (const car of traffic.cars) {
+          n++;
+          v += car.v;
+          if (car.v < 0.5) stand++;
+        }
+        standing += stand;
+        // (all cars at a stand for a moment happens, at the lights and the level crossing; for a minute it is a gridlock)
+        if (traffic.cars.length >= 10 && stand === traffic.cars.length) allStanding = Math.max(allStanding, world.time - (allSince ??= world.time));
+        else allSince = null;
+      }
     }
-  }
-  // (a queue of the rush hour may stand for some minutes before the level crossing and the lights; a vehicle
-  // that never moves again would stand from where it stopped to the end of these 900 s)
-  assert.ok(longest < 600, `no vehicle stands for good (the longest ${Math.round(longest)} s)`);
-  assert.ok(allStanding < 60, `never all cars at a stand for a minute (the longest ${Math.round(allStanding)} s)`);
-  // (how fast, and how many stand, depends on the draw: with three seeds each, the layout as it was on 2 December 2026
-  // and the one with Waldhof south's tracks gave 6.2 to 9.7 km/h and 58 to 70 % standing, whichever layout; any
-  // change of the layout's objects shifts the draw. The limits hold a gridlock off, not one draw)
-  assert.ok((v / n) * 3.6 > 5.5, `cars at ${((v / n) * 3.6).toFixed(1)} km/h on average through the rush hour`);
-  assert.ok(standing / n < 0.75, `${Math.round((100 * standing) / n)} % of the cars stand`);
+    return { longest, allStanding, kmh: (v / n) * 3.6, standing: standing / n };
+  };
+  const SEEDS = [1, 2, 3], runs = SEEDS.map(morning);
+  runs.forEach((r, k) => {
+    const seed = SEEDS[k];
+    // (a queue of the rush hour may stand for some minutes before the level crossing and the lights; a vehicle
+    // that never moves again would stand from where it stopped to the end of these 900 s)
+    assert.ok(r.longest < 600, `seed ${seed}: no vehicle stands for good (the longest ${Math.round(r.longest)} s)`);
+    assert.ok(r.allStanding < 60, `seed ${seed}: never all cars at a stand for a minute (the longest ${Math.round(r.allStanding)} s)`);
+    // (one draw: these hold a gridlock off, nothing finer. Any change of the layout's objects shifts the draw.)
+    assert.ok(r.kmh > 5.5, `seed ${seed}: cars at ${r.kmh.toFixed(1)} km/h on average through the rush hour`);
+    assert.ok(r.standing < 0.75, `seed ${seed}: ${Math.round(100 * r.standing)} % of the cars stand`);
+  });
+  // The flow itself is judged on the three draws together, which shift far less than one: on 5 December 2026 they
+  // gave 6.4, 6.6 and 7.3 km/h (6.8 on average) with 70, 67 and 67 % of the cars at a stand (68 %). The limits leave
+  // room for a change of the layout's objects to shift the draws (single draws went from 6.2 to 9.7 km/h and 58 to
+  // 70 % before): a junction that backs up so that all three mornings crawl fails here, one slow draw does not.
+  const mean = (f) => runs.reduce((s, r) => s + f(r), 0) / runs.length;
+  assert.ok(mean((r) => r.kmh) > 6.0, `cars at ${mean((r) => r.kmh).toFixed(2)} km/h on average over three mornings (${runs.map((r) => r.kmh.toFixed(1)).join(", ")})`);
+  assert.ok(mean((r) => r.standing) < 0.72, `${(100 * mean((r) => r.standing)).toFixed(1)} % of the cars stand over three mornings (${runs.map((r) => Math.round(100 * r.standing)).join(", ")})`);
 });

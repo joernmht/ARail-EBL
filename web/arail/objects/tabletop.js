@@ -133,7 +133,10 @@ function edgesOf(edges, cell, cols, rows) {
       s += len;
     }
   }
-  return { segs, bins, block, rims };
+  // (which cells have an edge of a deck in them, to ask without a look into the map)
+  const cut = new Uint8Array(Math.max(0, cols * rows));
+  for (const k of block.keys()) if (k >= 0 && k < cut.length) cut[k] = 1;
+  return { segs, bins, block, cut, rims };
 }
 
 /**
@@ -374,6 +377,12 @@ export class Tabletop extends LayoutObject {
     return Number(this.spec.level_mm) || 0;
   }
 
+  /** Change its parameters; a relief handed in is read anew ({@link relief}), also the same object changed in place. */
+  set(patch) {
+    if (patch && "relief" in patch) this._reliefSet = (this._reliefSet ?? 0) + 1;
+    super.set(patch);
+  }
+
   /**
    * Its relief, or null: `spec.relief` = {cell_mm, cols, rows, unit_mm, heights} with `heights` the
    * height of the top (in `unit_mm`, above the track level) at the grid points, row by row from the
@@ -383,8 +392,11 @@ export class Tabletop extends LayoutObject {
    * @returns {{cell: number, cols: number, rows: number, h: Float32Array, fill: Float32Array, under: Float32Array | null, min: number, max: number, segs: object[], bins: Map<number, number[]>, block: Map<number, number[]>, rims: number[][] | null} | null}
    */
   relief() {
-    const r = this.spec.relief;
-    if (this._relief && this._relief.of === r) return this._relief.grid;
+    // (kept until its relief is set again: heights or edges changed in place and handed to `set` are read anew,
+    // not only a relief that is another object. Reading it anew takes some ms for a table of the lab's size, so
+    // a change of anything else, its name or surface, keeps it)
+    const r = this.spec.relief, kept = this._relief;
+    if (kept && kept.of === r && kept.version === (this._reliefSet ?? 0)) return kept.grid;
     let grid = null;
     const cols = Math.floor(+r?.cols), rows = Math.floor(+r?.rows), cell = +r?.cell_mm;
     if (r && cols >= 2 && rows >= 2 && cell > 0 && Array.isArray(r.heights) && r.heights.length >= cols * rows) {
@@ -400,7 +412,7 @@ export class Tabletop extends LayoutObject {
       }
       if (min <= max) grid = { cell, cols, rows, h, min, max, fill: filled(h, cols, rows), under: underOf(r.under, cols, rows, unit), ...edgesOf(r.edges, cell, cols, rows) };
     }
-    this._relief = { of: r, grid };
+    this._relief = { of: r, version: this._reliefSet ?? 0, grid };
     return grid;
   }
 
@@ -435,12 +447,16 @@ export class Tabletop extends LayoutObject {
   _gridAt(r, h, x, y, edges = true) {
     const g = this.geometry;
     if (!g) return NaN;
-    const dx = x - g.center[0], dy = y - g.center[1], c = Math.cos(g.angle), s = Math.sin(g.angle);
+    // (asked for every point that is lifted, in every frame: the module's turn is worked out once for a geometry,
+    // and only a cell an edge runs through looks its edges up)
+    let f = r.frame;
+    if (!f || f.of !== g) f = r.frame = { of: g, c: Math.cos(g.angle), s: Math.sin(g.angle) };
+    const dx = x - g.center[0], dy = y - g.center[1], c = f.c, s = f.s;
     const pu = dx * c + dy * s + g.width / 2, pv = dy * c - dx * s + g.depth / 2, u = pu / r.cell, v = pv / r.cell;
     if (!(u >= 0 && v >= 0 && u <= r.cols - 1 && v <= r.rows - 1)) return NaN;
     const i = Math.min(r.cols - 2, Math.floor(u)), j = Math.min(r.rows - 2, Math.floor(v)), fu = u - i, fv = v - j, k = j * r.cols + i;
     const w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
-    const list = edges ? r.block?.get(k) : null;
+    const list = edges && r.cut[k] ? r.block.get(k) : null;
     if (!list) {
       // (a grid point with no weight is not asked: the last point before a hole is still table)
       let z = 0;
@@ -715,6 +731,31 @@ export class Tabletop extends LayoutObject {
     return this.physical;
   }
 
+  /**
+   * The height the module's side from a to b reaches down to: the highest module beside or under it
+   * that is lower there (the side stands on that), else the plate's thickness below the track level
+   * or its top, whichever is lower. What counts is each module's height at that spot, not its highest
+   * point: a relief or a slope can be far below a flat module lying on it there.
+   * @param {number[]} a
+   * @param {number[]} b
+   * @returns {number} mm above the track level
+   */
+  sideBase(a, b) {
+    const el = this.world.elevation.sync(), out = this.mm(0.1);
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const here = this.levelAt(mx, my);
+    let z = -Infinity;
+    for (const side of [1, -1]) {
+      const x = mx + (side * dy * out) / l, y = my - (side * dx * out) / l;
+      for (const m of el.modules) {
+        if (m.obj === this || !pointInPolygon([x, y], m.fp)) continue;
+        const h = m.z ? m.z(x, y) : m.level;
+        if (h < here - 1e-6) z = Math.max(z, h);
+      }
+    }
+    return z > -Infinity ? z : Math.min(here, 0) - TABLE_THICKNESS_MM;
+  }
+
   draw(view) {
     if (this.physical && !view.virtual) return; // the real table is in the camera image
     if (this.relief()) return this._drawRelief(view);
@@ -722,24 +763,7 @@ export class Tabletop extends LayoutObject {
     const top = Math.max(l0, l1), level = l0 === l1 ? l0 : (x, y) => this.levelAt(x, y);
     // the levels of the modules from the lowest (the highest point of each): the order this one is drawn in
     const levels = [...new Set(el.modules.map((m) => m.level))].sort((a, b) => a - b);
-    // each edge reaches down to a lower module beside or under it (it stands on that), else the
-    // plate's thickness below the track level or its top, whichever is lower
-    const out = this.mm(0.1);
-    const base = (a, b) => {
-      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
-      const here = this.levelAt(mx, my);
-      let z = -Infinity;
-      for (const side of [1, -1]) {
-        const x = mx + (side * dy * out) / l, y = my - (side * dx * out) / l;
-        for (const m of el.modules) {
-          const h = m.z ? m.z(x, y) : m.level;
-          if (m.obj === this || !(h < here - 1e-6) || !pointInPolygon([x, y], m.fp)) continue;
-          z = Math.max(z, h);
-          break;
-        }
-      }
-      return z > -Infinity ? z : Math.min(here, 0) - TABLE_THICKNESS_MM;
-    };
+    const base = (a, b) => this.sideBase(a, b);
     // (the sides of a sloping module in pieces: each reaches down to what lies beside it there)
     const footprint = l0 === l1 ? g.footprint : g.footprint.flatMap((a, i) => {
       const b = g.footprint[(i + 1) % g.footprint.length];

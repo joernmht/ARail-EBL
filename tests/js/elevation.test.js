@@ -194,9 +194,16 @@ test("an underpass below a raised table module: the street stays below the track
   assert.ok(Math.max(...p.z) <= 90 - c.need + 1e-6, `never on the embankment (its highest point ${Math.max(...p.z).toFixed(1)} mm)`);
   assert.ok(Math.abs(p.z[0]) < 1e-6 && Math.abs(p.z.at(-1)) < 1e-6, "at the track level at both ends");
   assert.deepEqual(w.problemsOf(w.getObject("r")), []);
-  // without the underpass the street runs onto the embankment and into the track
-  const into = world([TABLE, module("bank", 2460, 2540, 90), TRACK, road]);
-  assert.ok(Math.max(...into.elevation.sync().profile("r").z) > 80);
+  // without the underpass the street runs onto the embankment and into the track: only a crossing that asks for
+  // it lets a street lie below the ground. Nowhere does this one sink under the module it crosses.
+  for (const objects of [[TRACK, road], [road]]) {
+    const into = world([TABLE, module("bank", 2460, 2540, 90), ...objects]);
+    const e = into.elevation.sync(), q = e.profile("r");
+    assert.ok(Math.max(...q.z) > 80);
+    assert.equal(Math.round(e.heightOn("r", 2000)), 90, "on the embankment where it crosses it (2000 mm along the street)");
+    for (let k = 0; k < q.s.length; k++) assert.ok(q.z[k] >= e.ground(500 + q.s[k], 0) - 1e-6, `not below the ground at ${Math.round(500 + q.s[k])}`);
+    if (objects.length > 1) assert.deepEqual(e.trackCrossings("r").map((x) => [x.kind, x.street]), [["level", 90]], "it meets the track at the rails' height");
+  }
 });
 
 test("a table module with a relief: the ground follows the heights of its grid, with holes where there is no table", () => {
@@ -217,6 +224,89 @@ test("a table module with a relief: the ground follows the heights of its grid, 
   assert.equal(el.onModules([[1400, 0]]), true);
   const card = Object.fromEntries(o.card().rows);
   assert.deepEqual([card.Level, card["Lowest point"], card["Highest point"]], ["a relief from a 3D survey", "the track level", "60 mm above the track level"]);
+  // heights changed in place and set again (the same object): the grid is read anew, the ground and the card follow
+  const same = o.spec.relief;
+  for (const k of [1, 6, 11]) same.heights[k] = 40;
+  o.set({ relief: same });
+  assert.equal(w.elevation.sync().ground(500, 100), 80, "before: still 20, the grid of the relief as it was");
+  assert.deepEqual(o.levels(), [0, 80]);
+  assert.equal(Object.fromEntries(o.card().rows)["Highest point"], "80 mm above the track level");
+  // set with anything else (its name, its surface): the grid is kept, not read anew (that takes some ms on the lab's table)
+  const grid = o.relief();
+  o.set({ name: "Survey" });
+  o.set({ surface: "grass" });
+  assert.equal(o.relief(), grid, "the same grid");
+  o.set({ relief: same });
+  assert.notEqual(o.relief(), grid, "its relief set again: read anew");
+});
+
+test("a module's side reaches down to the highest module beside it that is lower there, whatever a relief's highest point is", () => {
+  // the relief of the test above (0 mm at x = 0, 60 mm at x = 1500), and two flat modules on it side by side, 30 and 50 mm
+  const heights = [0, 10, 20, 30, null, 0, 10, 20, 30, null, 0, 10, 20, 30, null];
+  const relief = { id: "survey", type: "tabletop", kind: "physical", position: [1000, 0], width_mm: 2000, depth_mm: 1000, relief: { cell_mm: 500, cols: 5, rows: 3, unit_mm: 2, heights } };
+  const w = world([relief, module("low", 100, 250, 30), module("high", 250, 400, 50)]);
+  const el = w.elevation.sync(), high = w.getObject("high"), low = w.getObject("low");
+  // (the modules are kept by their highest point: the relief, 60 mm, comes first, and it is at 10 mm here)
+  assert.deepEqual(el.modules.map((m) => m.obj.id), ["survey", "high", "low"]);
+  assert.ok(Math.abs(w.getObject("survey").reliefAt(250, 0) - 10) < 0.1);
+  // the side of "high" towards "low" stands on that module, not on the relief under both (before: 10 mm, through the 30 mm module)
+  assert.equal(high.sideBase([250, -400], [250, 400]), 30);
+  // its other side has only the relief beside it (16 mm at x = 400)
+  assert.ok(Math.abs(high.sideBase([400, -400], [400, 400]) - 16) < 0.1);
+  // "low" towards "high" has nothing lower beside it but the relief; in a hole of the relief there is nothing: the plate's thickness
+  assert.ok(Math.abs(low.sideBase([250, -400], [250, 400]) - 10) < 0.1);
+  const far = world([relief, module("over", 1800, 1950, 50)]);
+  far.elevation.sync();
+  assert.ok(far.getObject("over").sideBase([1800, -400], [1800, 400]) < 0, "over a hole the side ends below the plate");
+});
+
+test("heights before the first sync, and the flyover's marker stickers: the lift that held before is back", async () => {
+  // nothing worked out yet: every lift is null (flat), and asking for a height does not fail
+  const el = world([TABLE, module("plateau", 2000, 3000, 80)]).elevation;
+  assert.deepEqual([el.streetLift, el.groundLift, el.surfaceLift], [null, null, null]);
+  assert.equal(el.surface(2500, 0), 0);
+  assert.deepEqual(el.walls(0, 0, 100, 100).length, 0);
+  el.sync();
+  assert.equal(el.surfaceLift(2500, 0), 80);
+  // the ground has a version of its own: it counts up with the table modules, not with the other objects (the
+  // flyover keeps the table's picture on its heights by it, so setting a house does not draw the photo again)
+  const town = world([TABLE, module("plateau", 2000, 3000, 80), { id: "h", type: "house", position: [2500, 400] }]);
+  const v0 = town.elevation.sync().groundVersion;
+  town.getObject("h").set({ position: [2600, 400] });
+  town.addObject({ id: "h2", type: "house", position: [500, 400] });
+  assert.equal(town.elevation.sync().groundVersion, v0, "other objects set and added: the same ground");
+  town.getObject("plateau").set({ level_mm: 60 });
+  assert.equal(town.elevation.sync().groundVersion, v0 + 1, "a module set");
+  assert.equal(town.elevation.ground(2500, 0), 60);
+  town.addObject(module("hill", 4000, 4500, 30));
+  assert.equal(town.elevation.sync().groundVersion, v0 + 2, "a module added");
+  town.removeObject("hill");
+  assert.equal(town.elevation.sync().groundVersion, v0 + 3, "a module removed");
+  // a module removed and another added under its id, at its first version, between two syncs: another ground
+  town.addObject(module("hill", 4000, 4500, 30));
+  assert.equal(town.elevation.sync().groundVersion, v0 + 4);
+  town.removeObject("hill");
+  town.addObject(module("hill", 6000, 6500, 30));
+  assert.equal(town.elevation.sync().groundVersion, v0 + 5, "the same id, another module: the ground is new (before: the same key)");
+  assert.equal(town.elevation.ground(6200, 0), 30);
+  // each sticker is drawn at the height of the table under its middle; called inside another lift, that one holds again after it
+  const { Flyover } = await import("../../web/app/flyover.js");
+  const { view } = sideView([2500, 0]);
+  const markers = new Map([[7, { x: 2500, y: 0, theta: 0 }], [8, { x: 500, y: 0, theta: 0.3 }]]);
+  const fly = Object.create(Flyover.prototype);
+  fly.app = { world: { map: { ids: () => [...markers.keys()], get: (id) => markers.get(id), sizeOf: () => 40 } }, editor: { surveyState: null } };
+  const lifts = [], outer = () => 5;
+  const polygon = view.polygon.bind(view);
+  view.polygon = (pts, style) => {
+    lifts.push(view.lift ? view.lift(pts[0][0], pts[0][1]) : 0);
+    return polygon(pts, style);
+  };
+  view.withLift(outer, () => {
+    fly._drawMarkers(view, el.groundLift);
+    assert.equal(view.lift, outer, "the lift of the block the stickers are drawn in is not lost");
+  });
+  assert.equal(view.lift, null);
+  assert.deepEqual(lifts, [80, 80, 0, 0], "the sticker on the plateau at 80 mm, the one on the table at the track level");
 });
 
 test("the flyover lays the orthophoto on the ground's heights, and draws the far pieces first", async () => {
@@ -371,6 +461,12 @@ test("a table's bridge: the ground is its deck; a track that comes in below it r
   assert.ok(Math.abs(dives[0][0] - 750) <= 5 && Math.abs(dives[0][1] - 1050) <= 5, `under the bridge from ${dives[0].map(Math.round)} mm of the track`);
   assert.deepEqual(el.dives(high.geometry.points), []);
   assert.equal(el.lineLift(high.geometry.points), null);
+  // (which deck a track runs on is told by where it comes from: a track that lies where there are two decks all
+  // along, like the one on the bridge, reaches out from under no bridge and is on the top deck. A track meant for
+  // the deck below has to begin or end beside the bridge; the layout's own test lists its tracks of this kind.)
+  const within = world([bridgeTable(), { id: "short", type: "track", track_id: "S", points: [[900, 0], [1100, 0]] }]);
+  assert.deepEqual(within.elevation.sync().dives(within.getObject("short").geometry.points), []);
+  assert.equal(within.getObject("short").liftIn(within.elevation), null, "on the top deck");
   // its heights: no jump along it; beside the track's stretch under the bridge too (a rail, a sleeper's end)
   const lift = low.liftIn(el);
   for (let x = 100; x <= 1900; x += 5) assert.equal(lift(x, 0), -100, `the low track at x = ${x}`);
