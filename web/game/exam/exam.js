@@ -112,9 +112,11 @@ class ExamPage {
   failed(cur) {
     this.test = null;
     this.home();
+    // the test kept on this device, or a new one that never began (nothing of it is kept)
+    const k = this.kept(), isKept = k?.exam === cur.exam && k?.seed === cur.seed;
     const again = h("button", { class: "btn primary", type: "button", onclick: () => this.resume(cur) }, "Try again");
-    const drop = h("button", { class: "btn", type: "button", onclick: () => this.discard() }, "Discard the test");
-    mount($("#loadError"), h("p", {}, "The questions could not be loaded. Check the connection and try again; a test you were taking is kept."), again, drop);
+    const drop = isKept ? h("button", { class: "btn", type: "button", onclick: () => this.discard() }, "Discard the test") : null;
+    mount($("#loadError"), h("p", {}, isKept ? "The questions could not be loaded. Check the connection and try again; a test you were taking is kept." : "The questions could not be loaded. Check the connection and try again."), again, drop);
     $("#loadError").hidden = false;
     again.focus();
   }
@@ -220,9 +222,10 @@ class ExamPage {
       return;
     }
     this.test = null;
-    // the test kept on this device goes on when it is the one started; another one started takes its place
+    // the test kept on this device goes on when it is the one started, by the same name (a shared tablet:
+    // somebody else's test is not theirs to finish); another one started takes its place
     const kept = this.kept();
-    if (kept?.exam === id) return this.resume(kept);
+    if (kept?.exam === id && sameName(kept.name ?? "", name)) return this.resume(kept);
     const seed = new DataView(random(4).buffer).getUint32(0) || 1;
     await this.resume({ exam: id, seed, answers: [], at: 0, name });
   }

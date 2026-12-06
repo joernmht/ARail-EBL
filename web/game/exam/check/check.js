@@ -45,10 +45,15 @@ async function check(code) {
     return;
   }
   // kept as the bare code, whatever was pasted (a link ends in it): the same ticket is kept once
-  const t = r.ticket, exam = EXAMS[t.exam], bare = ticketCode(code), stored = storage.get(TICKETS_KEY, []);
-  const kept = (Array.isArray(stored) ? stored : []).map((c) => ticketCode(c) ?? c);
+  const t = r.ticket, exam = EXAMS[t.exam], bare = ticketCode(code);
+  const keptNow = () => {
+    const stored = storage.get(TICKETS_KEY, []);
+    return (Array.isArray(stored) ? stored : []).map((c) => ticketCode(c) ?? c);
+  };
+  const kept = keptNow();
   const keep = h("button", { class: "btn", type: "button", onclick: () => {
-    const codes = [...new Set(kept)];
+    // (read again: a ticket stored meanwhile, in another tab, stays)
+    const codes = [...new Set(keptNow())];
     storage.set(TICKETS_KEY, codes.includes(bare) ? codes : [...codes, bare]);
     keep.replaceWith(h("p", { class: "hint" }, "Kept on this phone: the EBL tests here open the next test for this name."));
   } }, "This is my ticket: keep it on this phone");

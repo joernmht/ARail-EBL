@@ -148,8 +148,16 @@ test("questions of the kept test that cannot be loaded do not block the other te
   await note.getByRole("button", { name: "Discard the test" }).tap();
   await expect(note).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.current")).exam)).toBe("fuehrerschein");
-  // the Bahnsteigkarte started from the list: a new test of its own, which takes the kept one's place
+  // the Bahnsteigkarte started while its questions do not come either: the note is about the new test, which kept nothing;
+  // it offers no Discard (that would throw away the Führerschein it is not about)
+  await page.route("**/bahnsteigkarte.json", (route) => route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }));
   await page.getByLabel("Your name, as on your student ID").fill("Lerche Sperling");
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await expect(note).toHaveText(/^The questions could not be loaded\. Check the connection and try again\.Try again$/);
+  await expect(note.getByRole("button", { name: "Discard the test" })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.current")).exam)).toBe("fuehrerschein");
+  await page.unroute("**/bahnsteigkarte.json");
+  // the Bahnsteigkarte started from the list: a new test of its own, which takes the kept one's place
   await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
   await expect(page.locator("#quiz")).toBeVisible();
   expect(await page.evaluate(() => [window.__exam.test.exam, window.__exam.answers.length])).toEqual(["bahnsteigkarte", 0]);
@@ -163,6 +171,26 @@ test("questions of the kept test that cannot be loaded do not block the other te
   await note.getByRole("button", { name: "Discard the test" }).tap();
   await expect(note).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem("arail.exam.current"))).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("a shared tablet: a test kept in one name is not finished in another; the same test started in another name is a new one", async ({ page }) => {
+  const errors = await open(page);
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await page.locator(".exam-option").first().tap();
+  // the questions do not come after a reload: the home screen, the test kept
+  let down = true;
+  await page.route("**/bahnsteigkarte.json", (route) => (down ? route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }) : route.continue()));
+  await page.reload();
+  await page.waitForFunction(() => window.__exam?.ready);
+  await expect(page.locator("#loadError")).toBeVisible();
+  // the Wi-Fi back, somebody else at the tablet starts the Bahnsteigkarte: a test of their own, in their name
+  down = false;
+  await page.getByLabel("Your name, as on your student ID").fill("Fink Amsel");
+  await page.locator(".exam-test.kind-B").getByRole("button", { name: "Start" }).tap();
+  await expect(page.locator("#quiz")).toBeVisible();
+  expect(await page.evaluate(() => [window.__exam.taker, window.__exam.answers.length])).toEqual(["Fink Amsel", 0]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.current")).name)).toBe("Fink Amsel");
   expect(errors).toEqual([]);
 });
 
@@ -204,8 +232,11 @@ test("a Bahnsteigkarte opened on the check page can be kept, and opens the Führ
   });
   await page.evaluate(() => localStorage.removeItem("arail.exam.tickets"));
   await page.goto(`/game/exam/check/#${code}`);
+  // a ticket stored meanwhile (the tests' page in another tab) stays when this one is kept
+  await page.evaluate(() => localStorage.setItem("arail.exam.tickets", JSON.stringify(["MEANWHILE"])));
   await page.getByRole("button", { name: "This is my ticket: keep it on this phone" }).tap();
   await expect(page.locator(".check-verdict")).toContainText("Kept on this phone");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("arail.exam.tickets"))[0])).toBe("MEANWHILE");
   await page.goto(PAGE);
   await page.waitForFunction(() => window.__exam?.ready);
   await expect(page.locator(".exam-test.kind-F").getByRole("button", { name: "Start" })).toBeVisible();
