@@ -440,9 +440,9 @@ test("Bf Neustadt: two tram lines from loop to loop, line 2 through the pedestri
   for (const l of lines) assert.equal(tramRails(l, 1435 / 87, 230).length, 2);
   // no tram runs through a building: its track, a tram's half width (1.3 m) to each side, stays outside
   // every footprint (the loops and their necks included), checked every 10 mm along the line
-  const open = new Set(["road", "area", "tabletop", "market-square", "label", "tree", "forest", "track", "platform", "tram-stop", "bus-stop", "traffic-light", "traffic-sign", "zebra-crossing", "rail-crossing", "underpass"]);
+  // (what stands in the way says so itself, `static solid`: a new type is checked unless it is the ground, a way or a marking)
   const halfTram = 1300 / 87;
-  const solid = w.objects.filter((o) => !open.has(o.type) && o.footprint?.()?.length >= 3).map((o) => {
+  const solid = w.objects.filter((o) => o.constructor.solid && o.footprint?.()?.length >= 3).map((o) => {
     const fp = o.footprint(), xs = fp.map((p) => p[0]), ys = fp.map((p) => p[1]);
     return { o, fp, box: [Math.min(...xs) - halfTram, Math.min(...ys) - halfTram, Math.max(...xs) + halfTram, Math.max(...ys) + halfTram] };
   });
@@ -460,6 +460,14 @@ test("Bf Neustadt: two tram lines from loop to loop, line 2 through the pedestri
       }
     }
   }
+  // the buildings are among them (the layers, with the market's stalls and rides, are off here); streets, tracks, stops, signs and trees are not
+  const types = new Set(solid.map((x) => x.o.type));
+  for (const t of ["building", "plattenbau", "station-building", "parking-garage", "bus-terminal", "bike-stand"]) assert.ok(types.has(t), `${t} is checked`);
+  assert.ok(solid.length > 100, `${solid.length} solid things checked`);
+  assert.ok(!solid.some((x) => ["road", "track", "tree", "tram-stop"].includes(x.o.type)));
+  // the Bahnhofsplatz, the footpath along the station's front, ends in front of the building, not in it
+  const square = w.getObject("road-bahnhofsplatz").footprint(), hall = w.getObject("station-1").footprint();
+  assert.ok(!hall.some((p) => pointInPolygon(p, square)) && !square.some((p) => pointInPolygon(p, hall)), "the Bahnhofsplatz stays out of the station building");
   // Brückenstraße crosses the main line at street level (half barriers): no tram tracks over it
   const crossing = w.getObject("rail-crossing-bruecke");
   assert.equal(crossing.crossingType.level, true);

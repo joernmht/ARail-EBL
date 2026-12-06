@@ -56,6 +56,8 @@ const CROSSING_M = 4;
 
 export class TramStop extends LayoutObject {
   static type = "tram-stop";
+  /** Not in the way of what runs on the ground (part of the way: the tram runs along it). */
+  static solid = false;
   static label = "Tram stop";
   static category = "Transport";
   static placement = "point";

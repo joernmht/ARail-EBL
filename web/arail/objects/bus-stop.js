@@ -43,6 +43,8 @@ export function kerbHeight(spec) {
 
 export class BusStop extends LayoutObject {
   static type = "bus-stop";
+  /** Not in the way of what runs on the ground (part of the way: the bus stops in it). */
+  static solid = false;
   static label = "Bus stop";
   static category = "Transport";
   static placement = "point";

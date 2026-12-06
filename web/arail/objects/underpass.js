@@ -20,6 +20,8 @@ const HOUSING = { length: 7, width: 4, height: 2.8 };
 
 export class Underpass extends LayoutObject {
   static type = "underpass";
+  /** Not in the way of what runs on the ground (a way under the ground). */
+  static solid = false;
   static label = "Pedestrian underpass";
   static category = "Transport";
   static placement = "polyline";

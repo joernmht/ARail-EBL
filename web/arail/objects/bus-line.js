@@ -44,6 +44,8 @@ function strokeRoute(view, points, { colour, width, alpha = 1, dash = null, orde
 
 export class BusLine extends LayoutObject {
   static type = "bus-line";
+  /** Not in the way of what runs on the ground (a service along ways, nothing that stands). */
+  static solid = false;
   static label = "Bus line";
   static category = "Transport";
   static placement = "stops";

@@ -68,6 +68,7 @@ export default function register(arail) {
     static label = "Kiosk";                // shown in the editor
     static category = "Scenery";           // palette group
     static placement = "point";            // how the editor places it, see below
+    // static solid = false;               // for the ground, a way or a marking: nothing that stands in the way (the default is true)
     static description = "A small newspaper kiosk.";
     static params = [
       { key: "name", label: "Name", type: "text", default: "" },

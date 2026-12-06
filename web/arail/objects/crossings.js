@@ -324,6 +324,8 @@ function wallFaces(a, b, z0, z1, colour, zb0 = z0, zb1 = z1) {
 
 export class RailCrossing extends LayoutObject {
   static type = "rail-crossing";
+  /** Not in the way of what runs on the ground (where two ways cross). */
+  static solid = false;
   static label = "Railway crossing";
   static category = "Transport";
   static placement = "point";

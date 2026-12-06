@@ -311,6 +311,8 @@ function edgeHalf(xa, ya, xb, yb, chord, side, zAt) {
 
 export class Tabletop extends LayoutObject {
   static type = "tabletop";
+  /** Not in the way of what runs on the ground (the ground itself). */
+  static solid = false;
   static label = "Table module";
   static category = "Table";
   static placement = "rect";

@@ -42,6 +42,14 @@ export class LayoutObject {
   /** Group in the object palette of the editor. */
   static category = "Scenery";
   /**
+   * Whether the type stands in the way of what runs on the ground: a tram's track keeps clear of the
+   * footprint of a solid type (a building, a stall, a crane; `tests/js/trams.test.js` holds it for the
+   * app's layout). A type is solid unless it says otherwise: `static solid = false` for what is the
+   * ground or a way, lies on it, only marks it or may reach over it (a street, an area, a track, a
+   * stop, a sign, a tree).
+   */
+  static solid = true;
+  /**
    * How the editor places a new object:
    * "point" (tap once), "segment" (two points or two markers), "polygon", "polyline",
    * "rect" (two opposite corners, e.g. table modules: `position` = the centre, `width_mm`, `depth_mm`),

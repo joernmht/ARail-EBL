@@ -319,7 +319,7 @@ export const WORLD = [
     classes: [
       {
         name: "LayoutObject", file: "web/arail/core/object.js", kind: "class", stereotype: "base class", role: "Base of all objects.",
-        attributes: ["type: string — static, the key in the registry", "params: object[] — static, the inspector's fields", "spec: object — as in the layout file", "id: string", "world: World", "real: boolean — a real thing of the lab, in the camera image (spec.real; tracks, platforms and real tables say so themselves): drawn only for a virtual camera"],
+        attributes: ["type: string — static, the key in the registry", "params: object[] — static, the inspector's fields", "solid: boolean — static: does the type stand in the way of what runs on the ground (true unless the type says otherwise: the ground, the ways, lines, markings and what is small or passed under say false)", "spec: object — as in the layout file", "id: string", "world: World", "real: boolean — a real thing of the lab, in the camera image (spec.real; tracks, platforms and real tables say so themselves): drawn only for a virtual camera"],
         operations: ["defaults() — static", "computeGeometry()", "set(patch)", "footprint()", "contains(p, toleranceMM)", "pickHeight() — pointed at up to this height (0: on the ground)", "shown() — is it there now (false: not drawn, not picked; a market stall outside its season)", "card() — its info card", "translate(dx, dy)", "stopAreas()", "update(dt)", "draw(view)", "toJSON()"],
       },
       { name: "UnknownObject", file: "web/arail/core/object.js", kind: "class", extends: "LayoutObject", role: "A type nobody registered: kept as it is." },

@@ -19,6 +19,8 @@ const CONCRETE = "#c9c6bd", EDGE_STONE = "#e8e6df", SAFETY_LINE = "#fbfbf8";
 
 export class Platform extends LayoutObject {
   static type = "platform";
+  /** Not in the way of what runs on the ground (the edge beside a way; a street crosses it level at its ends). */
+  static solid = false;
   /** On the table module, never on a street's bridge (core/elevation.js). */
   static elevation = "ground";
   static label = "Rail platform";

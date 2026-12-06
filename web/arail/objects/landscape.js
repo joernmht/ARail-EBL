@@ -18,6 +18,8 @@ const AREA_KINDS = {
 
 export class Area extends LayoutObject {
   static type = "area";
+  /** Not in the way of what runs on the ground (ground). */
+  static solid = false;
   static label = "Landscape area";
   static category = "Scenery";
   static placement = "polygon";

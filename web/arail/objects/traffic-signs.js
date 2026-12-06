@@ -90,6 +90,8 @@ function beside(street, s, t) {
 
 export class TrafficSign extends LayoutObject {
   static type = "traffic-sign";
+  /** Not in the way of what runs on the ground (it stands at the way and marks it). */
+  static solid = false;
   static label = "Traffic sign";
   static category = "Transport";
   static placement = "point";
@@ -222,6 +224,8 @@ export class TrafficSign extends LayoutObject {
 
 export class TrafficLight extends LayoutObject {
   static type = "traffic-light";
+  /** Not in the way of what runs on the ground (it stands at the way and marks it). */
+  static solid = false;
   static label = "Traffic lights";
   static category = "Transport";
   static placement = "point";
@@ -309,6 +313,8 @@ export class TrafficLight extends LayoutObject {
 
 export class ZebraCrossing extends LayoutObject {
   static type = "zebra-crossing";
+  /** Not in the way of what runs on the ground (a marking on the way). */
+  static solid = false;
   static label = "Zebra crossing";
   static category = "Transport";
   static placement = "point";

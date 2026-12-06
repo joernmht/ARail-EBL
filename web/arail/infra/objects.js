@@ -187,6 +187,8 @@ export class Signal extends AssetObject {
 
 export class Switch extends AssetObject {
   static type = "switch";
+  /** Not in the way of what runs on the ground (a part of the track). */
+  static solid = false;
   static label = "Switch";
   static asset = "turnout";
   static ring_m = 3;
@@ -220,6 +222,8 @@ export class Switch extends AssetObject {
 
 export class Balise extends AssetObject {
   static type = "balise";
+  /** Not in the way of what runs on the ground (a part of the track). */
+  static solid = false;
   static label = "Balise";
   static asset = "balise";
   static ring_m = 1.6;
@@ -237,6 +241,8 @@ export class Balise extends AssetObject {
 
 export class LevelCrossing extends AssetObject {
   static type = "level-crossing";
+  /** Not in the way of what runs on the ground (where two ways cross). */
+  static solid = false;
   static label = "Level crossing";
   static asset = "level-crossing";
   static ring_m = 4;
@@ -407,6 +413,8 @@ const LINEAR_COMMON = [
 
 export class Catenary extends LinearAssetObject {
   static type = "catenary";
+  /** Not in the way of what runs on the ground (it hangs over the track). */
+  static solid = false;
   static label = "Overhead line";
   static asset = "catenary";
   static description = "Overhead contact line along a track: masts and the contact wire. Draw it along the track's centre line.";
@@ -432,6 +440,8 @@ export class Catenary extends LinearAssetObject {
 
 export class CableRoute extends LinearAssetObject {
   static type = "cable-route";
+  /** Not in the way of what runs on the ground (it lies along the track, in the ground). */
+  static solid = false;
   static label = "Cable route";
   static asset = "cable";
   static description = "Concrete cable trough with the signalling cables beside a track; cable theft and damage show as signals going dark.";
