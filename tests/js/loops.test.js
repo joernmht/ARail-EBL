@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { GOODWILL } from "../../web/arail/game/dispatcher.js";
 import { MOOD as ROUTE_MOOD } from "../../web/arail/game/route-setting.js";
 import { MOOD as WORKS_MOOD } from "../../web/arail/game/works.js";
+import { MOOD as WORKSHOP_MOOD } from "../../web/arail/game/workshop.js";
 import { MOOD as YARD_MOOD } from "../../web/arail/game/yard.js";
 import { DEFAULT_TASTE, LEARNING } from "../../web/arail/core/modes.js";
 import { GIVE_UP } from "../../web/arail/sims/passengers.js";
@@ -70,6 +71,8 @@ test("what was found agrees with the constants of the code", () => {
   assert.ok(patience.writes.some((w) => w.value === "10 | −6" && w.chance), "an explanation is taken or not, by a draw");
   const works = state("web/arail/game/works.js:mood-{who}");
   assert.deepEqual(works.thresholds.map((t) => Number(t.c)).sort((a, b) => a - b), [WORKS_MOOD.act, WORKS_MOOD.call]);
+  const workshop = state("web/arail/game/workshop.js:mood-{who}");
+  assert.deepEqual(workshop.thresholds.map((t) => Number(t.c)).sort((a, b) => a - b), [WORKSHOP_MOOD.act, WORKSHOP_MOOD.call]);
   const yard = state("web/arail/game/yard.js:mood-{who}");
   assert.deepEqual(yard.thresholds.map((t) => Number(t.c)).sort((a, b) => a - b), [YARD_MOOD.act, YARD_MOOD.call]);
   const experience = state("web/arail/core/modes.js:table").writes.find((w) => w.kind === "lag");

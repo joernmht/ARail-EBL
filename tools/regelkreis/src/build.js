@@ -92,15 +92,19 @@ export function page(model, cfg = {}) {
   const viewer = readFileSync(join(VIEWER, "viewer.js"), "utf8").replace(/^import .*$/m, "").replace(/^export /gm, "");
   const theme = cfg.theme ? `<style>:root{${Object.entries(cfg.theme.light || {}).map(([k, v]) => `--${k}:${v};`).join("")}}`
     + `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${Object.entries(cfg.theme.dark || {}).map(([k, v]) => `--${k}:${v};`).join("")}}}</style>` : "";
+  // the viewer's own code: only the end of its element is to be kept out of it
   const safe = (s) => s.replace(/<\/(script|style)/gi, "<\\/$1");
+  // the model holds text printed from the analysed code (labels, conditions): no "<" of it reaches the HTML parser,
+  // which a "<!--<script" would otherwise send into a state the inline script does not come out of
+  const data = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
   return tpl
     .replace("<!--ROBOTS-->", cfg.hidden ? '<meta name="robots" content="noindex, nofollow">' : "")
-    .replace("<title>Control loops</title>", `<title>${escapeHtml(model.title)}</title>`)
+    .replace("<title>Control loops</title>", () => `<title>${escapeHtml(model.title)}</title>`)
     .replace("/*CSS*/", () => css)
     .replace("<!--THEME-->", () => theme)
     // (the footer is HTML from the configuration: the page's owner writes it, like the theme)
     .replace("<!--FOOTER-->", () => (cfg.footer ? `<footer class="page-footer">${cfg.footer}</footer>` : ""))
-    .replace("/*MODEL*/null", () => safe(JSON.stringify(model)))
+    .replace("/*MODEL*/null", () => data(model))
     .replace("/*JS*/", () => safe(`${layout}\n${viewer}`));
 }
 

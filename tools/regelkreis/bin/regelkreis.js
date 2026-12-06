@@ -62,7 +62,7 @@ try {
       for (const t of s.thresholds) console.log(`  if x ${t.op} ${t.c} → ${t.actions.join(", ") || "branch"}  ${t.fn}:${t.line}`);
       for (const u of s.uses) console.log(`  read by ${u.fn}:${u.lines.join(",")}`);
     }
-    for (const l of g.analysis.links) console.log(`link ${l.kind}: ${l.from} → ${l.to}${l.action ? ` (${l.action}${l.decision ? ", a decision" : ""})` : ""}${l.use ? ` (via ${l.use})` : ""}`);
+    for (const l of g.analysis.links) console.log(`link ${l.kind}: ${l.from} → ${l.to}${l.action ? ` (${l.action}${l.decision ? ", a decision" : ""})` : ""}${l.use ? ` (via ${l.use})` : ""}${l.at ? `  at ${l.at.file}:${l.at.line}` : ""}`);
     for (const d of g.analysis.diagnostics) console.warn(`note: ${d}`);
   } else help();
 } catch (err) {

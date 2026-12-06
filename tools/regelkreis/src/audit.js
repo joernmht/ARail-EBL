@@ -12,7 +12,7 @@
  *    sum held within limits) but is neither among the `states` nor `ignore`d fails the audit: new code
  *    that adds one has to say whether it is a state of the diagram, or why it is not.
  * 3. **The configuration is true.** An acknowledgement of a state that is not open (any more), an
- *    `ignore` that matches nothing, a declared link to an end that does not exist: each fails.
+ *    `ignore` that leaves out nothing (no write that is updated like a state), a declared link to an end that does not exist: each fails.
  * @module regelkreis/audit
  */
 
@@ -68,13 +68,13 @@ export function audit(analysis, config = {}) {
   const inLoop = (v) => size.get(comp.get(v)) > 1 || edges.get(v).has(v);
 
   /** The shortest way from a node to one that `goal` accepts (breadth first, in sorted order), as nodes. */
-  const way = (from, goal, first = true) => {
+  const way = (from, goal) => {
     const prev = new Map([[from, null]]);
     const queue = [from];
     while (queue.length) {
       const v = queue.shift();
       for (const w of [...edges.get(v).keys()].sort()) {
-        if (goal(w) && !(first && w === from && v === from && !edges.get(from).has(from))) {
+        if (goal(w)) {
           const path = [w];
           for (let x = v; x != null; x = prev.get(x)) path.unshift(x);
           return path;
@@ -111,6 +111,6 @@ export function audit(analysis, config = {}) {
   for (const cnd of analysis.candidates || []) {
     problems.push(`${cnd.id} is updated like a state (${cnd.kinds.join(", ")}${cnd.saturated ? ", within limits" : ""}; lines ${cnd.lines.join(", ")}), but the configuration does not say what it is: add it to "states", or to "ignore" with the reason.`);
   }
-  for (const pattern of analysis.unusedIgnores || []) problems.push(`"ignore" has ${pattern}, which matches nothing: remove it.`);
+  for (const pattern of analysis.unusedIgnores || []) problems.push(`"ignore" has ${pattern}, which matches nothing that is updated like a state: remove it.`);
   return { states, problems };
 }
