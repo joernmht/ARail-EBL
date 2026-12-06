@@ -66,6 +66,7 @@ export const TEXTS = {
   "Squeezed in": "Hineingequetscht",
   "mood −{n} %": "Stimmung −{n} %",
   "Doors held": "Türen offen gehalten",
+  "Gave up waiting": "Warten aufgegeben",
   "{n} s past the dwell": "{n} s über die Haltezeit",
   // ------------------------------------------------------------ the card of a vehicle, the Overview
   "{n} of {n2} spaces": "{n} von {n2} Plätzen",

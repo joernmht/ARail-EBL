@@ -13,8 +13,9 @@
  * empty streets and with a timetable that holds, and learn what it really takes:
  *
  * - a **person** remembers for each of their ways and each mode how the last trips went against the
- *   plan ({@link TripMemory}: the ratio of the time it took to the time planned, and how often it
- *   went badly: a jam, a bus that left without them, soaked by rain), and has a habit;
+ *   plan ({@link TripMemory}: the ratio of the time it took to the time planned, how often it went
+ *   badly: a jam, a bus that left without them, soaked by rain; and what the trips did to their
+ *   mood), and has a habit;
  * - the **town** remembers the same for everybody, by mode and hour of the day, on working days and
  *   at weekends ({@link Experience}, `world.experience`): what one hears from the others. A person
  *   plans with the town's experience until their own says otherwise.
@@ -28,6 +29,13 @@
  * same way, as one crowd ({@link carShare}): the more the drive is held up at an hour, the fewer
  * set out at that hour.
  *
+ * The **mood** of a person is part of this loop, not only shown: what a trip does to it (waiting at a
+ * crowded stop, squeezed into the tram, left behind, a jam, a bike too close on the sidewalk) is
+ * remembered for the way and the mode, by its worst moment and its end (the peak-end rule, Kahneman
+ * et al. 1993), and a mode that keeps costing mood counts as dearer the next time
+ * ({@link moodCost}). It is the cycle of mode choice, satisfaction with the
+ * trip and attitude towards the mode (De Vos, Singleton and Gärling 2022).
+ *
  * What the town has learned can be worked out ahead (`tools/mobility-learn.mjs` runs a layout for
  * some weeks without the app) and kept in the layout (`experience`), so that the first morning
  * starts where the learning ends; in the app the learning goes on.
@@ -38,7 +46,11 @@
  * Transportation Research A 45 (walking and waiting count about twice the time on board); Horowitz
  * (1984): The stability of stochastic equilibrium in a two-link transportation network,
  * Transportation Research B 18; Horni, Nagel, Axhausen (2016): The Multi-Agent Transport Simulation
- * MATSim. Values without a source are estimates for teaching.
+ * MATSim; De Vos, Singleton, Gärling (2022): From attitude to satisfaction: introducing the travel
+ * mode choice cycle, Transport Reviews 42; Abou-Zeid, Witter, Bierlaire, Kaufmann, Ben-Akiva (2012):
+ * Happiness and travel mode switching, Transport Policy 19; Kahneman, Fredrickson, Schreiber,
+ * Redelmeier (1993): When more pain is preferred to less: adding a better end, Psychological Science
+ * 4. Values without a source are estimates for teaching.
  * @module arail/core/modes
  */
 import { clamp } from "./math.js";
@@ -69,6 +81,7 @@ const COLUMNS = {
   learn: { label: "Learning", unit: "share", min: 0.01, max: 1, step: 0.01, help: "How much the last trip counts in what a person expects of a mode on a way (0.3: about the last three trips)." },
   hearsay: { label: "What the others say", unit: "trips", min: 0, max: 20, step: 0.5, help: "The town's experience counts like this many trips of one's own." },
   anger: { label: "A bad trip", unit: "min", min: 0, max: 60, step: 0.5, help: "A mode that always goes badly (a jam, left behind at the stop) counts as this much more expensive." },
+  mood: { label: "Mood", unit: "min", min: 0, max: 120, step: 0.5, help: "A mode that costs the person their whole mood on a way (from calm to furious) counts as this much more expensive, one that costs half of it as half as much. 0: the mood is only shown." },
   jam: { label: "A jam", unit: "factor", min: 1.05, max: 5, step: 0.05, help: "A drive that takes this many times as long as on empty streets is a jam: it makes the driver unhappy." },
   quit: { label: "Half give up the car", unit: "factor", min: 1.1, max: 10, step: 0.05, help: "Of the people who come by car from beyond the layout, half come another way (or not at all) when the drive takes this many times as long as on empty streets." },
 };
@@ -91,6 +104,7 @@ export const MODE_TABLE = Object.freeze([
     learn: cell(0.3, "Estimate"),
     hearsay: cell(2, "Estimate"),
     anger: cell(14, "Estimate"),
+    mood: cell(20, "Estimate: a trip that costs half the mood counts like a bad one that is expected every time"),
     jam: cell(2, "Estimate: twice as long as on empty streets"),
     quit: cell(2.2, "Estimate"),
   }],
@@ -315,14 +329,34 @@ export function chooseMode(rng, options, sharpness = DEFAULT_TASTE.everybody.sha
 /** A ratio of the time a trip took to the time planned is cut to this range before it is learned. */
 const RATIO = [0.5, 6];
 
+/** The mood (0 annoyed … 1 happy) of a person nothing has happened to: where it starts, and what it comes back to. */
+export const CALM = 0.85;
+
+/**
+ * What the mood a mode has left a person in on a way counts in the choice (minutes): the mood the
+ * trips cost (`mood` of {@link TripMemory}: −1, the whole way from calm to furious, … 0; a memory may
+ * also hold a gain, up to 1) × the taste `everybody.mood`. A mode that costs mood counts as dearer;
+ * nothing before the first trip. The town's trips only cost mood (sims/town.js `_learn`): that a
+ * mood comes back with time is no merit of the mode.
+ * @param {{mood?: number} | null} own what the person remembers of the mode on the way
+ * @param {object} [taste] {@link modeSettings}
+ * @returns {number} minutes (more: dearer)
+ */
+export function moodCost(own, taste = DEFAULT_TASTE) {
+  return own && Number.isFinite(own.mood) ? -own.mood * taste.everybody.mood : 0;
+}
+
 /**
  * What one person remembers of their ways: for each way (`key`, e.g. "home>office") and mode the
  * ratio of the time the last trips took to the time planned (`ratio`), how many trips (`n`), how
- * badly they went (`bad`, 0 … 1) and which mode was taken last. Kept small: the ways of a day.
+ * badly they went (`bad`, 0 … 1), what they did to the person's mood (`mood`, −1 … 1: what a trip
+ * cost of it, or gave back, as the town works it out from the trip's worst moment and its end,
+ * sims/town.js `_learn`; 0 before the first) and which mode was taken last. Kept small: the ways of
+ * a day.
  */
 export class TripMemory {
   constructor() {
-    /** @type {Map<string, {last: string | null, modes: Record<string, {ratio: number, n: number, bad: number}>}>} */
+    /** @type {Map<string, {last: string | null, modes: Record<string, {ratio: number, n: number, bad: number, mood: number}>}>} */
     this.ways = new Map();
   }
 
@@ -337,14 +371,16 @@ export class TripMemory {
   }
 
   /**
-   * A trip was made: learn its ratio (the time it took to the time planned) and whether it went badly.
+   * A trip was made: learn its ratio (the time it took to the time planned), whether it went badly
+   * and what it did to the person's mood.
    * @param {string} key the way
    * @param {string} mode
    * @param {number} ratio
    * @param {boolean} bad a jam, left behind at the stop, soaked by rain
    * @param {number} [rate] how much the last trip counts
+   * @param {number} [felt] what the trip did to the person's mood (−1 … 1; less than 0: it cost mood)
    */
-  learn(key, mode, ratio, bad = false, rate = DEFAULT_TASTE.everybody.learn) {
+  learn(key, mode, ratio, bad = false, rate = DEFAULT_TASTE.everybody.learn, felt = 0) {
     let way = this.ways.get(key);
     if (!way) {
       // (the ways of a few days: the oldest goes)
@@ -352,10 +388,11 @@ export class TripMemory {
       this.ways.set(key, (way = { last: null, modes: {} }));
     }
     const r = clamp(Number.isFinite(ratio) ? ratio : 1, RATIO[0], RATIO[1]);
-    const m = way.modes[mode] || (way.modes[mode] = { ratio: r, n: 0, bad: 0 });
+    const m = way.modes[mode] || (way.modes[mode] = { ratio: r, n: 0, bad: 0, mood: 0 });
     const a = m.n ? rate : 1;
     m.ratio += a * (r - m.ratio);
     m.bad += rate * ((bad ? 1 : 0) - m.bad);
+    m.mood += rate * (clamp(Number.isFinite(felt) ? felt : 0, -1, 1) - m.mood);
     m.n++;
     way.last = mode;
   }

@@ -10,9 +10,9 @@ import { CyclingSimulation } from "./cycling.js";
 import { MarketSimulation } from "./market.js";
 
 export { PassengerSimulation, TownSimulation, TrafficSimulation, CyclingSimulation, MarketSimulation };
-export { MARKET_PROFILE, MARKET_COLOUR } from "./market.js";
+export { HAD_ENOUGH, MARKET_PROFILE, MARKET_COLOUR } from "./market.js";
 export {
-  BOARD_MIN_PX, boardStatus, boardingAccess, crowdForces, dockStatus, drawPerson, HOLD_S, NEUTRAL_PERSON, personLooks, personRadius, profileRows, STAFF_HOURS,
+  BOARD_MIN_PX, boardStatus, boardingAccess, crowdForces, dockStatus, drawPerson, GIVE_UP, HOLD_S, NEUTRAL_PERSON, personLooks, personRadius, profileRows, STAFF_HOURS,
   STOP_CAPACITY_PER_M2, STOP_LOAD_EASY, statusLines, stopLoad, vehicleSpaces,
 } from "./passengers.js";
 export { PURPOSE_COLOURS, PURPOSE_LABELS, TRIP_PARTS } from "./town.js";

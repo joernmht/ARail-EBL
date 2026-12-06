@@ -8,7 +8,9 @@ import { GOODWILL } from "../../web/arail/game/dispatcher.js";
 import { MOOD as ROUTE_MOOD } from "../../web/arail/game/route-setting.js";
 import { MOOD as WORKS_MOOD } from "../../web/arail/game/works.js";
 import { MOOD as YARD_MOOD } from "../../web/arail/game/yard.js";
-import { LEARNING } from "../../web/arail/core/modes.js";
+import { DEFAULT_TASTE, LEARNING } from "../../web/arail/core/modes.js";
+import { GIVE_UP } from "../../web/arail/sims/passengers.js";
+import { HAD_ENOUGH } from "../../web/arail/sims/market.js";
 import { HEALTH } from "../../web/arail/game/contract-manager.js";
 import { check, generate, loadConfig } from "../../tools/regelkreis/src/index.js";
 import { ROOT } from "./helpers.js";
@@ -92,6 +94,33 @@ test("the passengers' mood: an integrator within 0 … 1, rates while waiting, i
   assert.ok(mood.writes.filter((w) => w.kind === "rate").length >= 3);
   const impulses = mood.writes.filter((w) => w.kind === "impulse").map((w) => `${w.fn} ${w.value}`);
   for (const x of ["_board 0.15", "_deny −0.25", "_departing −0.35"]) assert.ok(impulses.includes(x), x);
-  // the mood of the simulations is shown, not fed back: nothing in the code reacts to it but cards and colours
-  assert.ok(mood.thresholds.every((t) => t.fn === "card"));
+});
+
+test("the mood of the simulations is fed back, not only shown: every one is in a loop, but the scripted story's", () => {
+  const by = Object.fromEntries(made.audit.states.map((s) => [s.id, s.status]));
+  const moods = ["web/arail/sims/passengers.js:mood", "web/arail/sims/town.js:mood", "web/arail/sims/market.js:mood", "web/arail/sims/cycling.js:mood", "web/arail/core/modes.js:mood"];
+  for (const id of moods) assert.equal(by[id], "loop", id);
+  assert.deepEqual(Object.keys(loadConfig(CONFIG).open), ["web/arail/ops/story.js:mood"], "only a scripted scene's mood is acknowledged as open");
+  // the code makes the thresholds, the configuration declares where they lead: both must agree with the constants
+  const links = loadConfig(CONFIG).links, said = (label, n) => new RegExp(`(?<![\\d.])${String(n).replace(".", "\\.")}(?![\\d.])`).test(label);
+  const threshold = (id, fn) => state(id).thresholds.find((t) => t.fn === fn && t.op === "<");
+  const gaveUp = threshold(moods[0], "_stepCrowd");
+  assert.deepEqual([Number(gaveUp.c), gaveUp.actions.join()], [GIVE_UP.below, "_giveUp"], "who has lost their mood gives up waiting");
+  for (const l of links.filter((x) => x.from === moods[0] && /below/.test(x.label))) assert.ok(said(l.label, GIVE_UP.below), l.label);
+  assert.equal(links.filter((x) => x.from === moods[0] && /below/.test(x.label)).length, 2, "the others give up, and the town's people");
+  const enough = threshold(moods[2], "_move");
+  assert.deepEqual([Number(enough.c), enough.actions.join()], [HAD_ENOUGH, "_hadEnough"], "a visitor who has had enough goes home");
+  const own = links.find((x) => x.from === moods[2] && x.to === moods[2]);
+  assert.ok(said(own.label, HAD_ENOUGH) && /below/.test(own.label), own.label);
+  // what a trip did to the mood is a first-order lag of the trip memory, and has its price in the choice
+  const memory = state(moods[4]).writes.find((w) => w.kind === "lag");
+  assert.ok(memory, "the trip memory's mood is a lag towards what the last trip did to it");
+  const price = links.find((x) => x.from === moods[4] && x.to === "choice");
+  assert.ok(said(price.label, DEFAULT_TASTE.everybody.mood), `${price.label}: ${DEFAULT_TASTE.everybody.mood} min`);
+  // one mood a person: it goes to the stop and onto the bike, and comes back
+  for (const other of [moods[0], moods[3]]) assert.ok(links.some((x) => x.from === moods[1] && x.to === other) && links.some((x) => x.from === other && x.to === moods[1]), other);
+  // a resident's mood passes (a rate towards calm) and gets what a trip did to it
+  const town = state(moods[1]);
+  assert.ok(town.writes.filter((w) => w.kind === "rate" && w.fn === "step").length >= 2, "anger and joy pass");
+  assert.ok(town.writes.some((w) => w.fn === "_learn" && w.kind === "impulse"), "a bad trip costs mood, a good one gives a little back");
 });

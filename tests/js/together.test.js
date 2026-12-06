@@ -299,7 +299,7 @@ test("the choice of the mode: a mix by the length of the way; the record says wh
   assert.ok(card.rows.some((r) => r[0] === "Bike"));
   // the CSV names the mode
   const csv = t.tripsCSV().split("\n");
-  assert.match(csv[0], /,end,mode,went badly,with others$/);
+  assert.match(csv[0], /,end,mode,went badly,mood,with others$/);
   assert.ok(csv.slice(1).some((l) => /,(walk|bike|transit|car),/.test(l)));
 });
 

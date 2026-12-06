@@ -308,7 +308,7 @@ test("a full queue sends people to the next best stall; at midnight the stalls' 
   market._leaveQueues(v);
   v.plan = ["drink"];
   const task = market._nextTask(v, venue);
-  assert.deepEqual(task, { type: "queue", stall: free.id }, "the one stall of the kind with room");
+  assert.deepEqual(task, { type: "queue", stall: free.id, what: "drink" }, "the one stall of the kind with room");
   market.clear();
   // midnight
   run(world, 30);

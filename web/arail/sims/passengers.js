@@ -5,6 +5,9 @@
  * vehicle will stop, board through the doors, or alight and walk to an exit. A simple
  * social-force model keeps them apart. Their colour shows their mood (Türkis = happy, Gelb =
  * so-so, Rot = annoyed): waiting, crowding and disruptions make it worse, boarding makes it better.
+ * The mood is not only shown: who has lost it gives up waiting and leaves ({@link GIVE_UP}), so a
+ * stop where nothing comes empties instead of filling up; and an agent's mood is its owner's (the
+ * town's people bring theirs to the stop and take it home, where it weighs in their choice of the mode).
  *
  * Everything is in prototype metres and simulated seconds. The simulation only uses the
  * generic stop-area/dock/vehicle interfaces, so it works for new object types, too.
@@ -96,6 +99,13 @@ export const HOLD_MAX_S = 60;
 const OTHERS_KM = { rail: 30, road: 4 };
 /** Clock minutes the other passengers ride: their squeezed spaces cost mood for so long. */
 const OTHERS_RIDE_MIN = 10;
+/**
+ * Giving up: a person waiting whose mood has fallen below `below` has lost their patience. Of the
+ * other passengers the share `per_s` leaves each simulated second (about a minute later in the
+ * mean, 10 clock minutes: they go another way); agents are their owners' (the town's people give up
+ * at this mood, sims/town.js `_impatient`). Estimates.
+ */
+export const GIVE_UP = Object.freeze({ below: 0.1, per_s: 0.02 });
 
 /** The radius of a person in the crowd (m): half of {@link PUSH_M} for one space, with the square root of their space. */
 export const personRadius = (space = 1) => (PUSH_M / 2) * Math.sqrt(Math.max(0.1, space));
@@ -245,7 +255,7 @@ const WAVE_MEAN = 0.65;
 /** The figures of a stop since the layout was loaded (see `PassengerSimulation.stats`). */
 function emptyStats() {
   return {
-    boarded: 0, alighted: 0, doorS: 0, extra: { age: 0, aid: 0, luggage: 0 }, luggage: 0, aids: 0, squeezed: 0, moodLost: 0, held: 0,
+    boarded: 0, alighted: 0, doorS: 0, extra: { age: 0, aid: 0, luggage: 0 }, luggage: 0, aids: 0, squeezed: 0, moodLost: 0, held: 0, gaveUp: 0,
     denied: { step: 0, full: 0, wheelchair: 0 }, deniedGroups: {},
   };
 }
@@ -420,8 +430,9 @@ export class PassengerSimulation extends Simulation {
    * The figures of a stop area: people there and their mood, in and out per minute; since the layout
    * was loaded the people who got on and off, their seconds at the doors (in all, and what age, aids
    * and luggage added), those with heavy or bulky luggage and with an aid, those squeezed and the mood
-   * it cost them, the seconds the doors were held past the dwell, and the people left behind (by
-   * reason: step, full, wheelchair; and by group, core/mobility.js GROUPS).
+   * it cost them, the seconds the doors were held past the dwell, the people who gave up waiting
+   * (their mood was gone, {@link GIVE_UP}) and the people left behind (by reason: step, full,
+   * wheelchair; and by group, core/mobility.js GROUPS).
    */
   stats(areaId) {
     const c = this.crowds.get(areaId);
@@ -489,7 +500,7 @@ export class PassengerSimulation extends Simulation {
    * @param {((vehicle: object, dock: object) => boolean) | null} [options.accept] only board vehicles it accepts
    * @param {boolean} [options.anyDock] board at any dock of the area (default: true without dockId)
    * @param {number[] | null} [options.at] layout point (mm) the person comes from
-   * @param {number} [options.mood]
+   * @param {number} [options.mood] the mood it comes with (default: drawn, 0.7 … 0.95)
    * @param {object | null} [options.profile] its characteristics (default: the agent's `profile`, else drawn)
    * @param {number} [options.rideMin] clock minutes it will ride (a squeezed space costs mood for so long)
    * @returns {Person | null} null if the area does not exist
@@ -540,7 +551,8 @@ export class PassengerSimulation extends Simulation {
     const a = c.area, rng = this.rng, out = [];
     const access = this.access(a, vehicle);
     for (const agent of agents) {
-      const p = this._person(a, [0, 0], "onboard", rng.uniform(0.7, 0.92), null, agent?.profile ?? null);
+      // (an agent with a mood of its own gets off in it)
+      const p = this._person(a, [0, 0], "onboard", Number.isFinite(agent?.mood) ? agent.mood : rng.uniform(0.7, 0.92), null, agent?.profile ?? null);
       p.agent = agent;
       // a traveller who knows the exit it takes rode near it: off at the door closest to it
       const aim = towards?.(agent);
@@ -628,13 +640,33 @@ export class PassengerSimulation extends Simulation {
     c.stats.alighted++;
   }
 
-  /** A waiting person gives up and walks to the nearest exit (then `passenger.exited`). */
-  release(person) {
+  /**
+   * A person waiting has lost their patience (their mood is below {@link GIVE_UP}): they walk to the
+   * nearest exit and go another way; the stop counts them (`gaveUp`). Fewer wait then, so those who
+   * stay stand less close: the loop of the mood at a stop.
+   */
+  _giveUp(c, p) {
+    p.state = "leaving";
+    p.vehicle = null;
+    p.target = this._exit(c, p.pos);
+    c.stats.gaveUp++;
+  }
+
+  /**
+   * A waiting person of another simulation leaves the stop and walks to the nearest exit (then
+   * `passenger.exited`).
+   * @param {object} person as `enter` gave it
+   * @param {{gaveUp?: boolean}} [o] gaveUp: it lost its patience, and the stop counts it with those who
+   *   gave up waiting (`stats.gaveUp`); false: it leaves for another reason (a change of platform)
+   * @returns {boolean} whether it was at a stop
+   */
+  release(person, { gaveUp = false } = {}) {
     for (const c of this.crowds.values()) {
       if (!c.people.includes(person)) continue;
       person.state = "leaving";
       person.vehicle = null;
       person.target = this._exit(c, person.pos);
+      if (gaveUp) c.stats.gaveUp++;
       return true;
     }
     return false;
@@ -1015,6 +1047,8 @@ export class PassengerSimulation extends Simulation {
         }
       }
     }
+    // who has lost all patience goes another way (agents: their owners decide)
+    for (const p of c.people) if (p.state === "waiting" && !p.agent && p.mood < GIVE_UP.below && rng.chance(GIVE_UP.per_s * dt)) this._giveUp(c, p);
     this._move(c, dt, fx);
     this._holdDoors(c, dt);
     for (const q of [c.inTimes, c.outTimes]) while (q.length && q[0] < c.t - 60) q.shift();
@@ -1267,7 +1301,7 @@ export class PassengerSimulation extends Simulation {
     for (const a of areas) {
       const s = this.crowds.get(a.id)?.stats;
       if (!s) continue;
-      for (const k of ["boarded", "alighted", "doorS", "luggage", "aids", "squeezed", "moodLost", "held"]) st[k] += s[k];
+      for (const k of ["boarded", "alighted", "doorS", "luggage", "aids", "squeezed", "moodLost", "held", "gaveUp"]) st[k] += s[k];
       for (const k of Object.keys(st.extra)) st.extra[k] += s.extra[k];
       for (const [k, n] of Object.entries(s.denied)) st.denied[k] = (st.denied[k] || 0) + n;
     }
@@ -1285,6 +1319,7 @@ export class PassengerSimulation extends Simulation {
     }
     if (st.squeezed) rows.push(["Squeezed in", `${st.squeezed} ${st.squeezed === 1 ? "person" : "people"} · mood −${Math.round(st.moodLost * 100)} %`]);
     if (st.held >= 1) rows.push(["Doors held", `${Math.round(st.held)} s past the dwell`]);
+    if (st.gaveUp) rows.push(["Gave up waiting", `${st.gaveUp} ${st.gaveUp === 1 ? "person" : "people"}`]);
     return rows;
   }
 

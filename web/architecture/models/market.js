@@ -72,12 +72,12 @@ export const MARKET = [
     classes: [
       {
         name: "MarketSimulation", file: "web/arail/sims/market.js", kind: "class", extends: "Simulation", role: "The visitors of the market squares.",
-        attributes: ["visitors: Visitor[] — {origin, state, task, plan, bought, spent, mood}", "stalls: Map — per stall: queue, serving, sold, takings, waits", "rideQueues: Map — per ride: its queue", "tables: Map — the people at each standing table", "today: object — sold by goods, takings, came and left by how, rides (since midnight)"],
+        attributes: ["visitors: Visitor[] — {origin, state, task, plan, bought, spent, mood}", "stalls: Map — per stall: queue, serving, sold, takings, waits", "rideQueues: Map — per ride: its queue", "tables: Map — the people at each standing table", "today: object — sold by goods, takings, came and left by how, rides, early: who had enough and left with things still to do (since midnight)"],
         operations: [
           "validate(config) — static: open and close must be times of day", "hours()", "season() — {from, until}, MM-DD", "isOpen(minutes) — in its season and its hours", "present() — people at the market at this time of day, fewer in rain", "weatherShare() — 55 % in rain, 30 % in heavy rain", "hotDrinks() — hot drinks wanted 1.5 times at 3 °C and below, half at 18 °C and above", "target() — people who should be there now: none come in the last half hour", "venues() — the squares as walking grids", "step(dt)", "_noMarket(open) — open, but no square with stalls or rides: said once (scenario.message)", "_spawn(dt) — from the town and the ends of the streets",
           "_vehicleArrived(e) — visitors get off a train", "_comeIn(v, from, fromKey)", "_enterSquare(v, venue, gate)", "_plan(v, rng) — 2 to 5 things to do", "_nextTask(v, venue)", "_serve(dt)",
-          "_stayAt(v, venue, o, info, minutes, goods) — at a standing table", "_rides(venue)", "_move(dt)", "_stepOnSquare(v, venue, dt, push, neighbours)", "_goOut(v, t)", "_walkStreet(v, dt)", "_giveUp() — after 75 clock minutes at the station: home another way", "_afterJump() — the clock was set: the market as it would be", "_newDay() — midnight: the figures of today start again",
-          "clear()", "doing(v)", "describeAgent(agent)", "describeObject(o, card) — queue, waiting time, sold and takings of a stall; queue of a ride; visitors and sales of a square",
+          "_stayAt(v, venue, o, info, minutes, goods) — at a standing table", "_rides(venue)", "_move(dt)", "_stepOnSquare(v, venue, dt, push, neighbours)", "_hadEnough(v, what) — a visitor in a bad mood (below HAD_ENOUGH) drops what they still wanted (and what they queued for) and goes home", "_goOut(v, t)", "_walkStreet(v, dt)", "_giveUp() — after 75 clock minutes at the station: home another way", "_afterJump() — the clock was set: the market as it would be", "_newDay() — midnight: the figures of today start again",
+          "clear()", "doing(v)", "describeAgent(agent)", "describeObject(o, card) — queue, waiting time, sold and takings of a stall; queue of a ride; visitors and sales of a square, and who had enough today",
           "states() — the stalls by their queue, the visitors by their mood", "marketStats()", "pickables(view)", "card(hit)", "draw(view) — in winter coats, by mood or by purpose",
         ],
       },
@@ -86,7 +86,7 @@ export const MARKET = [
         attributes: ["walkable: Uint8Array — on the square, not on a stall or ride", "gates: object[] — {pos, dir, key, inside}", "fields: Map — the flow fields by place"],
         operations: ["_keepLargestArea()", "field(p) — Dijkstra over eight neighbours; kept by the cell it leads to, the 160 used last", "direction(f, p, target)", "free(p)", "nearestCell(p)", "randomPoint(rng)"],
       },
-      { name: "market", file: "web/arail/sims/market.js", kind: "module", role: "The day of a market.", attributes: ["MARKET_PROFILE — share of visitors by the hour, the most from 17:30 to 20:30", "MARKET_COLOUR — Rot, when people show the purpose of their trip"] },
+      { name: "market", file: "web/arail/sims/market.js", kind: "module", role: "The day of a market.", attributes: ["MARKET_PROFILE — share of visitors by the hour, the most from 17:30 to 20:30", "MARKET_COLOUR — Rot, when people show the purpose of their trip", "HAD_ENOUGH — 0.5: the mood below which a visitor has had enough"] },
     ],
     relations: [
       { from: "MarketSimulation", to: "Venue", kind: "creates", label: "venues()" },
@@ -110,10 +110,10 @@ export const MARKET = [
         ["a3", "action", "Walk the streets to the nearest gate of the square", "MarketSimulation._comeIn"],
         ["m2", "merge"],
         ["a4", "action", "The next thing to do: a stall (by its goods, queue and distance), the tree, a ride", "MarketSimulation._nextTask"],
-        ["d2", "decision", "Anything left, and the market open?"],
+        ["d2", "decision", "Anything left, the market open, and the mood not below 0.5 (HAD_ENOUGH, _hadEnough)?"],
         ["a5", "action", "Walk the flow field there, pushed by the crowd", "MarketSimulation._stepOnSquare"],
         ["d3", "decision", "What?"],
-        ["a6", "action", "Queue; served at the counter; pay", "MarketSimulation._serve"],
+        ["a6", "action", "Queue (out of it and home when the mood falls below 0.5); served at the counter; pay", "MarketSimulation._serve"],
         ["a7", "action", "Stay at a standing table to eat or drink", "MarketSimulation._stayAt"],
         ["a8", "action", "Queue at the gate, ride, get off", "MarketSimulation._rides"],
         ["a9", "action", "Look at the tree for a few minutes", "MarketSimulation._stepOnSquare"],
@@ -145,6 +145,7 @@ export const MARKET = [
     rules: [
       "Visitors want 2 to 5 things; three in four grown-ups a hot drink first. A stall is chosen by the weight of its goods (children: three times for what they like) / (1 + queue/4) / (1 + distance/40 m).",
       "A queue of 12 sends people to the next best stall of that kind; all of them that long, they give the item up, and it costs mood; waiting longer than a minute costs mood too.",
+      "A visitor whose mood has fallen below 0.5 (HAD_ENOUGH) has had enough: between two things to do, in a queue (which they leave, unless they are at the counter), or when every queue for the next thing is full, they leave what they still wanted and go home (today.early; on the square's card \"Had enough today\", on the visitor's \"Had enough\" with what was left). So long queues shorten themselves: fewer queue, fewer wait longer than a minute. One who then waits for a train takes the mood to the platform.",
       "When objects or the marker map change, the squares are made anew; people keep what they are doing while its stall, ride or gate is still there, else they leave its queue and table.",
       "At midnight the figures of the day start again: the market's and each stall's sales, takings and waiting times.",
       "Serving takes serve_s × 0.7 to 1.4; at a craft stall 45 % buy. Drinks and food are eaten on the spot at a standing table (four places), else in front of the stall, for the goods' stay in clock minutes.",

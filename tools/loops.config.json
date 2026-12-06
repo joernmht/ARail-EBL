@@ -147,10 +147,6 @@
   "rev": "main",
   "depth": 2,
   "open": {
-    "web/arail/sims/cycling.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table",
-    "web/arail/sims/market.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table; it is handed on as the passengers' mood when a visitor boards",
-    "web/arail/sims/passengers.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table",
-    "web/arail/sims/town.js:mood": "shown, not fed back: the code only draws it (the colour of each person, the cards, the overview), no behaviour depends on it; the loop closes through whoever watches the table; what a resident learns from a trip goes into the trip memory, not into the mood",
     "web/arail/ops/story.js:mood": "the mood of the people in a scripted scene of the rail operations' story: set from a table at each step and only drawn"
   },
   "hidden": true,
@@ -169,7 +165,8 @@
     "web/arail/sims/market.js:mood": "Market visitors' mood",
     "web/arail/sims/passengers.js:mood": "Passengers' mood",
     "web/arail/sims/town.js:mood": "Residents' mood",
-    "web/arail/ops/story.js:mood": "Rail operations story: mood of a scene"
+    "web/arail/ops/story.js:mood": "Rail operations story: mood of a scene",
+    "web/arail/core/modes.js:mood": "Trip memory: what a mode does to the mood"
   },
   "declaredTitle": "Declared by hand: what the code does through other modules or through time",
   "blocks": [
@@ -178,14 +175,7 @@
       "kind": "fn",
       "label": "Mode choice (town.js _choose)",
       "tf": "P(m) ∝ exp(−0.07 · cost_m)",
-      "text": "A logit over the cost of each mode: perceived(time · ratio) − habit · [last mode] + bad · anger, the ratio being the town's experience of the hour times the person's own memory of the way. The chosen mode's trip ends in _learn, which feeds the trip memory, the town's experience and the resident's mood: the learning loops close through the trips made."
-    },
-    {
-      "id": "watch",
-      "kind": "human",
-      "label": "Whoever watches the table",
-      "tf": "colours, cards, states",
-      "text": "The mood of passengers, residents, market visitors and cyclists drives no behaviour in the simulations: the code only shows it (the colour of each person, the cards, the states of the overview). Their loops close through the people who watch and change the layout, the service or the disruptions. The role games close theirs in the code: a threshold phones the player, the answer goes back."
+      "text": "A logit over the cost of each mode: perceived(time · ratio) − habit · [last mode] + bad · anger − mood · 20 min, the ratio being the town's experience of the hour times the person's own memory of the way, the mood what the mode's trips on this way cost the person of it (moodCost). The chosen mode's trip ends in _learn, which feeds the trip memory (ratio, bad, mood), the town's experience and the resident's mood: the loops close through the trips made."
     }
   ],
   "links": [
@@ -225,34 +215,64 @@
       "label": "the trip (_learn)"
     },
     {
+      "from": "web/arail/core/modes.js:mood",
+      "to": "choice",
+      "label": "mood · 20 min (moodCost)"
+    },
+    {
+      "from": "choice",
+      "to": "web/arail/core/modes.js:mood",
+      "label": "trip: its worst moment and its end (felt)"
+    },
+    {
+      "from": "web/arail/sims/town.js:mood",
+      "to": "web/arail/core/modes.js:mood",
+      "label": "felt: worst moment and end against the start (_learn)"
+    },
+    {
+      "from": "web/arail/sims/town.js:mood",
+      "to": "web/arail/sims/passengers.js:mood",
+      "label": "the person's mood at the stop (pax.enter)"
+    },
+    {
+      "from": "web/arail/sims/passengers.js:mood",
+      "to": "web/arail/sims/town.js:mood",
+      "label": "taken home from the stop (_moodFrom)"
+    },
+    {
+      "from": "web/arail/sims/town.js:mood",
+      "to": "web/arail/sims/cycling.js:mood",
+      "label": "the person's mood on the bike (ride)"
+    },
+    {
+      "from": "web/arail/sims/cycling.js:mood",
+      "to": "web/arail/sims/town.js:mood",
+      "label": "taken home from the ride (_moodFrom)"
+    },
+    {
       "from": "web/arail/sims/market.js:mood",
       "to": "web/arail/sims/passengers.js:mood",
       "label": "mood on entering (pax.enter)"
     },
     {
-      "from": "web/arail/game/contract-manager.js:health",
-      "to": "web/arail/game/contract-manager.js:health",
-      "label": "below 0.35: own failures × 1.5 (_rates) → penalties"
+      "from": "web/arail/sims/passengers.js:mood",
+      "to": "web/arail/sims/passengers.js:mood",
+      "label": "below 0.1: gives up waiting (_giveUp) → fewer wait, less crowding"
     },
     {
       "from": "web/arail/sims/passengers.js:mood",
-      "to": "watch",
-      "label": "colour"
-    },
-    {
-      "from": "web/arail/sims/town.js:mood",
-      "to": "watch",
-      "label": "colour"
+      "to": "web/arail/core/modes.js:bad",
+      "label": "below 0.1: one of the town gives up (_impatient) → the trip went badly"
     },
     {
       "from": "web/arail/sims/market.js:mood",
-      "to": "watch",
-      "label": "colour"
+      "to": "web/arail/sims/market.js:mood",
+      "label": "below 0.5: has had enough, leaves the queue and goes home (_hadEnough) → shorter queues"
     },
     {
-      "from": "web/arail/sims/cycling.js:mood",
-      "to": "watch",
-      "label": "colour"
+      "from": "web/arail/game/contract-manager.js:health",
+      "to": "web/arail/game/contract-manager.js:health",
+      "label": "below 0.35: own failures × 1.5 (_rates) → penalties"
     }
   ],
   "footer": "<p>Drawn from the code by regelkreis (<code>tools/regelkreis</code>); <code>npm run loops</code> draws it again, and <code>npm test</code> fails while it is not what the code gives.</p><p><a href=\"../\">ARail-EBL</a> · <a href=\"../architecture/\">Architecture</a> · <a href=\"../impressum/\" lang=\"de\">Impressum</a> · <a href=\"../datenschutz/\" lang=\"de\">Datenschutz</a></p>"
