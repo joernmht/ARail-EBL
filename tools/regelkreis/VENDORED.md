@@ -13,7 +13,7 @@ The copy is regelkreis at commit `ab4622e7bc32d1f862029e7b9cf8b31446506ee9` (5 D
 
 Changed here and not in regelkreis yet (take them there before the next update, or they are lost with it):
 
-- `src/extract.js`: an `ignore` for a whole name (`file:name`) that is one of the `states` is refused; an `ignore` counts as used only when what it leaves out is a write of a state or is updated like one.
+- `src/extract.js`: an `ignore` for a whole name (`file:name`) that is one of the `states` is refused, and the message names every receiver of that name in the file; an `ignore` counts as used only when what it leaves out is a write of a state or is updated like one.
 - `src/audit.js`: the wording of the problem for an `ignore` that leaves out nothing.
 - `src/build.js`: every `<` of the model is written as `\u003c` in the page; the title is put in by a function.
 - `test/audit.test.js`, `test/build.test.js`: the tests of these.

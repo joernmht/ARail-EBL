@@ -116,6 +116,12 @@ test("an ignore for a whole name takes no state with it: a state is left out thr
   // (before: the state's writes were dropped with the helper's, and the state was gone from the diagram and the audit without a word)
   assert.throws(() => run(src, { states: ["mood"], ignore: ["a.js:mood"] }), /"ignore" has a\.js:mood, which leaves out every write of "mood" in a\.js, and "mood" is a state \(line 2\)\. Name the receiver whose writes are meant: "a\.js:mood@fx"/);
   assert.throws(() => run(src, { states: ["mood"], ignore: ["a.js:*"] }), /"ignore" has a\.js:\*, which leaves out every write of "mood"/);
+  // the state's write first, the helper's after it: the message names both receivers, not the first one's (which is the state's)
+  const stateFirst = `class D {
+    wait(p, dt) { p.mood = Math.max(0, p.mood - 0.01 * dt); }
+    effects(fx, e) { fx.mood = Math.max(-1, fx.mood + e.mood); }
+  }`;
+  assert.throws(() => run(stateFirst, { states: ["mood"], ignore: ["a.js:mood"] }), /\(line 2\)\. Name the receiver whose writes are meant: "a\.js:mood@fx" or "a\.js:mood@p" \(the state is written through one of them\)\./);
   const r = run(src, { states: ["mood"], ignore: ["a.js:mood@fx"], open: { "a.js:mood": "shown" } });
   assert.deepEqual(r.analysis.states.map((s) => [s.id, s.writes.length]), [["a.js:mood", 1]], "p.mood is the state, fx.mood is left out");
   assert.deepEqual(r.problems, []);
@@ -154,21 +160,27 @@ test("links name where they reach as {file, line, col} only, couplings too (no s
 
 test("the command line: audit exits 1 and names the problem; 0 when all is well", async () => {
   const { spawnSync } = await import("node:child_process");
-  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
   const dir = mkdtempSync(join(tmpdir(), "regelkreis-"));
-  writeFileSync(join(dir, "a.js"), GAME);
-  const bin = new URL("../bin/regelkreis.js", import.meta.url).pathname;
-  const cli = (config) => {
-    writeFileSync(join(dir, "regelkreis.config.json"), JSON.stringify({ include: ["a.js"], states: ["patience", "strain", "mood"], ...config }));
-    return spawnSync(process.execPath, [bin, "audit", "-c", join(dir, "regelkreis.config.json")], { encoding: "utf8" });
-  };
-  const bad = cli({});
-  assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /1 problem:\n- a\.js:mood is in no loop and feeds none/);
-  assert.match(bad.stdout, /^open +a\.js:mood$/m);
-  const good = cli({ open: { "a.js:mood": "shown" } });
-  assert.equal(good.status, 0, good.stderr);
-  assert.match(good.stdout, /^closed loop +a\.js:patience —\(< 60 → _call \(a decision\)\)→ a\.js:patience$/m);
+  try {
+    writeFileSync(join(dir, "a.js"), GAME);
+    // (a path, not the URL's: a checkout in a folder with a space, or on Windows, is found too)
+    const bin = fileURLToPath(new URL("../bin/regelkreis.js", import.meta.url));
+    const cli = (config) => {
+      writeFileSync(join(dir, "regelkreis.config.json"), JSON.stringify({ include: ["a.js"], states: ["patience", "strain", "mood"], ...config }));
+      return spawnSync(process.execPath, [bin, "audit", "-c", join(dir, "regelkreis.config.json")], { encoding: "utf8" });
+    };
+    const bad = cli({});
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /1 problem:\n- a\.js:mood is in no loop and feeds none/);
+    assert.match(bad.stdout, /^open +a\.js:mood$/m);
+    const good = cli({ open: { "a.js:mood": "shown" } });
+    assert.equal(good.status, 0, good.stderr);
+    assert.match(good.stdout, /^closed loop +a\.js:patience —\(< 60 → _call \(a decision\)\)→ a\.js:patience$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

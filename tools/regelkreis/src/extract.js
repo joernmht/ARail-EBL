@@ -483,6 +483,7 @@ export function analyse(files, config = {}) {
     return states.get(id);
   };
 
+  const refused = new Map(); // `${file}:${key}` of a state an `ignore` for the whole name would take → the receivers it is written through
   for (const u of units) {
     walk(u.ast, (n, anc) => {
       if (n.type !== "AssignmentExpression" && n.type !== "UpdateExpression") return;
@@ -495,8 +496,11 @@ export function analyse(files, config = {}) {
       // a state by its name is left out through its receiver only: an entry for the whole name would take the file's state with it, without a word
       const whole = left.find((k) => !ignorePatterns[k].includes("@"));
       if (whole != null && isState(s.key)) {
-        throw new Error(`"ignore" has ${ignorePatterns[whole]}, which leaves out every write of "${s.key}" in ${u.file}, and "${s.key}" is a state (line ${n.loc.start.line}). `
-          + `Name the receiver whose writes are meant: "${id}@${s.via ?? "<receiver>"}".`);
+        // refused once the pass has seen every write of the name in the file: the message names all their receivers,
+        // not the first one's, which may be the state's own
+        const r = refused.get(id) || refused.set(id, { pattern: ignorePatterns[whole], file: u.file, key: s.key, line: n.loc.start.line, vias: new Set() }).get(id);
+        r.vias.add(s.via ?? "<receiver>");
+        return;
       }
       const c = classify(n, unwrap(target), u, fn, anc, at);
       if (!c) return;
@@ -528,6 +532,11 @@ export function analyse(files, config = {}) {
       if (c.kind === "accumulator") accumulators.push({ state: st, fn, write: w, unit: u });
       else st.writes.push(w);
     });
+  }
+  for (const [id, r] of refused) {
+    const vias = [...r.vias].sort();
+    throw new Error(`"ignore" has ${r.pattern}, which leaves out every write of "${r.key}" in ${r.file}, and "${r.key}" is a state (line ${r.line}). `
+      + `Name the receiver whose writes are meant: ${vias.map((v) => `"${id}@${v}"`).join(" or ")}${vias.length > 1 ? " (the state is written through one of them)" : ""}.`);
   }
 
   /* -------------------------------------------------------------- pass 2: calls of accumulators */
