@@ -892,7 +892,7 @@ export const GAMES = [
       {
         name: "ticket", file: "web/arail/game/ticket.js", kind: "module", role: "Tickets: made, signed and checked; the mark of a day. Web Crypto, no DOM.",
         attributes: ["TICKET_FORMAT — 1", "TICKET_KINDS — B the Bahnsteigkarte, F the Führerschein", "NAME_MAX — 60 characters", "MARK_WORDS — 16 railway words", "MARK_COLOURS — 6 colours of the corporate design"],
-        operations: ["base32(bytes)", "toBase64Url(text)", "fromBase64Url(s)", "cleanName(name)", "localDate(d)", "daysBetween(from, to)", "dayMark(date)", "issueTicket(t)", "checkTicket(code, today) — genuine or why not, and how many days ago"],
+        operations: ["base32(bytes)", "toBase64Url(text)", "fromBase64Url(s)", "cleanName(name) — in one form of its letters (NFC), spaces folded, cut", "sameName(a, b) — one person's: the same letters in whatever form and case", "localDate(d)", "daysBetween(from, to)", "dayMark(date)", "issueTicket(t)", "ticketCode(text) — the code in what was pasted: itself, or the end of a link", "checkTicket(code, today) — genuine or why not, and how many days ago"],
       },
     ],
     relations: [
@@ -947,11 +947,11 @@ export const GAMES = [
       {
         name: "ExamPage", file: "web/game/exam/exam.js", kind: "class", role: "The tests on a phone: home, the questions, the result with the ticket.",
         attributes: ["banks: object — the banks loaded", "labMap: object — the lab's photo map", "test — the test drawn", "answers: number[] — the option chosen for each question", "at: number — the question shown", "tickets: object[] — the tickets kept, checked again"],
-        operations: ["init()", "bank(id)", "loadTickets()", "open(id) — the test needed before is passed, by a ticket in the name typed", "home()", "drawTests()", "drawTickets()", "showTicket(t)", "start(id) — a new seed", "resume(cur) — the same test, its answers kept", "persist()", "drawQuestion()", "answer(i)", "next()", "leave()", "key(e)", "finish() — the score, the ticket when passed; a pass is kept apart (PENDING_KEY) until its ticket is stored, and a ticket that cannot be signed (no https) said so", "signPending() — a pass kept is signed on the next secure load at this address", "store(p) — a ticket made and kept, the pass let go", "drawTicket(t)"],
+        operations: ["init()", "kept() — the test being taken, as the device keeps it", "bank(id) — loaded once; it throws when the file cannot be had or read", "failed(cur) — the questions could not be loaded: the home screen says so and offers to try again; for the test kept on the device also to discard it (a new test that never began keeps nothing)", "discard() — the kept test thrown away, after asking", "loadTickets() — a ticket kept twice (its code and its link) is one", "open(id) — the test needed before is passed, by a ticket in the name typed (sameName)", "home()", "drawTests()", "drawTickets()", "showTicket(t)", "start(id) — a new seed; the test kept on the device goes on when it is the same one in the same name, another one takes its place", "resume(cur) — the same test, its answers kept; failed(cur) when its questions cannot be loaded", "persist()", "drawQuestion()", "answer(i)", "next()", "leave()", "key(e)", "finish() — the score, the ticket when passed; a pass is kept apart (PENDING_KEY) until its ticket is stored, and a ticket that cannot be signed (no https) said so", "signPending() — a pass kept is signed on the next secure load at this address", "store(p) — a ticket made and kept, the pass let go", "drawTicket(t)"],
       },
       {
         name: "pictures", file: "web/game/exam/pictures.js", kind: "module", role: "The pictures of the tests: the lab's photos, the plan and the control table.",
-        operations: ["svg(tag, attrs, ...children)", "usePhotos(labMap, base) — where the lab's photos are", "photoSrc(id)", "picture(p)", "allPictures(labMap) — one of every kind, for the browser tests"],
+        operations: ["svg(tag, attrs, ...children)", "usePhotos(labMap, base) — where the lab's photos are", "photoSrc(id)", "picture(p)", "stationText(p, station) — the station's plan in words: what is lit or ringed by where it lies, never by a name the picture does not write, then the names it writes with their places", "allPictures(labMap) — one of every kind, for the browser tests"],
       },
       {
         name: "card", file: "web/game/exam/card.js", kind: "module", role: "A ticket's card, its link, saving it as a picture.",
@@ -960,7 +960,7 @@ export const GAMES = [
       },
       {
         name: "check", file: "web/game/exam/check/check.js", kind: "module", role: "The check page: today's mark, the verdict on a ticket.",
-        operations: ["insecure() — without Web Crypto (not https) nothing is checked, and the page says so", "today()", "check(code)", "hashCode() — the code after #, decoded where it can be"],
+        operations: ["insecure() — without Web Crypto (not https) nothing is checked, and the page says so", "today()", "check(code) — the verdict; a genuine ticket can be kept, as its bare code and once", "hashCode() — the code after #, decoded where it can be"],
       },
       {
         name: "keys", file: "web/game/exam/keys.js", kind: "module", role: "What the browser keeps.",

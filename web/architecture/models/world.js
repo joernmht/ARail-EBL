@@ -384,7 +384,7 @@ export const WORLD = [
     }],
     rules: [
       "Byte mode only: a link of a few hundred characters fits a version below 20 at level M.",
-      "The penalty is the standard's four rules (runs, 2×2 blocks, finder-like patterns, the share of dark modules); the tests decode what it makes with two independent decoders.",
+      "The penalty is the standard's four rules (runs, 2×2 blocks, finder-like patterns, the share of dark modules); the tests read what it makes back with a reader of their own, written for them (tests/js/game-exam.test.js), and check that every block is a Reed–Solomon codeword.",
     ],
   },
   {

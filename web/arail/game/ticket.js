@@ -87,8 +87,14 @@ export function fromBase64Url(s) {
   return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-/** A name as a ticket keeps it: spaces folded, cut to NAME_MAX. */
-export const cleanName = (name) => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+/**
+ * A name as a ticket keeps it: its letters in one form (NFC: "ö" as one character, however it was typed
+ * or pasted), spaces folded, cut to NAME_MAX.
+ */
+export const cleanName = (name) => String(name ?? "").normalize("NFC").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+
+/** Whether two names are one person's: the same letters, in whatever form and case (a ticket made before names were kept in one form too). */
+export const sameName = (a, b) => cleanName(a).toLocaleLowerCase() === cleanName(b).toLocaleLowerCase();
 
 /** A date as YYYY-MM-DD in the local time of the device. */
 export function localDate(d = new Date()) {
@@ -127,6 +133,20 @@ export async function issueTicket(t) {
   return { kind: t.kind, name, date: t.date, right: t.right, total: t.total, serial: t.serial, sig, code: `${toBase64Url(payload)}.${sig}`, mark: await dayMark(t.date) };
 }
 
+/** A ticket's code where it stands at the end of a text: its fields, a dot, its signature. */
+const CODE = /([A-Za-z0-9_-]+)\.([A-Z2-9]{16})\s*$/;
+
+/**
+ * The ticket code in what was pasted or scanned: the code itself, or the end of a link to the check
+ * page. Null when there is none.
+ * @param {string} text
+ * @returns {string | null}
+ */
+export function ticketCode(text) {
+  const m = String(text ?? "").trim().match(CODE);
+  return m ? `${m[1]}.${m[2]}` : null;
+}
+
 /**
  * Read and check a ticket's code (or a link that ends in it).
  * @param {string} code
@@ -134,7 +154,7 @@ export async function issueTicket(t) {
  * @returns {Promise<{ok: boolean, reason?: string, ticket?: object, days?: number}>} ok: genuine; reason: why not
  */
 export async function checkTicket(code, today = localDate()) {
-  const m = String(code ?? "").trim().match(/([A-Za-z0-9_-]+)\.([A-Z2-9]{16})\s*$/);
+  const m = String(code ?? "").trim().match(CODE);
   if (!m) return { ok: false, reason: "This is no ticket code." };
   let fields;
   try {

@@ -182,7 +182,9 @@ export function photoQuestions(labMap) {
   const first = (place) => place.split(/[\s:,]/)[0];
   return photos.map((p, i) => {
     const others = places.filter((q) => first(q) !== first(p.place));
-    const wrong = [0, 1, 2].map((k) => others[(i + k * 3) % others.length]);
+    // three other places, spread over the list; with few places a stride of 3 would come back to the same one
+    const n = others.length, stride = [3, 1].find((d) => new Set([0, d, 2 * d].map((x) => x % n)).size === 3) ?? 1;
+    const wrong = [0, 1, 2].map((k) => others[(i + k * stride) % n]);
     return {
       id: `photo-where-${p.id}`, topic: "places", text: "Where on the layout was this photo taken?",
       picture: { kind: "photo", photo: p.id },

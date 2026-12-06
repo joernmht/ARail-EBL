@@ -48,6 +48,17 @@ Each attempt draws its questions anew, so two students do not get the same test 
 is not the first again. A test begun is kept with its answers: a reload goes on where it was, and an
 answer given cannot be taken back. On a keyboard, 1 to 5 choose an option and Enter goes on.
 
+If the questions cannot be loaded (the lab's Wi-Fi is gone, say), the page says so and offers *Try
+again*. A test that was being taken stays kept on the device and goes on from its question then;
+*Start* on the same test in the same name goes on with it too. Another test, or the same one in
+another name (a shared tablet), takes its place, and *Discard the test* throws it away (after
+asking), so a file that stays away blocks nothing else.
+
+For screen readers every picture says what it shows. The plan of the station says where a lit route
+runs by places (*from signal A at the left end of the station, over 3 points, 2 of them diverging,
+into the middle of the 3 platform tracks*) and never by the name the question asks for, then the
+names the picture writes, each with its place.
+
 ## Where the questions come from
 
 The pool of a test is its **bank**, written by hand (`web/game/exam/bahnsteigkarte.json`,
@@ -131,7 +142,10 @@ any phone camera opens it.
   genuine ticket opened on the check page can be kept on that device (*This is my ticket: keep it on
   this phone*): a Bahnsteigkarte passed on a laptop opens the Führerschein on the phone. It opens
   it only for the name on the ticket, so a ticket kept by mistake on a staff phone or a shared
-  tablet opens nothing for anybody else.
+  tablet opens nothing for anybody else. The name counts by its letters, not by how they were
+  typed: "ö" pasted as "o" with a combining mark and "ö" from the phone's keyboard are the same
+  name, in capitals or not. A ticket is kept once, whether its link or its bare code was opened or
+  pasted.
 - **Save as picture** saves the card as a PNG.
 
 How hard it is to forge: the key is in the published code, hidden in parts. That stops a changed
