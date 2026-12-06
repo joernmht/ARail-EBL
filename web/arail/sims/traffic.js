@@ -32,14 +32,18 @@
  * car at the pace of the slowest of them, and loading and unloading at the car takes its time
  * (`carLegTime`: luggage into the boot, a pram folded, a wheelchair user into the seat).
  *
+ * A car is a `Car` (car.js): what it looks like, how long it is and what its card says. Another simulation
+ * drives a vehicle of its own through the traffic as a subclass of it (`TrafficSimulation.send`:
+ * the maintenance vans of infra/van.js): from a place to a place, under the same rules as every car.
+ *
  * The example plugin `web/plugins/road-traffic.js` is a simpler version (cars per street, no
  * junctions); both can run side by side.
  * @module arail/sims/traffic
  */
 import { Simulation } from "../core/simulation.js";
 import { createRng, dist2, dot2, pointSegment, polylineAt, polylinePoint, polylineProject, rectBetween, sub2 } from "../core/math.js";
-import { CD, grey, mix, shade } from "../core/colors.js";
-import { APPROACH_M, approachPrio, blockerAfter, boxFaces, entering, followSpeed, junctionAhead, junctionPatience, leaderAhead, lightAt, mustYield, RoadUsers, speedAlong, squeezing, waitFor } from "../core/transit.js";
+import { CD, grey, mix } from "../core/colors.js";
+import { APPROACH_M, approachPrio, blockerAfter, entering, followSpeed, junctionAhead, junctionPatience, leaderAhead, lightAt, mustYield, RoadUsers, speedAlong, squeezing, waitFor } from "../core/transit.js";
 import { hiddenAt, joinPaths } from "../core/network.js";
 import { Person, Population } from "../core/people.js";
 import { carLegTime, drawProfile, mobilityOf, walkingSpeed } from "../core/mobility.js";
@@ -48,6 +52,7 @@ import { NEAR_MISS_BRAKE, peopleAhead } from "../core/walking.js";
 import { parkingTerms } from "../objects/parking.js";
 import { hasShops } from "../objects/building-kit.js";
 import { drawPerson, personLooks } from "./passengers.js";
+import { Car } from "./car.js";
 
 /** Muted CD colours, and many greys, white and black (most cars are). */
 export const CAR_COLOURS = [
@@ -68,11 +73,7 @@ export const OCCUPANCY_BY_PURPOSE = {
   through: [0.68, 0.24, 0.06, 0.02],
 };
 
-/** Labels of the purposes for the cards. */
-const PURPOSE_WORDS = { work: "to work", shopping: "to the shops", visit: "a visit", home: "home", through: "through the town" };
-
-const LENGTH_M = 4.4;
-const WIDTH_M = 1.8;
+const LENGTH_M = Car.length_m;
 const ACCEL = 2.0; // m/s²
 const BRAKE = 2.5; // comfortable braking (m/s²)
 const HARD = 7; // hardest braking (m/s²)
@@ -350,7 +351,7 @@ export class TrafficSimulation extends Simulation {
   _pose(car) {
     const p = car.path;
     let front = polylinePoint(p.points, car.s, p.lengths);
-    let rear = polylinePoint(p.points, Math.max(0, car.s - this.mm(LENGTH_M)), p.lengths);
+    let rear = polylinePoint(p.points, Math.max(0, car.s - this.mm(car.length_m)), p.lengths);
     const d = sub2(front, rear);
     // (unit2(d), with the length worked out once)
     const l = Math.hypot(d[0], d[1]);
@@ -425,18 +426,18 @@ export class TrafficSimulation extends Simulation {
     return joinPaths([a, b]);
   }
 
-  /** Make a car for a route (centre-line path); null if the route is too short. */
-  _car(net, route, dest, s0 = 0, crew = null) {
+  /** Make a car (of the class `Type`) for a route (centre-line path); null if the route is too short. */
+  _car(net, route, dest, s0 = 0, crew = null, Type = Car) {
     if (!route || route.length < this.mm(LENGTH_M * 2)) return null;
     const path = net.drivingLine(route);
     const junctions = net.junctionsAlong(route, path);
     const crossings = net.crossingsAlong(route, path);
     const people = crew || this._crew("through");
-    return {
+    return new Type({
       id: `car${nextCarId++}`, seq: ++this._seq, kind: "car", path, route, dest, destPos: net.nodes[dest]?.pos, junctions, crossings, s: s0, v: 0, waited: 0,
       factor: this.rng.uniform(0.85, 1.05), colour: this.rng.pick(CAR_COLOURS), net, purpose: "through", shift: 0,
       driver: people.driver, passengers: people.passengers, origin: net.nodes[route.nodes[0]]?.pos ?? null,
-    };
+    });
   }
 
   /** Point a car (or a new one) at a new route. */
@@ -568,6 +569,43 @@ export class TrafficSimulation extends Simulation {
     then?.({ pos: pos ?? null, parked: parked ?? null, ratio });
   }
 
+  /**
+   * A vehicle of another simulation on a trip of its own (a maintenance van on its way to an asset):
+   * a car of the class `type` with its people in it, from the street nearest `from` to the street
+   * nearest `to`, through the traffic like every car. It comes on top of the cars from beyond the
+   * layout, and the town learns from its drive as from any other.
+   * @param {{type?: typeof Car, people: object[], from: number[], to: number[], purpose?: string, fields?: object,
+   *   onArrive?: (at: {pos: number[] | null, parked: null, ratio: number}) => void}} o
+   *   people: the driver first; from, to: layout mm; fields: more of its own; onArrive: when it stands
+   *   at the end of its way (or the streets changed under it: then it is not at the end of its `path`)
+   * @returns {Car | null} the vehicle; null where it cannot start now: no streets, no way, or another
+   *   vehicle stands where it would pull out (ask again)
+   */
+  send({ type = Car, people, from, to, purpose = "service", fields = {}, onArrive = null }) {
+    const net = networkOf(this.world);
+    if (!this.enabled || !net || net.empty || !people?.length || !from || !to) return null;
+    const a = net.nearestNode(from, { mode: "car" }), b = net.nearestNode(to, { mode: "car" });
+    if (!a || !b || a === b) return null;
+    const clear = this.mm(LENGTH_M + 6);
+    for (const u of this._allUsers()) if (dist2(u.front, a.pos) < clear || dist2(u.rear, a.pos) < clear) return null;
+    const route = net.route(a, b, { mode: "car" });
+    const car = route ? this._car(net, route, b.id, 0, { driver: people[0], passengers: people.slice(1) }, type) : null;
+    if (!car) return null;
+    Object.assign(car, { purpose, owner: people[0], sent: true, onArrive, ...fields });
+    this.cars.push(this._begin(car));
+    // (the others, and the next vehicle sent from the same place, see it at once)
+    this._users.push(this._pose(car));
+    return car;
+  }
+
+  /** Take a vehicle off the streets at once (one sent with `send` whose trip is called off); nobody is told. */
+  withdraw(car) {
+    if (!this.cars.includes(car)) return false;
+    car.onArrive = null;
+    this.cars = this.cars.filter((c) => c !== car);
+    return true;
+  }
+
   /** A new car where a street ends at the edge of the layout (or anywhere on a ring): through the town or to a building in it. */
   _enter(net) {
     const ends = net.boundaryNodes();
@@ -651,10 +689,10 @@ export class TrafficSimulation extends Simulation {
       for (let k = 0; k < n; k++) {
         const purpose = residents ? "home" : f.access === "employees" ? "work" : f.access === "customers" ? "shopping" : "visit";
         const crew = this._crew(purpose);
-        const car = {
+        const car = new Car({
           id: `car${nextCarId++}`, seq: ++this._seq, kind: "car", colour: this.rng.pick(CAR_COLOURS), purpose, driver: crew.driver, passengers: crew.passengers,
           destName: f.for ? this.world.getObject(f.for)?.name ?? null : null, permits: residents ? new Set([f.id]) : null, fee: 0, why: "",
-        };
+        });
         const slot = parking.take(f.id, car, f.spots[this.rng.int(Math.max(1, f.spots.length))]?.pos ?? null);
         if (!slot) break;
         // residents leave in the morning rush or stay; the others by their purpose
@@ -1009,7 +1047,7 @@ export class TrafficSimulation extends Simulation {
       }
     }
     // people on the street ahead (they cross, or a gap was misjudged): stop before them
-    const person = this.world.walking.onRoad.length ? peopleAhead(this.world, me.front, me.dir, look, this.mm(WIDTH_M / 2 + 0.6), car.shift ? null : { points: p.points, lengths: p.lengths, length: p.length, s: car.s }) : Infinity;
+    const person = this.world.walking.onRoad.length ? peopleAhead(this.world, me.front, me.dir, look, this.mm(car.width_m / 2 + 0.6), car.shift ? null : { points: p.points, lengths: p.lengths, length: p.length, s: car.s }) : Infinity;
     if (person < Infinity) {
       // a near miss: only the hardest braking stops the car before them (counted once)
       if (!car.braking && car.v > 2 && this.meters(person) - PEOPLE_GAP_M < (car.v * car.v) / (2 * NEAR_MISS_BRAKE)) this.world.walking.nearMisses++;
@@ -1107,35 +1145,13 @@ export class TrafficSimulation extends Simulation {
     if (!this.enabled) return [];
     return this.cars.map((car) => {
       const { front, rear } = this._pose(car);
-      return { key: `car:${car.id}`, kind: "car", label: "Car", outline: rectBetween(rear, front, this.mm(WIDTH_M)), z0: 0, z1: this.mm(1.45), owner: this, ref: car };
+      return { key: `car:${car.id}`, kind: "car", label: car.constructor.label, outline: rectBetween(rear, front, this.mm(car.width_m)), z0: 0, z1: this.mm(car.height_m), owner: this, ref: car };
     });
   }
 
-  /** The card of a car: who drives it where, with whom, on which route, where it will park; driving or waiting, its speed. */
+  /** The card of a car (`Car.card`; a vehicle of another simulation writes its own). */
   card(hit) {
-    const car = hit.ref, kmh = Math.round(car.v * 3.6);
-    const rows = [["Speed", `${kmh} km/h`]];
-    if (car.driver?.name) rows.push(["Driver", car.owner ? `${car.driver.name} (lives in the town)` : car.driver.name]);
-    const n = car.passengers?.length ?? 0;
-    rows.push(["Riding along", n ? car.passengers.map((p) => p.name).join(", ") : "nobody"]);
-    const load = this._loadTime(car);
-    if (load > 0) rows.push(["At the car", `${Math.round(load)} s to load and unload`]);
-    rows.push(["Trip", PURPOSE_WORDS[car.purpose] ?? car.purpose]);
-    if (car.destName) rows.push(["To", car.destName]);
-    const plan = car.plan;
-    if (plan) {
-      rows.push(["Planned route", `${plan.km.toFixed(1)} km, about ${Math.max(1, Math.round(plan.minutes))} min`]);
-      if (plan.facility) rows.push(["Parks at", `${plan.facility.label}, ${Math.round(plan.walkM)} m to walk`], ["Parking costs", plan.free ? plan.why || "free" : `${plan.fee.toFixed(2)} € (${plan.why})`]);
-    }
-    const sections = plan?.options?.length > 1 ? [{ title: "Parking on the map", lines: plan.options.map((o) => `${o.label}: ${Math.round(o.minutes * 10) / 10} min, ${Math.round(o.walkM)} m on foot, ${o.fee ? `${o.fee.toFixed(2)} €` : "free"}${o.full ? ", full" : ""}`) }] : [];
-    return {
-      title: "Car",
-      subtitle: "Road traffic",
-      status: car.passing ? (car.passing.slow ? "Passing a bus at its stop" : "Overtaking a bike") : kmh >= 2 ? `Driving at ${kmh} km/h` : car.behind > 0 ? "Behind a bike" : car.waited > 0 ? "Waiting at a junction" : "Standing",
-      rows,
-      sections,
-      text: "Cars come in where streets end at the edge of the layout, drive through the town or to a building, park and leave again.",
-    };
+    return hit.ref.card(this);
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -1144,21 +1160,9 @@ export class TrafficSimulation extends Simulation {
     if (!this.enabled) return;
     const m = (x) => view.m(x);
     for (const car of this.cars) {
-      const { front, rear, dir } = this._pose(car);
+      const pose = this._pose(car), { front, rear, dir } = pose;
       if (!view.inImage(front[0], front[1], 0, 60)) continue;
-      const small = view.pxPerMM(front[0], front[1], 0) * m(LENGTH_M) < 7;
-      const body = car.colour;
-      const ref = [(front[0] + rear[0]) / 2, (front[1] + rear[1]) / 2, m(0.7)];
-      if (small) {
-        view.faces(boxFaces(rear, front, m(WIDTH_M), m(0.2), m(1.45), { side: body, top: shade(body, 0.92) }), ref);
-      } else {
-        const glass = grey(0.18);
-        const faces = boxFaces(rear, front, m(WIDTH_M), m(0.25), m(0.95), { side: body, top: body, end: shade(body, 0.9) });
-        const u = dir;
-        const c0 = [rear[0] + u[0] * m(0.9), rear[1] + u[1] * m(0.9)], c1 = [front[0] - u[0] * m(1.4), front[1] - u[1] * m(1.4)];
-        faces.push(...boxFaces(c0, c1, m(WIDTH_M - 0.2), m(0.95), m(1.45), { side: glass, top: shade(body, 0.95), end: glass }));
-        view.faces(faces, ref);
-      }
+      car.draw(view, pose);
       if (view.darkness > 0.05) {
         const n = [-dir[1], dir[0]];
         for (const k of [-1, 1]) {
