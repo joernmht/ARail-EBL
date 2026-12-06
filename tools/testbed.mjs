@@ -62,6 +62,12 @@ export function wordsOf(command) {
 /** How many lines in a row a program outside may leave without an answer in time before it is taken as hung, and ended. */
 export const SILENCES_MAX = 20;
 
+/** The longest time to answer that can be asked for (ms): Node's timers take a longer delay as 1 ms. */
+export const TIMEOUT_MAX_MS = 2 ** 31 - 1;
+
+/** Whether this is a time a program may be given to answer: milliseconds, more than 0, no more than a timer can wait. */
+export const timeoutOk = (ms) => Number.isFinite(ms) && ms > 0 && ms <= TIMEOUT_MAX_MS;
+
 /**
  * A program outside the browser, as what fills a slot: started as a process, told one line of JSON
  * at a time, answering each with one line. A line it does not answer in time, a line that is no
@@ -85,7 +91,7 @@ export class ExternalProgram {
     this.source = command;
     this.command = command;
     if (!wordsOf(command ?? "").length) throw new TypeError("A program outside needs the command that starts it");
-    if (!(timeout_ms > 0) || !Number.isFinite(timeout_ms)) throw new TypeError(`The time a program has to answer must be a number of milliseconds, more than 0 (not ${timeout_ms})`);
+    if (!timeoutOk(timeout_ms)) throw new TypeError(`The time a program has to answer must be a number of milliseconds, more than 0 and at most ${TIMEOUT_MAX_MS} (not ${timeout_ms})`);
     this.timeout_ms = timeout_ms;
     this.trace = trace;
     this.cwd = cwd;
@@ -208,7 +214,8 @@ export class ExternalProgram {
       clearTimeout(w.timer);
       w.done({ error: "the run is over" });
     }
-    if (child.exitCode == null && !child.killed) {
+    // (one that has ended already, by itself or by a signal from outside, is not waited for: its exit has been told)
+    if (child.exitCode == null && child.signalCode == null && !child.killed) {
       try {
         child.stdin.write(`${JSON.stringify({ type: "bye" })}\n`);
         child.stdin.end();
@@ -266,7 +273,7 @@ async function main(args) {
   const level = opt("level", "normal"), lead = Number(opt("lead", 60)), timeout_ms = Number(opt("timeout", 2000));
   if (!LEVELS[level]) fail(`--level must be one of ${Object.keys(LEVELS).join(", ")}`);
   if (!(lead >= 0)) fail("--lead must be a number of seconds, 0 or more");
-  if (!(timeout_ms > 0)) fail("--timeout must be a number of milliseconds, more than 0");
+  if (!timeoutOk(timeout_ms)) fail(`--timeout must be a number of milliseconds, more than 0 and at most ${TIMEOUT_MAX_MS} (about 24 days)`);
   let seeds, settings;
   try {
     seeds = seedsOf(opt("seeds", trace ? "1" : "1-20"));

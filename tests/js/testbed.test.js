@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { RouteSettingGame, RouteSettingPlayer } from "../../web/arail/game/route-setting.js";
 import { trial } from "../../web/arail/software/testbed.js";
-import { ExternalProgram, SILENCES_MAX, seedsOf, wordsOf } from "../../tools/testbed.mjs";
+import { ExternalProgram, SILENCES_MAX, TIMEOUT_MAX_MS, seedsOf, timeoutOk, wordsOf } from "../../tools/testbed.mjs";
 import { ROOT } from "./helpers.js";
 
 const TOOL = join(ROOT, "tools", "testbed.mjs"), TINY = join(ROOT, "examples", "testbed", "tiny_dispatcher.py");
@@ -51,6 +51,25 @@ test("the example program in Python: every train through, no error, and the same
   assert.deepEqual([a.errors, a.stuck, a.passed], [0, [], true]);
   assert.ok(a.routes_program >= 18 && a.slot.calls > 500);
   for (const k of ["added_min", "kept", "routes_program", "refused", "t", "score"]) assert.equal(b[k], a[k], k);
+});
+
+test("a program ended by a signal from outside is not waited for when the run is over", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "arail-testbed-"));
+  try {
+    const p = new ExternalProgram(program(dir, "patient", `reply({ commands: [] });`), { timeout_ms: 1500 });
+    await p.start({ routes: [] });
+    const child = p.child, gone = new Promise((done) => child.on("exit", done));
+    process.kill(child.pid, "SIGKILL");
+    await gone;
+    assert.deepEqual([child.exitCode, child.signalCode, child.killed], [null, "SIGKILL", false], "ended from outside: no exit code, and not by us");
+    assert.equal(p.ended, "SIGKILL");
+    const t0 = performance.now();
+    await p.stop();
+    assert.ok(performance.now() - t0 < 250, `stop took ${Math.round(performance.now() - t0)} ms (it waited 500 ms for an exit that had been told)`);
+    assert.equal(p.child, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a program outside that is silent, answers nonsense or ends: counted, treated as silent, and the morning ends", async () => {
@@ -143,6 +162,13 @@ test("a program outside that leaves a line unanswered: saying the line's number 
     await halves.stop();
     assert.deepEqual(heard.map((l) => JSON.parse(l).name), ["Grünfink"]);
     assert.throws(() => new ExternalProgram("x", { timeout_ms: Number("2s") }), /milliseconds/);
+    // a time no timer can wait (Node takes it as 1 ms: every line would be given up at once) is refused, with a message
+    for (const ms of [TIMEOUT_MAX_MS + 1, 3e9, Infinity, 0, -5]) {
+      assert.equal(timeoutOk(ms), false, String(ms));
+      assert.throws(() => new ExternalProgram("x", { timeout_ms: ms }), /milliseconds/, String(ms));
+    }
+    assert.equal(timeoutOk(TIMEOUT_MAX_MS), true);
+    assert.equal(new ExternalProgram("x", { timeout_ms: TIMEOUT_MAX_MS }).timeout_ms, 2147483647);
     assert.throws(() => new ExternalProgram(" "), /command/, "no command is refused, not started and found silent");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -211,10 +237,11 @@ test("the tool: ARail's programs side by side, a report and the numbers as files
     assert.equal(execFileSync(process.execPath, [TOOL, "--seeds", "2", "--programs", "first-come", "--quiet"], { encoding: "utf8" }), "");
     // with the level's fault, the computer's signaller is at the desk and every train gets through
     assert.match(execFileSync(process.execPath, [TOOL, "--seeds", "4", "--programs", "timetable", "--faults"], { encoding: "utf8" }), /through 9\/9/);
-    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--seeds", "5-3"], ["--lead"], ["--timeout", "2s"], ["--timeout", "0"], ["--external", " "], ["--external", "python3 'my.py"], ["--settings", "{"]]) {
+    for (const bad of [["--programs", "astrology"], ["--level", "nightmare"], ["--seeds", "many"], ["--seeds", "5-3"], ["--lead"], ["--timeout", "2s"], ["--timeout", "0"], ["--timeout", "3000000000"], ["--timeout", "Infinity"], ["--external", " "], ["--external", "python3 'my.py"], ["--settings", "{"]]) {
       const res = spawnSync(process.execPath, [TOOL, ...bad], { encoding: "utf8" });
       assert.equal(res.status, 1, bad.join(" "));
       assert.ok(res.stderr.trim().length > 0);
+      assert.doesNotMatch(res.stderr, /\n\s+at /, `${bad.join(" ")}: a message, no stack trace`);
     }
     assert.match(execFileSync(process.execPath, [TOOL, "--help"], { encoding: "utf8" }), /^Usage: node tools\/testbed\.mjs/);
   } finally {

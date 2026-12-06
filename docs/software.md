@@ -240,7 +240,7 @@ node tools/testbed.mjs --external "python3 my.py" --seeds 7 --trace        # one
 | `--lead S` | How early a route is released (default 60 s) |
 | `--settings JSON` | Given to the program in `hello` |
 | `--faults` | The level's software fault happens too, and the computer's signaller restarts the system and sets the routes by hand meanwhile. Without it nobody is at the desk and no system fails |
-| `--timeout MS` | How long an external program may take to answer (default 2000). One that answers none of 20 lines in a row is ended, and counted as silent from then on |
+| `--timeout MS` | How long an external program may take to answer (default 2000; at most 2147483647, about 24 days: a timer cannot wait longer). One that answers none of 20 lines in a row is ended, and counted as silent from then on |
 | `--report FILE`, `--json FILE` | The comparison as Markdown; every morning's numbers |
 | `--trace`, `--quiet` | Every line told and answered; nothing but the files |
 
