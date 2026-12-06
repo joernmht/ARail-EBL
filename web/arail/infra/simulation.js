@@ -35,13 +35,11 @@ import { DISCIPLINES, GENERATIONS, gradeColour, gradeLabel, gradeValue, healthOf
 import { STAGE_LABELS } from "./factory.js";
 import { DAY } from "../ops/util.js";
 import { roleLabel } from "./staff.js";
-import { MaintenanceVan, drawVan, parkedAt } from "./van.js";
+import { MaintenanceVan, VAN_TRIES, drawVan, parkedAt } from "./van.js";
 
 /** Colours of the maintenance staff on foot: an orange high-visibility vest. */
 export const STAFF_COLOURS = { body: CD.orange, legs: CD.dunkelblau };
 const DRIVE_KMH = 30, WALK_MPS = 1.2;
-/** World steps a van waits for room to pull out into the road traffic before it is put where it is going. */
-const VAN_TRIES = 600;
 
 export class InfrastructureSimulation extends Simulation {
   /** What it draws stands on the table module, never on a street's bridge (core/elevation.js). */
@@ -288,7 +286,11 @@ export class InfrastructureSimulation extends Simulation {
     }
   }
 
-  /** Send a van on from where it stands; where it cannot drive there (no way, the same street, no room for a long time) it is there at once. */
+  /**
+   * Send a van on from where it stands. Where it cannot drive there at all (no way, the same street, a way
+   * shorter than two cars: `drivable`) it is there at once; where it only waits for room to pull out, it is
+   * there after `VAN_TRIES` world steps.
+   */
   _sendVan(v, goal, traffic) {
     const from = this._vanPlace(v.at), to = this._vanPlace(goal), p = v.person, a = goal == null ? null : this.engine.assets.get(goal);
     if (from && to) {
@@ -302,7 +304,7 @@ export class InfrastructureSimulation extends Simulation {
       });
     }
     if (v.car) Object.assign(v, { to: goal, tries: 0 });
-    else if (!from || !to || ++v.tries > VAN_TRIES) Object.assign(v, { at: goal, tries: 0 });
+    else if (!from || !to || (v.tries === 0 && !traffic.drivable(from, to)) || ++v.tries > VAN_TRIES) Object.assign(v, { at: goal, tries: 0 });
   }
 
   /** A van has driven to its goal (or was taken off the streets on its way): it stands there. */

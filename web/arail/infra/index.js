@@ -31,7 +31,7 @@ export {
   MaintenanceBase, CrossingPlant, ASSET_OBJECTS, INFRA_OBJECTS, drawAssetState, drawLinearState,
 } from "./objects.js";
 export { InfrastructureSimulation, infraOf, STAFF_COLOURS, drawDrone } from "./simulation.js";
-export { MaintenanceVan, VAN, drawVan, vanWay, parkedAt } from "./van.js";
+export { MaintenanceVan, VAN, VAN_TRIES, drawVan, vanWay, parkedAt } from "./van.js";
 export { INFRA_DISRUPTIONS } from "./disruptions.js";
 export { MaintenanceStory } from "./story.js";
 

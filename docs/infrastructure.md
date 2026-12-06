@@ -22,7 +22,7 @@ tells the story in twelve steps:
 | 1. The station in normal service | Trains at both platforms; every asset's ring in the colour of its condition by its age (grade 1 Türkis … 5 Rot). Exit signal N2 dates from 1993. |
 | 2. Exit signal N2 fails | Its ring pulses red; the electronic interlocking reports the fault; trains leave track G2 on a written order (a message at platform 2). |
 | 3. The signaller closes track G2 | No train stops at track G2 (a *track closure*); track G3 of the same platform runs as usual. |
-| 4. The repair team drives out | The emergency van leaves the maintenance base and drives through the town to the station, as a car in the road traffic: the step lasts until it is there. |
+| 4. The repair team drives out | The emergency van leaves the maintenance base and drives through the town to the station, as a car in the road traffic: the step lasts until it is there. Where it cannot drive there (its way shorter than two cars) or finds no room to pull out for a minute, the step runs by its clock. |
 | 5. The team repairs the signal | A technician walks over (through the underpass), both work at the signal: it works again, but it is old. |
 | 6. …and exchanges the old signal | The old signal head comes off, a new one goes on: grade 1. |
 | 7. Track G2 reopens | The van sets off for the base (it drives on while the story goes on); trains stop at track G2 again. |

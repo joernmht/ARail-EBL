@@ -15,6 +15,9 @@ import { boxFaces } from "../core/transit.js";
 import { Car } from "../sims/car.js";
 
 /** The van: its size (m), its colours (white, the roof of an emergency van orange), and how far beside its lane it parks (m). */
+/** World steps a van waits for room to pull out into the road traffic before it is put (or the story's step goes on) where it is going. */
+export const VAN_TRIES = 600;
+
 export const VAN = { length_m: 5.5, width_m: 2, height_m: 2.4, body: "#f2f2ef", top: CD.orange, park_m: 2.2 };
 
 /** A maintenance van (5.5 m) at a layout point (its middle), heading `dir`. */

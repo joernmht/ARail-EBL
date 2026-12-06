@@ -598,6 +598,20 @@ export class TrafficSimulation extends Simulation {
     return car;
   }
 
+  /**
+   * Could a vehicle sent with `send` drive from `from` to `to` at all: streets, two different nodes nearest
+   * them, a way between them at least two cars long? false: `send` never takes it (put it there by other
+   * means); true: it may still have to wait for room to pull out.
+   */
+  drivable(from, to) {
+    const net = networkOf(this.world);
+    if (!this.enabled || !net || net.empty || !from || !to) return false;
+    const a = net.nearestNode(from, { mode: "car" }), b = net.nearestNode(to, { mode: "car" });
+    if (!a || !b || a === b) return false;
+    const route = net.route(a, b, { mode: "car" });
+    return !!route && route.length >= this.mm(LENGTH_M * 2);
+  }
+
   /** Take a vehicle off the streets at once (one sent with `send` whose trip is called off); nobody is told. */
   withdraw(car) {
     if (!this.cars.includes(car)) return false;

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  Camera, Car, MaintenanceStory, MaintenanceVan, Registry, Story, VAN, View, createWorld, layoutPlugins, loadPlugins, registerBuiltins, registry, storyOf, validateLayout, withLayers,
+  Camera, Car, MaintenanceStory, MaintenanceVan, Registry, Story, VAN, VAN_TRIES, View, createWorld, layoutPlugins, loadPlugins, registerBuiltins, registry, storyOf, validateLayout, withLayers,
 } from "../../web/arail/index.js";
 import { polylineAt } from "../../web/arail/core/math.js";
 import { readJSON, ROOT } from "./helpers.js";
@@ -464,6 +464,26 @@ test("the repair van is a car in the road traffic: sent into it, there when the 
   s.goTo(at("reopen"));
   s.skip();
   assert.equal(s.vanAt(), null);
+  // a van that cannot drive there at all (its way's ends at the same street node): the step runs by its clock
+  traffic.enabled = true;
+  const real = s.vanPath();
+  assert.equal(traffic.drivable(real.start, real.end), true);
+  s.vanPath = () => ({ ...real, start: real.end });
+  assert.equal(traffic.drivable(real.end, real.end), false);
+  s.goTo(at("drive"));
+  frames(world, 40);
+  assert.equal(vans().length, 0);
+  assert.ok(Math.abs(s.progress - 0.5) < 0.02, `the step goes on (before: it waited for good, at ${s.progress})`);
+  // one that finds no room to pull out for a long time: the step waits, then runs by its clock
+  s.vanPath = () => real;
+  const send = traffic.send;
+  traffic.send = () => null;
+  s.goTo(at("drive"));
+  for (let i = 0; i < VAN_TRIES; i++) world.step(0.1);
+  assert.equal(s.progress, 0, "it waits for room");
+  assert.ok(until(() => s.progress > 0.1, 200), "then the step goes on by its clock");
+  traffic.send = send;
+  delete s.vanPath;
 });
 
 test("drawing the maintenance story: every step at the station, the base and the street, by day and by night", () => {

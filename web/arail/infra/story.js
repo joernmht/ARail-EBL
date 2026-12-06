@@ -39,7 +39,7 @@ import { ASSET_OBJECTS } from "./objects.js";
 import { Person, Population } from "../core/people.js";
 import { MEET_MM } from "../rail/lines.js";
 import { STAFF_COLOURS } from "./simulation.js";
-import { MaintenanceVan, VAN, drawVan, poseOf, vanWay } from "./van.js";
+import { MaintenanceVan, VAN, VAN_TRIES, drawVan, poseOf, vanWay } from "./van.js";
 
 /** Colours of the construction machines (yellow, as on most sites) and of the new track. */
 const MACHINE = { body: CD.gelb, dark: grey(0.22), glass: "#9fb4c2" };
@@ -186,11 +186,17 @@ export class MaintenanceStory extends Story {
       const traffic = this.traffic();
       if (!traffic) this._endTrip(); // the traffic was switched off: on by the step's clock
       else {
-        if (!trip.car) this._send(trip, traffic);
+        if (!trip.car) {
+          // (a van that cannot drive there at all, or finds no room to pull out for a long time: the step runs by its clock)
+          const path = trip.tries === 0 ? this.vanPath() : null;
+          if (trip.tries === 0 && !(path && traffic.drivable(path.start, path.end))) this._endTrip();
+          else if (++trip.tries > VAN_TRIES) this._endTrip();
+          else this._send(trip, traffic);
+        }
         // (Clear passengers empties the streets: the van is where it was going)
         else if (!traffic.cars.includes(trip.car)) this._arrived(trip);
         // the step of the drive out lasts until the van is there
-        if (!trip.done && trip.phase === "out") this.t = 0;
+        if (this._trip === trip && !trip.done && trip.phase === "out") this.t = 0;
       }
     }
     super.step(dt);
@@ -228,7 +234,7 @@ export class MaintenanceStory extends Story {
     const id = this.constructor.STEPS[this.index]?.id, phase = id === "drive" ? "out" : id === "reopen" ? "back" : null;
     const traffic = phase && this.active ? this.traffic() : null;
     if (!traffic || !this.vanPath()) return;
-    this._trip = { index: this.index, phase, car: null, done: false };
+    this._trip = { index: this.index, phase, car: null, done: false, tries: 0 };
     this._send(this._trip, traffic);
   }
 

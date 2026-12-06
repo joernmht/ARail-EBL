@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  Camera, Car, INFRA_OBJECTS, MaintenanceVan, View, composeLayout, createWorld, infraOf, layoutPlugins, loadPlugins, opsOf, registry, validateLayout, withLayers,
+  Camera, Car, INFRA_OBJECTS, MaintenanceVan, VAN_TRIES, View, composeLayout, createWorld, infraOf, layoutPlugins, loadPlugins, opsOf, registry, validateLayout, withLayers,
 } from "../../web/arail/index.js";
 import { readJSON, ROOT } from "./helpers.js";
 
@@ -158,6 +158,26 @@ test("the vans are cars in the road traffic: sent when the engine sends the tech
   world.step(0.1);
   assert.equal(sim._fleet.size, 0);
   assert.equal(traffic.cars.filter((c) => c instanceof MaintenanceVan).length, 0);
+  // a technician sent on from one asset to another at the same street node: the van cannot drive there at all, so it is
+  // there at once (before: it was drawn at the first asset for VAN_TRIES world steps, about a minute, while they worked at the next)
+  traffic.enabled = true;
+  const place = sim._vanPlace("signal-n2");
+  sim._vanPlace = () => place;
+  assert.equal(traffic.drivable(place, place), false);
+  const on = { person: e.people[0], at: "signal-n2", car: null, to: null, tries: 0 };
+  sim._sendVan(on, "signal-n3", traffic);
+  assert.deepEqual([on.at, on.car, on.tries], ["signal-n3", null, 0]);
+  delete sim._vanPlace;
+  // one that only waits for room (back to the base, a way it can drive) still waits, and is there after VAN_TRIES tries
+  assert.equal(traffic.drivable(sim._vanPlace("signal-n2"), sim._vanPlace(null)), true);
+  const send = traffic.send;
+  traffic.send = () => null;
+  const wait = { person: e.people[0], at: "signal-n2", car: null, to: null, tries: 0 };
+  for (let i = 0; i < VAN_TRIES; i++) sim._sendVan(wait, null, traffic);
+  assert.deepEqual([wait.at, wait.tries], ["signal-n2", VAN_TRIES]);
+  sim._sendVan(wait, null, traffic);
+  assert.deepEqual([wait.at, wait.tries], [null, 0]);
+  traffic.send = send;
 });
 
 test("the disruptions of the infrastructure: offered only with it, they act on the engine", () => {

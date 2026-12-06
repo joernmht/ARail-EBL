@@ -133,7 +133,7 @@ export {
   AssetObject, LinearAssetObject, Signal, Switch, Balise, LevelCrossing, GsmrMast, Lift, PassengerDisplay, Catenary, CableRoute, Interlocking,
   MaintenanceBase, CrossingPlant, ASSET_OBJECTS, INFRA_OBJECTS, drawAssetState, drawLinearState,
   InfrastructureSimulation, infraOf, STAFF_COLOURS, drawVan, drawDrone, INFRA_DISRUPTIONS, MaintenanceStory, registerInfrastructure,
-  MaintenanceVan, VAN, vanWay, parkedAt,
+  MaintenanceVan, VAN, VAN_TRIES, vanWay, parkedAt,
 } from "./infra/index.js";
 // journeys: travellers with a start, an aim and a travel plan with transfers; the journeys story (named exports only)
 export {
