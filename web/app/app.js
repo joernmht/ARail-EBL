@@ -454,7 +454,7 @@ export class App {
       this.panels.settingsView = settingsPart;
       if (settingsPart in this.panels.settingsOpen) this.panels.settingsOpen[settingsPart] = true;
       name = TAB_VIEWS[name][0];
-    } else if (name === "settings") this.panels.settingsView = "simulate";
+    } else if (name === "settings" && !this.panels.settingsOpen[this.panels.settingsView]) this.panels.settingsView = "simulate";
     if (LIST_ALIASES.includes(name)) name = LIST;
     const c = this.caseFor(name);
     let home = false;

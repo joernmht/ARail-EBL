@@ -427,6 +427,30 @@ test("Pause and the speed in the upper right corner of the stage: each click on 
   expect(errors).toEqual([]);
 });
 
+test("the address of Settings names the section opened last that is still open, also after another chapter", async ({ page }) => {
+  const errors = await openApp(page, "/app/?layout=../layouts/ebl-lab.json#control");
+  await expect(page.locator("#settings-control")).toHaveAttribute("open", "");
+  // another chapter and back: Control system is still open, and the address still names it
+  await page.locator("#tab-overview").click();
+  await expect(page).toHaveURL(/#overview$/);
+  await page.locator("#tab-settings").click();
+  await expect(page.locator("#settings-control")).toHaveAttribute("open", "");
+  await expect(page).toHaveURL(/#control$/);
+  // a second section opened is the one named; closed again, the one still open
+  await page.locator("#settingsView-view").click();
+  await expect(page).toHaveURL(/#view$/);
+  await page.locator("#settingsView-view").click();
+  await expect(page.locator("#settings-view")).not.toHaveAttribute("open", "");
+  await expect(page).toHaveURL(/#control$/);
+  // none open: the simulation, and so it stays after another chapter
+  await page.locator("#settingsView-control").click();
+  await expect(page).toHaveURL(/#simulate$/);
+  await page.locator("#tab-overview").click();
+  await page.locator("#tab-settings").click();
+  await expect(page).toHaveURL(/#simulate$/);
+  expect(errors).toEqual([]);
+});
+
 test("the image sources are in Settings → View, not in the bar: a photo chosen there is shown at once, in the camera view", async ({ page }) => {
   const errors = await openApp(page, "/app/?layout=../layouts/ebl-lab.json");
   await expect(page.locator("#bar #btnLive, #bar input[type=file], #bar label.btn")).toHaveCount(0);

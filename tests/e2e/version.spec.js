@@ -52,6 +52,35 @@ test("an old page offers the new version: Later hides it, Reload fetches the pag
   expect(errors).toEqual([]);
 });
 
+test("Later is quiet for ten minutes from the click, whenever the page was opened; a screen reader hears the notice", async ({ page }) => {
+  await page.clock.install();
+  let site = "aaa111";
+  await publish(page, { pageVersion: "aaa111", siteVersion: () => site });
+  await page.goto(LAB);
+  await page.waitForFunction(() => window.__arail?.version, null, { timeout: 30_000 });
+  // nine minutes after the page opened a newer version is found (asked for by hand here)
+  await page.clock.fastForward("09:00");
+  site = "bbb222";
+  // the notice comes with an empty live region, which then gets the sentence: that change is what is read out
+  expect(await page.evaluate(async () => {
+    await window.__arail.version.check();
+    return document.querySelector("#updateNotice [role=status]").textContent;
+  })).toBe("");
+  const notice = page.locator("#updateNotice");
+  await expect(notice).toContainText("A new version of ARail is available.");
+  await page.clock.fastForward(500);
+  await expect(notice.getByRole("status")).toHaveText("A new version of ARail is available.");
+  await notice.getByRole("button", { name: "Later" }).click();
+  await expect(notice).toHaveCount(0);
+  // the page's own ten minutes are over a minute later: still quiet
+  await page.clock.fastForward("09:30");
+  await page.waitForTimeout(300);
+  await expect(notice).toHaveCount(0);
+  // ten minutes after Later it is back (not twenty after the page opened)
+  await page.clock.fastForward("01:00");
+  await expect(notice).toBeVisible();
+});
+
 test("in German; a page not published (dev) asks for no version", async ({ page }) => {
   let asked = 0;
   await page.route("**/version.json", (route) => { asked++; return route.fulfill({ contentType: "application/json", body: '{"version": "x"}' }); });
