@@ -313,11 +313,11 @@ export class TownSimulation extends Simulation {
     { key: "max_people", label: "Max. people", type: "number", min: 0, max: 2000, step: 10, default: 300 },
     { key: "walk_max_m", label: "Longest walk", type: "number", unit: "m", min: 20, max: 3000, step: 10, default: 150, help: "A way up to this is walked. For a longer one people choose: on foot, by bike, by bus or tram, by car." },
     {
-      key: "bus_share", label: "Bus and tram", type: "number", unit: "0 never, 1 always", min: 0, max: 1, step: 1, default: 0.5,
+      key: "bus_share", label: "Bus and tram", type: "number", unit: "0 never, 1 always", min: 0, max: 1, step: 0.5, default: 0.5,
       help: "0: nobody takes the bus or the tram; 1: everybody does where a line fits. In between people choose for themselves (see the choice of the mode).",
     },
     {
-      key: "car_share", label: "Car", type: "number", unit: "0 never, 1 always", min: 0, max: 1, step: 1, default: 0.5,
+      key: "car_share", label: "Car", type: "number", unit: "0 never, 1 always", min: 0, max: 1, step: 0.5, default: 0.5,
       help: "0: nobody drives in the town; 1: everybody who has a driving licence and a car does. In between people choose for themselves (see the choice of the mode).",
     },
     {
@@ -357,6 +357,8 @@ export class TownSimulation extends Simulation {
     this.agents = [];
     /** The latest trips from door to door (see `tripStats`): [{id, name, groups, purpose, from, to, start, minutes, parts, end}]. */
     this.tripLog = [];
+    /** How many trips were ever logged: `tripLog` lets the oldest go, this goes on counting (what is new since a moment: learning.js). */
+    this.tripsLogged = 0;
     /** Captive people (no licence or no car) who gave up waiting at a stop or found it closed, since the layout was loaded. */
     this.stranded = 0;
     this._built = null;
@@ -2281,6 +2283,7 @@ export class TownSimulation extends Simulation {
     a.trips.push(r);
     if (a.trips.length > 12) a.trips.shift();
     this.tripLog.push({ id: a.id, name: a.name, groups: profileGroups(a.profile), profile: a.profile, ...r, plannedParts: undefined, weighed: undefined });
+    this.tripsLogged += 1;
     if (this.tripLog.length > TRIP_LOG) this.tripLog.splice(0, this.tripLog.length - TRIP_LOG);
   }
 

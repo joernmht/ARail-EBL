@@ -11,7 +11,7 @@ import {
   CAR_SHARE_MIN, DEFAULT_TASTE, Experience, LEARNING, MODES, MODE_KEYS, MODE_TABLE, TripMemory, carShare, chooseMode, choiceShares, createRng, createWorld, experienceProblems, exposure,
   modeProblems, modeSettings, perceived, personFactors, typicalParts, typicalShares, validateLayout, registry,
 } from "../../web/arail/index.js";
-import { experienceKey, layoutWithExperience, runLearning } from "../../web/arail/sims/learning.js";
+import { experienceKey, layoutWithExperience, runLearning, splitSince } from "../../web/arail/sims/learning.js";
 import { ROOT, readJSON } from "./helpers.js";
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ""} ${a} is not within ${tol} of ${b}`);
@@ -226,6 +226,47 @@ function smallTown(town = {}, more = {}) {
     ...more,
   };
 }
+
+test("a day's shares are those of that day's trips, also when the town's log is full and lets old trips go", () => {
+  const world = createWorld(smallTown(), { seed: 5 });
+  world.step(0.1);
+  const town = world.simulations.find((s) => s.constructor.type === "town");
+  // trips are logged as the town logs them: on foot at first, then by bike
+  const agent = { id: "p1", name: "S. Fink", profile: {}, trips: [] };
+  const log = (mode) => {
+    agent.record = { purpose: "work", from: "a", to: "b", start: 0, parts: { walk: 10, wait: 0, ride: 0, car: 0, bike: 0, doors: 0 }, mode };
+    town._closeRecord(agent, "arrived");
+  };
+  for (let i = 0; i < 4990; i++) log("walk");
+  const before = town.tripsLogged;
+  assert.equal(before, 4990);
+  // the next day: 40 trips by bike; the log holds 5000, so its oldest 30 go
+  for (let i = 0; i < 40; i++) log("bike");
+  assert.equal(town.tripLog.length, 5000, "the log is full");
+  assert.equal(town.tripsLogged, 5030, "the count goes on");
+  const day = splitSince(town, before);
+  assert.equal(day.trips, 40, "only the day's trips");
+  assert.equal(day.shares.bike, 1);
+  assert.equal(town.tripLog.length, 5000, "the log is as it was");
+  // and so on every day after: the index into the log no longer says where a day began
+  const next = town.tripsLogged;
+  for (let i = 0; i < 25; i++) log("walk");
+  const second = splitSince(town, next);
+  assert.equal(second.trips, 25);
+  assert.equal(second.shares.walk, 1);
+  // a day with nothing new, and a count from before the log's oldest: what the log still has
+  assert.equal(splitSince(town, town.tripsLogged).trips, 0);
+  assert.equal(splitSince(town, 0).trips, 5000);
+});
+
+test("bus_share and car_share step by a half: never, people choose, always", () => {
+  const town = registry.simulations.get("town");
+  for (const key of ["bus_share", "car_share"]) {
+    const p = town.params.find((x) => x.key === key);
+    assert.equal((p.default - p.min) % p.step, 0, `${key}: its default ${p.default} is a step of the field (from ${p.min} by ${p.step})`);
+    assert.deepEqual([p.min, p.max, p.step], [0, 1, 0.5]);
+  }
+});
 
 test("working the experience out ahead: a town is run for some days, what it learned is kept in the layout's text", () => {
   const layout = smallTown();

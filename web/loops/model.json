@@ -6638,7 +6638,7 @@
            "eq": "dmood/dt = Σ rates + Σ Δᵢ·δ(t − tᵢ)",
            "list": [
             "initial: undefined in constructor (line 250)",
-            "set: min(1, max(0, from.mood)) in _moodFrom (line 1873)"
+            "set: min(1, max(0, from.mood)) in _moodFrom (line 1875)"
            ],
            "ref": {
             "file": "web/arail/sims/cycling.js",
@@ -6674,7 +6674,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2069
+              "line": 2071
              }
             }
            },
@@ -6698,7 +6698,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2070
+              "line": 2072
              }
             }
            },
@@ -6723,7 +6723,7 @@
              "chance": null,
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2099
+              "line": 2101
              }
             }
            },
@@ -6795,7 +6795,7 @@
              },
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2318
+              "line": 2321
              }
             }
            },
@@ -6827,7 +6827,7 @@
            ],
            "ref": {
             "file": "web/arail/sims/town.js",
-            "line": 2573
+            "line": 2576
            }
           }
          },
@@ -6850,11 +6850,11 @@
              0
             ],
             "details": {
-             "text": "Reads mood (lines 1299).",
+             "text": "Reads mood (lines 1301).",
              "eq": "_newRecord(step.purpose, fromId, step.to.kind = \"station\" ? null : destId, null, a.mood)",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 1299
+              "line": 1301
              }
             }
            },
@@ -6868,11 +6868,11 @@
              1
             ],
             "details": {
-             "text": "Reads mood (lines 1655, 1657).",
+             "text": "Reads mood (lines 1657, 1659).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 1655
+              "line": 1657
              }
             }
            },
@@ -6886,11 +6886,11 @@
              2
             ],
             "details": {
-             "text": "Reads mood (lines 1705).",
+             "text": "Reads mood (lines 1707).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 1705
+              "line": 1707
              }
             }
            },
@@ -6904,11 +6904,11 @@
              3
             ],
             "details": {
-             "text": "Reads mood (lines 2019).",
+             "text": "Reads mood (lines 2021).",
              "eq": "_newRecord(a.purpose, null, destId, \"train\", a.mood)",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2019
+              "line": 2021
              }
             }
            },
@@ -6922,11 +6922,11 @@
              4
             ],
             "details": {
-             "text": "Reads mood (lines 2260).",
+             "text": "Reads mood (lines 2262).",
              "eq": "a.person.mood ?? a.vehicleOwn.mood ?? a.mood",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2260
+              "line": 2262
              }
             }
            },
@@ -6940,11 +6940,11 @@
              5
             ],
             "details": {
-             "text": "Reads mood (lines 2466).",
+             "text": "Reads mood (lines 2469).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2466
+              "line": 2469
              }
             }
            },
@@ -6958,11 +6958,11 @@
              6
             ],
             "details": {
-             "text": "Reads mood (lines 2573, 2573).",
+             "text": "Reads mood (lines 2576, 2576).",
              "eq": "a.mood ≠ null",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2573
+              "line": 2576
              }
             }
            },
@@ -6976,11 +6976,11 @@
              7
             ],
             "details": {
-             "text": "Reads mood (lines 2626, 2626).",
+             "text": "Reads mood (lines 2629, 2629).",
              "eq": "a.mood ?? CALM",
              "ref": {
               "file": "web/arail/sims/town.js",
-              "line": 2626
+              "line": 2629
              }
             }
            }
