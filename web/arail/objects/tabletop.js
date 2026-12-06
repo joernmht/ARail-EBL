@@ -377,6 +377,12 @@ export class Tabletop extends LayoutObject {
     return Number(this.spec.level_mm) || 0;
   }
 
+  /** Change its parameters; a relief handed in is read anew ({@link relief}), also the same object changed in place. */
+  set(patch) {
+    if (patch && "relief" in patch) this._reliefSet = (this._reliefSet ?? 0) + 1;
+    super.set(patch);
+  }
+
   /**
    * Its relief, or null: `spec.relief` = {cell_mm, cols, rows, unit_mm, heights} with `heights` the
    * height of the top (in `unit_mm`, above the track level) at the grid points, row by row from the
@@ -386,10 +392,11 @@ export class Tabletop extends LayoutObject {
    * @returns {{cell: number, cols: number, rows: number, h: Float32Array, fill: Float32Array, under: Float32Array | null, min: number, max: number, segs: object[], bins: Map<number, number[]>, block: Map<number, number[]>, rims: number[][] | null} | null}
    */
   relief() {
-    // (kept until the module is set again: heights or edges changed in place and handed to `set` are read anew,
-    // not only a relief that is another object; reading it anew takes some ms for a table of the lab's size)
+    // (kept until its relief is set again: heights or edges changed in place and handed to `set` are read anew,
+    // not only a relief that is another object. Reading it anew takes some ms for a table of the lab's size, so
+    // a change of anything else, its name or surface, keeps it)
     const r = this.spec.relief, kept = this._relief;
-    if (kept && kept.of === r && kept.version === this._specVersion) return kept.grid;
+    if (kept && kept.of === r && kept.version === (this._reliefSet ?? 0)) return kept.grid;
     let grid = null;
     const cols = Math.floor(+r?.cols), rows = Math.floor(+r?.rows), cell = +r?.cell_mm;
     if (r && cols >= 2 && rows >= 2 && cell > 0 && Array.isArray(r.heights) && r.heights.length >= cols * rows) {
@@ -405,7 +412,7 @@ export class Tabletop extends LayoutObject {
       }
       if (min <= max) grid = { cell, cols, rows, h, min, max, fill: filled(h, cols, rows), under: underOf(r.under, cols, rows, unit), ...edgesOf(r.edges, cell, cols, rows) };
     }
-    this._relief = { of: r, version: this._specVersion, grid };
+    this._relief = { of: r, version: this._reliefSet ?? 0, grid };
     return grid;
   }
 

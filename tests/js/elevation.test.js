@@ -231,6 +231,13 @@ test("a table module with a relief: the ground follows the heights of its grid, 
   assert.equal(w.elevation.sync().ground(500, 100), 80, "before: still 20, the grid of the relief as it was");
   assert.deepEqual(o.levels(), [0, 80]);
   assert.equal(Object.fromEntries(o.card().rows)["Highest point"], "80 mm above the track level");
+  // set with anything else (its name, its surface): the grid is kept, not read anew (that takes some ms on the lab's table)
+  const grid = o.relief();
+  o.set({ name: "Survey" });
+  o.set({ surface: "grass" });
+  assert.equal(o.relief(), grid, "the same grid");
+  o.set({ relief: same });
+  assert.notEqual(o.relief(), grid, "its relief set again: read anew");
 });
 
 test("a module's side reaches down to the highest module beside it that is lower there, whatever a relief's highest point is", () => {
@@ -275,6 +282,13 @@ test("heights before the first sync, and the flyover's marker stickers: the lift
   assert.equal(town.elevation.sync().groundVersion, v0 + 2, "a module added");
   town.removeObject("hill");
   assert.equal(town.elevation.sync().groundVersion, v0 + 3, "a module removed");
+  // a module removed and another added under its id, at its first version, between two syncs: another ground
+  town.addObject(module("hill", 4000, 4500, 30));
+  assert.equal(town.elevation.sync().groundVersion, v0 + 4);
+  town.removeObject("hill");
+  town.addObject(module("hill", 6000, 6500, 30));
+  assert.equal(town.elevation.sync().groundVersion, v0 + 5, "the same id, another module: the ground is new (before: the same key)");
+  assert.equal(town.elevation.ground(6200, 0), 30);
   // each sticker is drawn at the height of the table under its middle; called inside another lift, that one holds again after it
   const { Flyover } = await import("../../web/app/flyover.js");
   const { view } = sideView([2500, 0]);

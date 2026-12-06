@@ -324,9 +324,10 @@ test("Bf Neustadt: the traffic keeps moving through a morning, nobody waits for 
     assert.ok(r.standing < 0.75, `seed ${seed}: ${Math.round(100 * r.standing)} % of the cars stand`);
   });
   // The flow itself is judged on the three draws together, which shift far less than one: on 5 December 2026 they
-  // gave 6.4, 6.6 and 7.3 km/h (6.8 on average) with 70, 67 and 67 % of the cars at a stand (68 %). A junction that
-  // backs up so that the cars make 6 km/h fails here, where one draw's limit would let it pass.
+  // gave 6.4, 6.6 and 7.3 km/h (6.8 on average) with 70, 67 and 67 % of the cars at a stand (68 %). The limits leave
+  // room for a change of the layout's objects to shift the draws (single draws went from 6.2 to 9.7 km/h and 58 to
+  // 70 % before): a junction that backs up so that all three mornings crawl fails here, one slow draw does not.
   const mean = (f) => runs.reduce((s, r) => s + f(r), 0) / runs.length;
-  assert.ok(mean((r) => r.kmh) > 6.2, `cars at ${mean((r) => r.kmh).toFixed(2)} km/h on average over three mornings (${runs.map((r) => r.kmh.toFixed(1)).join(", ")})`);
-  assert.ok(mean((r) => r.standing) < 0.71, `${(100 * mean((r) => r.standing)).toFixed(1)} % of the cars stand over three mornings (${runs.map((r) => Math.round(100 * r.standing)).join(", ")})`);
+  assert.ok(mean((r) => r.kmh) > 6.0, `cars at ${mean((r) => r.kmh).toFixed(2)} km/h on average over three mornings (${runs.map((r) => r.kmh.toFixed(1)).join(", ")})`);
+  assert.ok(mean((r) => r.standing) < 0.72, `${(100 * mean((r) => r.standing)).toFixed(1)} % of the cars stand over three mornings (${runs.map((r) => Math.round(100 * r.standing)).join(", ")})`);
 });

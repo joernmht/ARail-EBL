@@ -63,6 +63,15 @@ const DIVE_NEAR = 60;
 /** Heights closer than this (mm) are the same. */
 const EPS = 0.5;
 
+/** A number of each object, never given twice (an id is: a new module takes the first free one), for the ground's key. */
+const serials = new WeakMap();
+let lastSerial = 0;
+const serialOf = (o) => {
+  let n = serials.get(o);
+  if (n === undefined) serials.set(o, (n = ++lastSerial));
+  return n;
+};
+
 /** Spacing (mm) of the points along a street its profile is worked out on. */
 const STEP = 5;
 
@@ -159,8 +168,9 @@ export class Elevation {
     });
     this.modules = modules;
     // (the ground itself: which modules, as they were set last. What is drawn of the ground alone, the table's photo
-    // on its heights, is kept while this stands, also while other objects change)
-    const ground = `${w.map.version}|${w.scale}|${modules.map((m) => `${m.obj.id}:${m.obj._specVersion ?? 0}`).join(",")}`;
+    // on its heights, is kept while this stands, also while other objects change. A module is known by its own number,
+    // not its id: a module removed and a new one added takes the same id, and its first version)
+    const ground = `${w.map.version}|${w.scale}|${modules.map((m) => `${serialOf(m.obj)}:${m.obj._specVersion ?? 0}`).join(",")}`;
     if (ground !== this._ground) {
       this._ground = ground;
       this.groundVersion++;
