@@ -416,17 +416,14 @@ def compose(
     else:
         # solid: holes and narrow gaps filled from their surroundings
         k = max(3, int(round(close_mm / mm_per_px)) | 1)
-        # (beyond the picture there is nothing: without that, the closing would hold on to the picture's
-        # border, and the margin around the pieces would be filled in, not left the flat grey)
-        solid = _fill_holes(
-            cv2.morphologyEx(
-                union.astype(np.uint8) * 255,
-                cv2.MORPH_CLOSE,
-                cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)),
-                borderType=cv2.BORDER_CONSTANT,
-                borderValue=0,
-            )
-        )
+        # (beyond the picture there is nothing, so it is closed with a border of nothing as wide as the
+        # closing reaches: with the picture's own border, the closing would hold on to it and fill the margin
+        # around the pieces, not leave it the flat grey; and a border of nothing given only to the closing
+        # would eat into the pieces at their outer edge, where the margin is narrower than the closing)
+        pad = k // 2 + 1
+        padded = cv2.copyMakeBorder(union.astype(np.uint8) * 255, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0)
+        closed = cv2.morphologyEx(padded, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+        solid = _fill_holes(closed[pad:-pad, pad:-pad])
     gaps = (solid > 0) & ~known
     if gaps.any():
         image[gaps] = np.clip(fill_in(image, known)[gaps], 0, 255).astype(np.uint8)

@@ -77,6 +77,28 @@ def test_pieces_join_into_a_solid_orthophoto_in_the_layout_frame():
     assert bounds[1] < corners[:, 1].min() and bounds[3] > corners[:, 1].max()
 
 
+def test_a_solid_picture_keeps_what_lies_at_the_pieces_outer_edge():
+    """With --table none the margin stays grey, but the closing must not eat into the pieces from there: beyond
+    the picture there is nothing, and a wide closing (150 mm: far more than the 30 mm margin) reaches past it."""
+    img = texture()
+    a = mo.Piece("A", cut(img, (0, 0, 2400, 1200)), mo.pixels_to_mm((0, 0, 2400, 1200), 1200, 600))
+    b = mo.Piece("B", cut(img, (2000, 0, 4000, 1200)), mo.pixels_to_mm((2000, 0, 4000, 1200), 1000, 600))
+    image, bounds = mo.compose([a, b], mm_per_px=MM, close_mm=150)
+    to_px = np.linalg.inv(mo.pixels_to_mm(bounds, image.shape[1], image.shape[0]))
+
+    def grey_in(box):
+        x0, y0, x1, y1 = box
+        (u0, v0, _), (u1, v1, _) = (to_px @ np.array([[x0, y1, 1], [x1, y0, 1]], float).T).T.round().astype(int)
+        part = image[v0:v1, u0:u1].astype(int)
+        return (np.abs(part - GREY.astype(int)).max(axis=2) <= 3).mean()
+
+    # 4 to 10 mm inside each of the four outer edges, and the corners: the table's, not grey
+    for box in [(4, 4, 10, 1196), (3990, 4, 3996, 1196), (4, 4, 3996, 10), (4, 1190, 3996, 1196), (4, 4, 40, 40)]:
+        assert grey_in(box) < 0.02, box
+    # and outside, the margin: grey
+    assert grey_in((-25, 100, -8, 1100)) > 0.98 and grey_in((4008, 100, 4025, 1100)) > 0.98
+
+
 def test_only_the_table_is_kept_in_straight_lines():
     """A teal table on a brown floor, a wall behind it, glare biting into its edge: the floor and the
     wall become the flat grey, the bite is bridged, the edges are straight lines."""
