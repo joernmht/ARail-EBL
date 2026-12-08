@@ -3,7 +3,8 @@
 // the game, as the app's flyover draws it, without the table's photo and without labels. The
 // camera stands where a picture of the game was taken (shots.js) and flies on when another one is
 // asked for; standing, it sways a little. It is an ornament: it changes nothing in a game, and
-// where it cannot be drawn fast enough it gives up, and the still pictures stay.
+// where it cannot be drawn fast enough it gives up, and the still pictures stay. Not the table: it is
+// the game, and where it is slow it is drawn smaller, never given up.
 //
 // For a game that has a board (BOARDS) it is more than that: the table (`setTable`). Then the world
 // is the one the game plays in. The signaller's trains run on the station's tracks and its signals
@@ -49,9 +50,10 @@ export const LIVE_KEY = "arail.game.live";
  * How it runs: the simulation's speed, the widest canvas (px), the frames a second, how long the
  * camera flies to another shot (s), how far and how slowly it sways while it stands (degrees, s),
  * and when it gives up: after `probe` frames a frame may take `slow_ms` on average, once at
- * `shrink` of its size, then not at all. Only what a shot shows is drawn (seenFrom in shots.js).
+ * `shrink` of its size, then not at all. The table does not give up (it is the game): it stays at
+ * `shrink_table` of its size. Only what a shot shows is drawn (seenFrom in shots.js).
  */
-export const LIVE = { speed: 3, max_px: 1280, fps: 24, fly_s: 1.8, sway_deg: 4, sway_s: 46, probe: 30, slow_ms: 60, shrink: 0.66 };
+export const LIVE = { speed: 3, max_px: 1280, fps: 24, fly_s: 1.8, sway_deg: 4, sway_s: 46, probe: 30, slow_ms: 60, shrink: 0.66, shrink_table: 0.44 };
 
 /**
  * The table: the camera's direction and tilt (it looks from the windows over the station to the
@@ -105,8 +107,10 @@ export class LiveScene {
     /** Where each object lies ([x0, y0, x1, y1] of its footprint), found once. */
     this.boxes = new Map();
     this.running = false;
-    /** It gave up (too slow, or no layout): the still pictures stay. */
+    /** It cannot run (no layout): the still pictures stay. */
     this.failed = false;
+    /** It gave up as the backdrop (too slow): the still pictures stay there; the table is drawn all the same. */
+    this.slow = false;
     this.last = 0;
     /** The size of the canvas against the screen's (1, or `shrink` after a slow start), and what the first frames took. */
     this.size = 1;
@@ -168,7 +172,7 @@ export class LiveScene {
 
   /** Whether a shot can be shown: the layout it is of runs, with its own modules (not a shot of a module that is off by default). */
   can(shot) {
-    return !this.failed && !!this.world && !!shot && shot.layout === this.layout && !shot.layers;
+    return !this.failed && !this.slow && !!this.world && !!shot && shot.layout === this.layout && !shot.layers;
   }
 
   /**
@@ -218,7 +222,7 @@ export class LiveScene {
 
   /** Let it run (it draws while the page is visible), or stop. */
   start() {
-    if (this.running || this.failed || !this.world) return;
+    if (this.running || this.failed || (this.slow && !this.table) || !this.world) return;
     this.running = true;
     this.last = 0;
     requestAnimationFrame(this.loop);
@@ -253,14 +257,19 @@ export class LiveScene {
     this.world.step(dt);
     this.draw(now);
     this.spent += performance.now() - began;
-    // the first frames say whether it is fast enough: if not, once more at a smaller size, then not at all
+    // the first frames say whether it is fast enough: if not, once more at a smaller size, then not at all; the
+    // table, which is the game, smaller still and never given up (the station would leave the picture with it)
     if (!this.feed && this.checks < 2 && ++this.frames === LIVE.probe) {
       const slow = this.spent / this.frames > LIVE.slow_ms;
       this.frames = this.spent = 0;
       this.checks = slow ? this.checks + 1 : 2;
       if (slow && this.checks === 1) this.size = LIVE.shrink;
-      else if (slow) {
-        this.failed = true;
+      else if (slow && this.table) {
+        // (too slow for the backdrop all the same: once the table is left, the still pictures)
+        this.size = LIVE.shrink_table;
+        this.slow = true;
+      } else if (slow) {
+        this.slow = true;
         this.stop();
         this.canvas.dispatchEvent(new Event("livefailed"));
       }
@@ -573,6 +582,8 @@ export class LiveScene {
       this.table = on;
       this.flight = null;
       if (on) {
+        // (where the backdrop was too slow, the table is drawn at its smallest from the start)
+        if (this.slow) this.size = LIVE.shrink_table;
         this.cam.set({ yaw: toRad(TABLE_VIEW.yaw_deg), pitch: toRad(TABLE_VIEW.pitch_deg) });
         this.show("all", true);
       } else {

@@ -294,7 +294,7 @@ same moves, so the score, the stars and a saved session are the same.
 choice is kept in the browser. Whether the table's markers are in view, and why a camera cannot be
 used, is said in the line at the top (where the markers cannot be searched in the browser, choosing
 the photo or the camera again tries once more). The table is there wherever the live picture runs (not in a narrow window, where less
-motion is asked for, or where the device is too slow: there the panel is the picture, as before).
+motion is asked for). Where the device is slow the table is drawn smaller, never given up: it is the game.
 
 **How the station lies on the table.** `TABLE` in `web/game/table.js` gives every section of the
 panel's station its way on the layout, along the real rails as the table's orthophoto shows them:
@@ -601,7 +601,7 @@ and for the heads of the other pages of the games:
   draws it, trains, trams, buses and people on their way, by day or at night, from a camera that
   stands where the still picture was taken (`web/game/shots.js`), sways a little, and flies on
   when a question is about something else. It is an ornament and changes nothing in a game; on a
-  phone, where less motion is asked for, or where it is too slow, the still pictures stay.
+  phone, where less motion is asked for, or where it is too slow, the still pictures stay (the table, below, is not given up).
 - **A shift's picture is the table.** For a signaller's, a maintenance dispatcher's, an
   operations control's and a train dispatcher's seat the live picture is the game's own (the rail's **Table**, or **T**):
   the trains run on the lab's layout and the signals stand there, the vans drive its streets to the
