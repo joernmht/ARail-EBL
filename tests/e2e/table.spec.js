@@ -135,6 +135,46 @@ test("the signaller's shift on the table: a signal and where its route goes are 
   expect(errors).toEqual([]);
 });
 
+test("a device too slow for the live picture keeps the table: it is drawn smaller and never given up; left, the backdrop gives up", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(FIRST);
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem("arail.game.sound", "false");
+  });
+  await page.goto(FIRST);
+  await page.waitForFunction(() => window.__play?.ready);
+  // every frame is too slow, and that is found after a few of them
+  await page.evaluate(async () => {
+    const { LIVE } = await import("/game/live.js");
+    LIVE.slow_ms = 0;
+    LIVE.probe = 3;
+  });
+  await page.locator("#start").click();
+  await page.waitForFunction(() => window.__play.session && window.__play.tabled && window.__play.live?.view);
+  // both looks taken: the table stays, at its smallest, and runs on
+  await page.waitForFunction(() => window.__play.live.checks === 2);
+  const live = () => page.evaluate(async () => {
+    const l = window.__play.live, { LIVE } = await import("/game/live.js");
+    return { running: l.running, table: l.table, smallest: l.size === LIVE.shrink_table, slow: l.slow };
+  });
+  expect(await live()).toEqual({ running: true, table: true, smallest: true, slow: true });
+  await expect(page.locator("body")).toHaveClass(/\btabled\b/);
+  await expect(page.locator("#backdrop")).toHaveClass(/\blive\b/);
+  // the table left: the backdrop would only be an ornament, and it is too slow for that: the still pictures
+  await page.keyboard.press("t");
+  await expect(page.locator("body")).not.toHaveClass(/\btabled\b/);
+  await expect(page.locator("#backdrop")).not.toHaveClass(/\blive\b/);
+  expect((await live()).running).toBe(false);
+  // and back on the table, it is drawn again
+  await page.keyboard.press("t");
+  await expect(page.locator("body")).toHaveClass(/\btabled\b/);
+  await expect(page.locator("#backdrop")).toHaveClass(/\blive\b/);
+  expect(await live()).toEqual({ running: true, table: true, smallest: true, slow: true });
+  expect(errors).toEqual([]);
+});
+
 test("the dispatcher's shift on the table: a fault and the van to send are chosen there, the base calls a technician, and the signaller's trains share the table", async ({ page }) => {
   const MORNING = "/game/play/?mission=neustadt-morning&live", DISPATCHER = "#seat-maintenance-dispatcher";
   const errors = [];
