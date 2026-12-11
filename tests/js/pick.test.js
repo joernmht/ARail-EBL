@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  Camera, FlyCamera, Registry, SimpleView, View, World, createWorld, findPickable, inLab, movingPickables, rectFootprint, registerBuiltins, toRad,
+  Camera, FlyCamera, Registry, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
 } from "../../web/arail/index.js";
 import { readJSON } from "./helpers.js";
 
@@ -219,7 +219,24 @@ test("an object of a plugin that does not extend LayoutObject (no shown()) is dr
   assert.equal(world.pick(view, view.project(0, 0, 0))?.ref, plain);
 });
 
-test("pure (only the real lab): its tracks, platforms and real table are picked; streets, stops, virtual tables, buildings and what moves are not", () => {
+/** A 2D context that draws nothing (World#draw renders into it). */
+function blankContext() {
+  return new Proxy({ canvas: { width: W, height: H } }, {
+    get(t, key) {
+      if (key in t) return t[key];
+      if (key === "measureText") return (text) => ({ width: 6 * String(text).length });
+      if (key === "createRadialGradient" || key === "createLinearGradient") return () => ({ addColorStop() {} });
+      if (key === "getLineDash") return () => [];
+      return () => {};
+    },
+    set(t, key, value) {
+      t[key] = value;
+      return true;
+    },
+  });
+}
+
+test("pure (only the real lab): its railway and real table are picked; streets, stops, virtual tables, buildings and what moves are not", () => {
   const { world, view } = lab();
   assert.ok(movingPickables(world, view).length > 0);
   world.settings.pure = true;
@@ -231,12 +248,50 @@ test("pure (only the real lab): its tracks, platforms and real table are picked;
   // a platform is the lab's: picked where it is
   const platform = world.objects.find((o) => o.type === "platform"), p = platform.anchorPoint();
   assert.equal(world.pick(view, view.project(p[0], p[1], 0))?.key, `object:${platform.id}`);
-  // what is kept, by type: the lab's railway and its real table, nothing of the virtual town
-  const kept = new Set(world.objects.filter((o) => world.inPicture(o)).map((o) => o.type));
-  for (const t of ["track", "platform", "tabletop"]) assert.ok(kept.has(t), `${t} kept`);
-  for (const t of ["road", "bus-stop", "bus-line", "underpass", "plattenbau", "tree", "area", "market-square", "station-building"]) assert.ok(!kept.has(t), `${t} left out`);
+  // only the real table of all table modules
   for (const o of world.objects.filter((x) => x.type === "tabletop")) assert.equal(world.inPicture(o), o.physical, `${o.id}: only the real table`);
-  for (const o of world.objects) assert.equal(world.inPicture(o), inLab(o) && o.shown?.() !== false, o.id);
   world.settings.pure = false;
   assert.ok(world.inPicture(house));
+});
+
+test("pure: by type, the lab's railway and its assets stay; the town, its streets and lines, and buildings of the railway go", () => {
+  const json = readJSON("web/layouts/ebl-lab.json");
+  for (const l of json.layers || []) l.enabled = true; // every module: the infrastructure's assets, operations, the market
+  const world = createWorld(json);
+  world.settings.pure = true;
+  const kept = new Set(world.objects.filter((o) => world.inPicture(o)).map((o) => o.type));
+  const types = new Set(world.objects.map((o) => o.type));
+  const keep = ["track", "platform", "tabletop", "signal", "switch", "balise", "level-crossing", "catenary", "gsmr-mast", "system-change"];
+  const leave = ["road", "bus-stop", "bus-line", "underpass", "bus-terminal", "plattenbau", "station-building", "tree", "forest", "area", "market-square", "market-stall",
+    "interlocking", "maintenance-base", "crossing-plant", "depot"];
+  for (const t of [...keep, ...leave]) assert.ok(types.has(t), `the lab example has a ${t}`);
+  for (const t of keep) assert.ok(kept.has(t), `${t} kept`);
+  for (const t of leave) assert.ok(!kept.has(t), `${t} left out`);
+  // a building marked as on the real layout is the lab's
+  const box = world.objects.find((o) => o.type === "interlocking");
+  box.spec.real = true;
+  assert.ok(world.inPicture(box));
+});
+
+test("pure: World#draw draws no simulation, service, vehicle or weather, and no selection of what it left out", () => {
+  const { world, view } = lab();
+  const calls = [];
+  for (const part of [world.services, world.transit, world.parking, world.trains, ...world.simulations, world.disruptions]) {
+    const draw = part.draw.bind(part);
+    part.draw = (v) => { calls.push("part"); draw(v); };
+  }
+  const house = world.getObject("plattenbau-1");
+  house.drawSelection = () => calls.push("selection");
+  const drawn = (pure) => {
+    world.settings.pure = pure;
+    calls.length = 0;
+    const v = new View({ ctx: blankContext(), camera: view.camera, H: view.H, pose: view.pose, scale: 87, virtual: true });
+    world.draw(v, { selected: house });
+    return { parts: calls.filter((c) => c === "part").length, selection: calls.includes("selection"), weather: v.weather };
+  };
+  world.setWeather("rain");
+  const all = drawn(false);
+  assert.ok(all.parts > 0 && all.selection && all.weather, "everything is drawn without pure");
+  const pure = drawn(true);
+  assert.deepEqual(pure, { parts: 0, selection: false, weather: null });
 });

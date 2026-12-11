@@ -1,0 +1,55 @@
+// Pure: only the real lab (Settings → View → Show, ?pure=1). What it leaves out is neither drawn nor
+// clicked nor grabbed in Build; the address and the box switch it, and the browser keeps it.
+import { expect, test } from "@playwright/test";
+import { openSettingsPart } from "./ui.js";
+
+const LAB = "/app/?layout=../layouts/ebl-lab.json";
+
+async function openApp(page, path) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(LAB);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(path);
+  await page.waitForFunction(() => window.__arail?.tracker.state.H, null, { timeout: 30_000 });
+  return errors;
+}
+
+/** What the editor grabs at an object's anchor (layout mm), by id; null for nothing. */
+const grabbed = (page, id) => page.evaluate((i) => {
+  const a = window.__arail, o = a.world.getObject(i);
+  return a.editor.hitTest(o.anchorPoint())?.id ?? null;
+}, id);
+
+test("?pure=1 switches it on, kept in the browser; Build does not grab a house it hides; ?pure=0 switches it off", async ({ page }) => {
+  const errors = await openApp(page, `${LAB}&pure=1#build`);
+  expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(true);
+  expect(await grabbed(page, "plattenbau-1")).toBeNull();
+  // the box in Settings → View shows it
+  await page.locator("#tab-settings").click();
+  await openSettingsPart(page, "view");
+  await expect(page.locator("#optPure")).toBeChecked();
+  // kept: the next visit without the key is pure too
+  await page.goto(`${LAB}#build`);
+  await page.waitForFunction(() => window.__arail?.tracker.state.H, null, { timeout: 30_000 });
+  expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(true);
+  // ?pure=0: everything again, and the house is grabbed
+  await page.goto(`${LAB}&pure=0#build`);
+  await page.waitForFunction(() => window.__arail?.tracker.state.H, null, { timeout: 30_000 });
+  expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(false);
+  expect(await grabbed(page, "plattenbau-1")).toBe("plattenbau-1");
+  expect(errors).toEqual([]);
+});
+
+test("the box in Settings → View switches it", async ({ page }) => {
+  const errors = await openApp(page, LAB);
+  await page.locator("#tab-settings").click();
+  await openSettingsPart(page, "view");
+  const box = page.locator("#optPure");
+  await expect(box).not.toBeChecked();
+  await box.check();
+  expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(true);
+  await box.uncheck();
+  expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(false);
+  expect(errors).toEqual([]);
+});

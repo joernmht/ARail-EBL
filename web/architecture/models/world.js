@@ -38,7 +38,7 @@ export const WORLD = [
       {
         name: "world", file: "web/arail/core/world.js", kind: "module", role: "Building on the table modules.",
         attributes: ["MODULE_TOLERANCE_MM — 2: how far an object may reach over the edge of the modules", "LAB_CATEGORIES — Infrastructure, Hump yard: the categories the setting pure keeps", "LAB_TYPES — platform: the types it keeps besides"],
-        operations: ["offModules(world, o) — the problem of an object off the table modules, or null", "inLab(o) — part of the real lab: physical (the real tables), of LAB_CATEGORIES or LAB_TYPES"],
+        operations: ["offModules(world, o) — the problem of an object off the table modules, or null", "inLab(o) — part of the real lab: physical (the real tables) or real, else of LAB_CATEGORIES or LAB_TYPES and no building"],
       },
       {
         name: "index", file: "web/arail/index.js", kind: "module", role: "The public API: the default registry, createWorld, plugins.",
@@ -122,7 +122,7 @@ export const WORLD = [
     parameters: [
       { key: "seed", default: "12345", meaning: "Random numbers of a world (createWorld); the simulations derive their streams from it." },
       { key: "speed", default: "2", meaning: "Simulated seconds per real second." },
-      { key: "settings", default: "labels, stopBoards, trails, spaceCircles, tracks, lighting, coverMarkers, trackSystems …", meaning: "What is drawn (Settings → View), kept in the browser; stopBoards: the full board over a stop (off by default: a badge with the people waiting, its card has the rest); spaceCircles: the room people take as circles on the ground and the loads of the vehicles in spaces (off by default); coverMarkers: grey plates with their numbers over the markers and the labels of model wagons (camera view, on by default); trackSystems: the railway system the tracks are coloured by (off by default); pure: only the real lab (its tracks, platforms, signals, switches and real tables), without streets, stops, lines, virtual table modules, buildings, scenery, people, vehicles and weather, and only the lab can be clicked (off by default; ?pure=1 in the app's address); ageYears: years added to the age of the infrastructure's assets in the maintenance story (Examples → Sandbox, not kept)." },
+      { key: "settings", default: "labels, stopBoards, trails, spaceCircles, tracks, lighting, coverMarkers, trackSystems …", meaning: "What is drawn (Settings → View), kept in the browser; stopBoards: the full board over a stop (off by default: a badge with the people waiting, its card has the rest); spaceCircles: the room people take as circles on the ground and the loads of the vehicles in spaces (off by default); coverMarkers: grey plates with their numbers over the markers and the labels of model wagons (camera view, on by default); trackSystems: the railway system the tracks are coloured by (off by default); pure: only the real lab (its tracks, platforms, the railway assets such as signals, switches and catenary, and the real tables), without streets, stops, lines, virtual table modules, buildings (an interlocking too, unless real), scenery, people, vehicles and weather, and only the lab can be clicked (off by default; ?pure=1 in the app's address); ageYears: years added to the age of the infrastructure's assets in the maintenance story (Examples → Sandbox, not kept)." },
     ],
     events: {
       emits: [

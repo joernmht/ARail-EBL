@@ -84,7 +84,8 @@ export class Editor {
     const rank = (o) => (o.constructor.background ? 2 : o.constructor.placement === "point" ? 0 : 1);
     const order = [...this.world.objects].reverse().sort((a, b) => rank(a) - rank(b));
     for (const o of order) {
-      if (!o.geometry) continue;
+      // what is not in the picture (pure: only the real lab) is not grabbed either
+      if (!o.geometry || !this.world.inPicture(o)) continue;
       // the outline of a real table is only drawn in the flyover: over the camera image it is not picked (by accident)
       if (o.physical && this.app.mode !== "flyover") continue;
       if (o.constructor.background && o !== this.selected ? this._onEdge(o, p, 1.5 * tol) : o.contains(p, tol)) return o;

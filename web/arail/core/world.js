@@ -35,17 +35,21 @@ import { cardOf, findPickable, pickAt } from "./pick.js";
 /** How far (mm) an object may reach over the edge of the table modules it stands on. */
 const MODULE_TOLERANCE_MM = 2;
 /**
- * What the setting `pure` (View → Pure: only the real lab) keeps: the lab's railway. Objects of these
- * categories (`static category`, the Build tab's groups: tracks, signals, switches, labels, the hump
- * yard), of these types (the platforms), and what is real in the lab (`physical`: the real tables).
- * Streets, stops, lines, the virtual table modules, buildings, scenery and the market are left out.
+ * What the setting `pure` (View → Pure: only the real lab) keeps: the lab's railway. What is real in
+ * the lab (`physical`: the real tables; `real`: an asset marked "On the real layout"), and objects of
+ * these categories (`static category`, the Build tab's groups: tracks, signals, switches, balises,
+ * catenary, masts, level crossings, labels, the hump yard) and types (the platforms) that are no
+ * buildings (`static building`: an interlocking, a maintenance base). Streets, stops, lines, the
+ * virtual table modules, buildings, scenery and the market are left out.
  */
 export const LAB_CATEGORIES = ["Infrastructure", "Hump yard"];
 export const LAB_TYPES = ["platform"];
 
 /** Is the object part of the real lab (the setting `pure` keeps it)? */
 export function inLab(o) {
-  return !!o.physical || LAB_CATEGORIES.includes(o.constructor.category) || LAB_TYPES.includes(o.type);
+  if (o.physical || o.spec?.real === true) return true;
+  if (o.constructor.building) return false;
+  return LAB_CATEGORIES.includes(o.constructor.category) || LAB_TYPES.includes(o.type);
 }
 
 /**
@@ -527,7 +531,7 @@ export class World {
     if (moving) drawWeather(view, view.weather);
     if (view.simple) view.flat = true;
     view.lift = own(selected);
-    if (selected && selected.geometry) selected.drawSelection(view);
+    if (selected && selected.geometry && this.inPicture(selected)) selected.drawSelection(view);
     view.lift = lifts.street ?? null;
     view.render();
   }
