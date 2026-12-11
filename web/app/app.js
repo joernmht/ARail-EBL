@@ -208,10 +208,7 @@ export class App {
     const layers = params.has("layers") ? ARail.renameLayers(params.get("layers").split(",").filter(Boolean)) : null;
     await this.loadLayoutFromUrl(layout, { withImage: !tourPhoto && !image && !media && params.get("camera") !== "1", layers });
     // ?pure=1: only the real lab (Settings → View), kept like the other settings of the view; ?pure=0 shows everything again
-    if (params.has("pure")) {
-      this.world.settings.pure = params.get("pure") !== "0";
-      this.savePrefs();
-    }
+    if (params.has("pure")) this.setPure(params.get("pure") !== "0");
     if (tourPhoto) this.tourNav.showPhoto(photo);
     else if (image) this.loadImage(new URL(image, location.href).href, "Image");
     else if (media) this._loadExampleMedia(media);
@@ -1178,6 +1175,18 @@ export class App {
   cancelSave() {
     clearTimeout(this._saveTimer);
     this._pendingSave = null;
+  }
+
+  /**
+   * Pure: only the real lab (Settings → View, ?pure=1). An object selected in Build that it hides is
+   * let go: it is neither drawn nor grabbed any more.
+   * @param {boolean} on
+   */
+  setPure(on) {
+    this.world.settings.pure = !!on;
+    const sel = this.editor.selected;
+    if (sel && !this.world.inPicture(sel)) this.editor.select(null);
+    this.savePrefs();
   }
 
   savePrefs() {

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  Camera, FlyCamera, Registry, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
+  Camera, FlyCamera, Registry, affectedAreas, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
 } from "../../web/arail/index.js";
 import { readJSON } from "./helpers.js";
 
@@ -273,12 +273,12 @@ test("pure: by type, the lab's railway and its assets stay; the town, its street
   assert.ok(world.inPicture(box));
 });
 
-test("pure: World#draw draws no simulation, service, vehicle or weather, and no selection of what it left out", () => {
+test("pure: World#draw draws no simulation, service, vehicle or weather, and no selection of what it left out; the disruptions at the lab's platforms it does", () => {
   const { world, view } = lab();
   const calls = [];
   for (const part of [world.services, world.transit, world.parking, world.trains, ...world.simulations, world.disruptions]) {
-    const draw = part.draw.bind(part);
-    part.draw = (v) => { calls.push("part"); draw(v); };
+    const draw = part.draw.bind(part), name = part === world.disruptions ? "disruptions" : "part";
+    part.draw = (v) => { calls.push(name); draw(v); };
   }
   const house = world.getObject("plattenbau-1");
   house.drawSelection = () => calls.push("selection");
@@ -287,11 +287,18 @@ test("pure: World#draw draws no simulation, service, vehicle or weather, and no 
     calls.length = 0;
     const v = new View({ ctx: blankContext(), camera: view.camera, H: view.H, pose: view.pose, scale: 87, virtual: true });
     world.draw(v, { selected: house });
-    return { parts: calls.filter((c) => c === "part").length, selection: calls.includes("selection"), weather: v.weather };
+    return { parts: calls.filter((c) => c === "part").length, disruptions: calls.includes("disruptions"), selection: calls.includes("selection"), weather: v.weather };
   };
   world.setWeather("rain");
   const all = drawn(false);
-  assert.ok(all.parts > 0 && all.selection && all.weather, "everything is drawn without pure");
-  const pure = drawn(true);
-  assert.deepEqual(pure, { parts: 0, selection: false, weather: null });
+  assert.ok(all.parts > 0 && all.disruptions && all.selection && all.weather, "everything is drawn without pure");
+  assert.deepEqual(drawn(true), { parts: 0, disruptions: true, selection: false, weather: null });
+  // a closed track at a platform shows in pure, a closed bus stop does not: its stop is not in the picture
+  const track = world.disruptions.start({ type: "track-closure", target: "platform-1:left" });
+  const stop = world.disruptions.start({ type: "closure", target: "bus-stop-altmarkt" });
+  const areas = (d) => affectedAreas(world.disruptions.active.find((x) => x.id === d.id) ?? d, world).map((a) => a.id);
+  assert.deepEqual(areas(track), ["platform-1"]);
+  assert.deepEqual(areas(stop), []);
+  world.settings.pure = false;
+  assert.ok(areas(stop).length > 0);
 });

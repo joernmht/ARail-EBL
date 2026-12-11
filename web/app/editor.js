@@ -393,12 +393,14 @@ export class Editor {
       const spec = { type: cls.type, ...Object.fromEntries(Object.entries(geo).filter(([, v]) => v !== undefined)) };
       if (cls.placement === "point" && this._rotatable(cls)) spec.rotation_deg = this._alignedRotation(geo.position);
       obj = this.world.addObject(spec);
-      toast(cls.placement === "stops" ? `${cls.label} added. Change it on the right.` : `${cls.label} added. Drag it to move it, or change it on the right.`);
+      // pure (only the real lab) hides it: said, so that it is not placed again and again
+      if (!this.world.inPicture(obj)) toast(`${cls.label} added, but not shown: Pure shows only the real lab (Settings → View).`, 6000);
+      else toast(cls.placement === "stops" ? `${cls.label} added. Change it on the right.` : `${cls.label} added. Drag it to move it, or change it on the right.`);
     }
     this.app.saveLayout();
     this.renderPlacing();
     this.renderPalette();
-    this.select(obj);
+    this.select(this.world.inPicture(obj) ? obj : null);
   }
 
   select(obj) {

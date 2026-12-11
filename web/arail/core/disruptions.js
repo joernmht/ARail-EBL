@@ -135,7 +135,8 @@ export function dockOf(area, id) {
 
 /** Stop areas affected by a disruption. */
 export function affectedAreas(d, world) {
-  return world.stopAreas().filter((a) => appliesTo(d, a, world));
+  // (the stops pure leaves out, only the real lab, show nothing of it: World#inPicture)
+  return world.stopAreas().filter((a) => appliesTo(d, a, world) && (!a.owner || typeof world.inPicture !== "function" || world.inPicture(a.owner)));
 }
 
 function appliesTo(d, area, world) {

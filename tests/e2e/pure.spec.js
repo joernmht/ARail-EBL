@@ -41,14 +41,16 @@ test("?pure=1 switches it on, kept in the browser; Build does not grab a house i
   expect(errors).toEqual([]);
 });
 
-test("the box in Settings → View switches it", async ({ page }) => {
-  const errors = await openApp(page, LAB);
+test("the box in Settings → View switches it, and lets go of a selected house it hides", async ({ page }) => {
+  const errors = await openApp(page, `${LAB}#build`);
+  await page.evaluate(() => window.__arail.editor.select(window.__arail.world.getObject("plattenbau-1")));
   await page.locator("#tab-settings").click();
   await openSettingsPart(page, "view");
   const box = page.locator("#optPure");
   await expect(box).not.toBeChecked();
   await box.check();
   expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(true);
+  expect(await page.evaluate(() => window.__arail.editor.selected)).toBeNull();
   await box.uncheck();
   expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(false);
   expect(errors).toEqual([]);

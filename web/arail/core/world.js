@@ -485,7 +485,7 @@ export class World {
    * drawn (default: all of them), `moving` whether what moves is drawn (services, transit, parking,
    * the control system's trains, the simulations, the disruptions, and what objects move themselves:
    * `drawMoving`, the trains of the rail lines). With the setting `pure` only the real lab is
-   * drawn (`inPicture`): nothing that moves, no weather.
+   * drawn (`inPicture`): nothing that moves, no weather; the disruptions at its platforms are.
    * @param {import("./view.js").View} view
    * @param {{selected?: import("./object.js").LayoutObject | null, objects?: Iterable<import("./object.js").LayoutObject> | null,
    *   moving?: boolean}} [options]
@@ -519,7 +519,9 @@ export class World {
         o.draw(view);
       }
     }
-    for (const part of moving ? [this.services, this.transit, this.parking, this.trains, ...this.simulations, this.disruptions] : []) {
+    // pure: of what moves, nothing; the disruptions' bands and warnings at the lab's platforms are drawn (affectedAreas)
+    const parts = moving ? [this.services, this.transit, this.parking, this.trains, ...this.simulations, this.disruptions] : this.settings.pure ? [this.disruptions] : [];
+    for (const part of parts) {
       view.lift = lift(part);
       part.draw(view);
     }
