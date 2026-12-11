@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  Camera, FlyCamera, Registry, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
+  Camera, FlyCamera, Registry, SCENERY_CATEGORIES, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
 } from "../../web/arail/index.js";
 import { readJSON } from "./helpers.js";
 
@@ -217,4 +217,26 @@ test("an object of a plugin that does not extend LayoutObject (no shown()) is dr
   assert.equal(plain.drawn, 1, "drawn in the full view (the simple view draws its outline)");
   const view = flyView(fly);
   assert.equal(world.pick(view, view.project(0, 0, 0))?.ref, plain);
+});
+
+test("infrastructure only (the setting pure): no buildings, scenery or anything that moves is picked; the infrastructure is", () => {
+  const { world, view } = lab();
+  assert.ok(movingPickables(world, view).length > 0);
+  world.settings.pure = true;
+  assert.deepEqual(movingPickables(world, view), []);
+  // the house is not in the picture: its roof is sky, its ground is whatever infrastructure is there
+  const house = world.getObject("plattenbau-1"), c = house.anchorPoint();
+  assert.equal(world.inPicture(house), false);
+  assert.notEqual(world.pick(view, view.project(c[0], c[1], house.pickHeight()))?.key, "object:plattenbau-1");
+  assert.equal(world.findPickable(view, "object:plattenbau-1"), null);
+  assert.equal(world.inPicture(world.getObject("tree-hof-1")), false);
+  // a platform is infrastructure: in the picture and picked where it is
+  const platform = world.objects.find((o) => o.type === "platform");
+  assert.ok(world.inPicture(platform));
+  const p = platform.anchorPoint();
+  assert.equal(world.pick(view, view.project(p[0], p[1], 0))?.key, `object:${platform.id}`);
+  // what is left out: only the categories of buildings, scenery and the market
+  for (const o of world.objects) assert.equal(world.inPicture(o), !SCENERY_CATEGORIES.includes(o.constructor.category) && o.shown?.() !== false, o.id);
+  world.settings.pure = false;
+  assert.ok(world.inPicture(house));
 });

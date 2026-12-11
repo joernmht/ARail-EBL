@@ -436,6 +436,7 @@ const APP_DE = {
   "Marker outlines": "Markerumrisse",
   "Cover the markers": "Marker abdecken",
   "Tracks": "Gleise",
+  "Infrastructure only": "Nur Infrastruktur",
   "Opacity of virtual objects": "Deckkraft virtueller Objekte",
   "Colour the tracks by": "Gleise färben nach",
   "nothing": "nichts",

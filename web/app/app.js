@@ -207,6 +207,11 @@ export class App {
     const media = !image && (example?.image || example?.video) ? example : null;
     const layers = params.has("layers") ? ARail.renameLayers(params.get("layers").split(",").filter(Boolean)) : null;
     await this.loadLayoutFromUrl(layout, { withImage: !tourPhoto && !image && !media && params.get("camera") !== "1", layers });
+    // ?pure=1: infrastructure only (Settings → View), kept like the other settings of the view; ?pure=0 shows everything again
+    if (params.has("pure")) {
+      this.world.settings.pure = params.get("pure") !== "0";
+      this.savePrefs();
+    }
     if (tourPhoto) this.tourNav.showPhoto(photo);
     else if (image) this.loadImage(new URL(image, location.href).href, "Image");
     else if (media) this._loadExampleMedia(media);
@@ -1177,9 +1182,9 @@ export class App {
 
   savePrefs() {
     storage.set("arail.display", this.display);
-    const { labels, stopBoards, trails, spaceCircles, showTracks, feedVehicles, lighting, peopleColour, coverMarkers, trackSystems } = this.world.settings;
+    const { labels, stopBoards, trails, spaceCircles, showTracks, feedVehicles, lighting, peopleColour, coverMarkers, trackSystems, pure } = this.world.settings;
     // where a train may run belongs to that train: not kept
-    storage.set("arail.settings", { labels, stopBoards, trails, spaceCircles, showTracks, feedVehicles, lighting, peopleColour, coverMarkers, trackSystems: trackSystems === "compatibility" ? "" : trackSystems });
+    storage.set("arail.settings", { labels, stopBoards, trails, spaceCircles, showTracks, feedVehicles, lighting, peopleColour, coverMarkers, trackSystems: trackSystems === "compatibility" ? "" : trackSystems, pure: !!pure });
   }
 
   /**

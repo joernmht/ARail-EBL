@@ -34,6 +34,11 @@ import { cardOf, findPickable, pickAt } from "./pick.js";
 
 /** How far (mm) an object may reach over the edge of the table modules it stands on. */
 const MODULE_TOLERANCE_MM = 2;
+/**
+ * The categories of objects (`static category`, the Build tab's groups) that are no infrastructure:
+ * left out with the setting `pure` (View → Infrastructure only).
+ */
+export const SCENERY_CATEGORIES = ["Scenery", "Buildings", "Market"];
 
 /**
  * Is an object off the table modules? The problem as a text, or null. What is placed at a point
@@ -85,6 +90,7 @@ export class World {
       trackSystems: "", // colour the tracks by one of their railway systems ("power", "train_control", …; rail/systems.js), "" = off
       ageYears: 0, // years added to the age of the infrastructure's assets (the maintenance story): how they age without renewals
       weatherStill: false, // rain and snow drawn standing still (the system's "reduce motion")
+      pure: false, // infrastructure only: no buildings, scenery or market, nobody and nothing that moves, no weather; only it can be clicked
     };
     /** Time of day (fast clock), see core/clock.js. */
     this.clock = new Clock();
@@ -438,6 +444,17 @@ export class World {
     return this.weather.set(value);
   }
 
+  /**
+   * Is this object in the picture now: there (`shown()`) and, with the setting `pure` (View →
+   * Infrastructure only), no building, scenery or market (`SCENERY_CATEGORIES`). What is not in the
+   * picture is neither drawn nor picked; it stays in the layout.
+   * @param {import("./object.js").LayoutObject} o
+   */
+  inPicture(o) {
+    if (o.shown?.() === false) return false;
+    return !this.settings.pure || !SCENERY_CATEGORIES.includes(o.constructor.category);
+  }
+
   /** Darkness 0 (day) .. 1 (night) for drawing, 0 while the lighting is switched off. */
   night() {
     return this.settings.lighting === false ? 0 : this.clock.night();
@@ -455,16 +472,18 @@ export class World {
    * picture of its own and draws only what moves in every frame): `objects` are the layout objects
    * drawn (default: all of them), `moving` whether what moves is drawn (services, transit, parking,
    * the control system's trains, the simulations, the disruptions, and what objects move themselves:
-   * `drawMoving`, the trains of the rail lines).
+   * `drawMoving`, the trains of the rail lines). With the setting `pure` only the infrastructure is
+   * drawn (`inPicture`): nothing that moves, no weather.
    * @param {import("./view.js").View} view
    * @param {{selected?: import("./object.js").LayoutObject | null, objects?: Iterable<import("./object.js").LayoutObject> | null,
    *   moving?: boolean}} [options]
    */
   draw(view, { selected = null, objects = null, moving = true } = {}) {
+    if (this.settings.pure) moving = false;
     if (view.night == null) view.night = this.night();
     // the weather's look (snow cover, wet ground, the season's leaves) for everything drawn; the
     // simple view (Map, 2.5D) shows no weather
-    if (view.weather === undefined) view.weather = view.simple ? null : this.weather.look();
+    if (view.weather === undefined) view.weather = view.simple || this.settings.pure ? null : this.weather.look();
     this._syncStops();
     const el = this.elevation.sync();
     const lifts = view.simple ? {} : { street: el.streetLift, ground: el.groundLift };
@@ -476,14 +495,14 @@ export class World {
       // the simple view (core/simple.js): objects flat, what moves as plain blocks
       view.flat = true;
       for (const o of drawn) {
-        if (!o.geometry || o.shown?.() === false) continue;
+        if (!o.geometry || !this.inPicture(o)) continue;
         if (typeof o.drawSimple === "function") o.drawSimple(view);
         else drawFlat(view, o);
       }
       view.flat = false;
     } else {
       for (const o of drawn) {
-        if (!o.geometry || o.shown?.() === false) continue;
+        if (!o.geometry || !this.inPicture(o)) continue;
         view.lift = own(o);
         o.draw(view);
       }
