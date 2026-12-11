@@ -207,7 +207,7 @@ export class App {
     const media = !image && (example?.image || example?.video) ? example : null;
     const layers = params.has("layers") ? ARail.renameLayers(params.get("layers").split(",").filter(Boolean)) : null;
     await this.loadLayoutFromUrl(layout, { withImage: !tourPhoto && !image && !media && params.get("camera") !== "1", layers });
-    // ?pure=1: infrastructure only (Settings → View), kept like the other settings of the view; ?pure=0 shows everything again
+    // ?pure=1: only the real lab (Settings → View), kept like the other settings of the view; ?pure=0 shows everything again
     if (params.has("pure")) {
       this.world.settings.pure = params.get("pure") !== "0";
       this.savePrefs();

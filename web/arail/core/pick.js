@@ -121,7 +121,7 @@ export function objectPickable(o) {
  */
 export function movingPickables(world, view) {
   const out = [];
-  // infrastructure only (the setting pure): nothing that moves is drawn, so nothing of it is picked
+  // only the real lab (the setting pure): nothing that moves is drawn, so nothing of it is picked
   if (world.settings?.pure) return out;
   for (const source of [world.services, world.transit, world.parking, world.trains, ...world.simulations]) {
     if (typeof source?.pickables !== "function") continue;

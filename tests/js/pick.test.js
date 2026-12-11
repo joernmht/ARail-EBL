@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  Camera, FlyCamera, Registry, SCENERY_CATEGORIES, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
+  Camera, FlyCamera, Registry, SimpleView, View, World, createWorld, findPickable, inLab, movingPickables, rectFootprint, registerBuiltins, toRad,
 } from "../../web/arail/index.js";
 import { readJSON } from "./helpers.js";
 
@@ -219,24 +219,24 @@ test("an object of a plugin that does not extend LayoutObject (no shown()) is dr
   assert.equal(world.pick(view, view.project(0, 0, 0))?.ref, plain);
 });
 
-test("infrastructure only (the setting pure): no buildings, scenery or anything that moves is picked; the infrastructure is", () => {
+test("pure (only the real lab): its tracks, platforms and real table are picked; streets, stops, virtual tables, buildings and what moves are not", () => {
   const { world, view } = lab();
   assert.ok(movingPickables(world, view).length > 0);
   world.settings.pure = true;
   assert.deepEqual(movingPickables(world, view), []);
-  // the house is not in the picture: its roof is sky, its ground is whatever infrastructure is there
+  // a house is not in the picture: neither on its roof nor by its key
   const house = world.getObject("plattenbau-1"), c = house.anchorPoint();
-  assert.equal(world.inPicture(house), false);
   assert.notEqual(world.pick(view, view.project(c[0], c[1], house.pickHeight()))?.key, "object:plattenbau-1");
   assert.equal(world.findPickable(view, "object:plattenbau-1"), null);
-  assert.equal(world.inPicture(world.getObject("tree-hof-1")), false);
-  // a platform is infrastructure: in the picture and picked where it is
-  const platform = world.objects.find((o) => o.type === "platform");
-  assert.ok(world.inPicture(platform));
-  const p = platform.anchorPoint();
+  // a platform is the lab's: picked where it is
+  const platform = world.objects.find((o) => o.type === "platform"), p = platform.anchorPoint();
   assert.equal(world.pick(view, view.project(p[0], p[1], 0))?.key, `object:${platform.id}`);
-  // what is left out: only the categories of buildings, scenery and the market
-  for (const o of world.objects) assert.equal(world.inPicture(o), !SCENERY_CATEGORIES.includes(o.constructor.category) && o.shown?.() !== false, o.id);
+  // what is kept, by type: the lab's railway and its real table, nothing of the virtual town
+  const kept = new Set(world.objects.filter((o) => world.inPicture(o)).map((o) => o.type));
+  for (const t of ["track", "platform", "tabletop"]) assert.ok(kept.has(t), `${t} kept`);
+  for (const t of ["road", "bus-stop", "bus-line", "underpass", "plattenbau", "tree", "area", "market-square", "station-building"]) assert.ok(!kept.has(t), `${t} left out`);
+  for (const o of world.objects.filter((x) => x.type === "tabletop")) assert.equal(world.inPicture(o), o.physical, `${o.id}: only the real table`);
+  for (const o of world.objects) assert.equal(world.inPicture(o), inLab(o) && o.shown?.() !== false, o.id);
   world.settings.pure = false;
   assert.ok(world.inPicture(house));
 });

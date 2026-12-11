@@ -63,7 +63,7 @@ export class Panels {
         h("div", { class: "row examples" }, app.page.examples.map((x) => h("button", { class: "btn small", type: "button", id: `example-${x.id}`, onclick: () => app.openExample(x.id) }, x.label)))) : null,
       section("Show",
         h("div", { class: "fields" },
-          toggle("optPure", "Infrastructure only", () => !!s.pure, (v) => (s.pure = v)),
+          toggle("optPure", "Pure: only the real lab", () => !!s.pure, (v) => (s.pure = v)),
           toggle("optLabels", "Signs and boards", () => s.labels, (v) => (s.labels = v)),
           toggle("optStopBoards", "Departure boards at the stops", () => !!s.stopBoards, (v) => (s.stopBoards = v)),
           toggle("optTrails", "Walking trails", () => s.trails, (v) => (s.trails = v)),

@@ -1,1 +1,0 @@
-- **Infrastructure only** (Settings → View → Show, or `?pure=1` in the app's address; world setting `pure`, `web/arail/core/world.js`): a pure view of the layout without buildings, scenery, the market, people, vehicles and weather, in which only the infrastructure can be clicked (`World#inPicture`, `SCENERY_CATEGORIES`). See [Getting started](docs/getting-started.md).

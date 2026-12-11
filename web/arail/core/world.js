@@ -35,10 +35,18 @@ import { cardOf, findPickable, pickAt } from "./pick.js";
 /** How far (mm) an object may reach over the edge of the table modules it stands on. */
 const MODULE_TOLERANCE_MM = 2;
 /**
- * The categories of objects (`static category`, the Build tab's groups) that are no infrastructure:
- * left out with the setting `pure` (View → Infrastructure only).
+ * What the setting `pure` (View → Pure: only the real lab) keeps: the lab's railway. Objects of these
+ * categories (`static category`, the Build tab's groups: tracks, signals, switches, labels, the hump
+ * yard), of these types (the platforms), and what is real in the lab (`physical`: the real tables).
+ * Streets, stops, lines, the virtual table modules, buildings, scenery and the market are left out.
  */
-export const SCENERY_CATEGORIES = ["Scenery", "Buildings", "Market"];
+export const LAB_CATEGORIES = ["Infrastructure", "Hump yard"];
+export const LAB_TYPES = ["platform"];
+
+/** Is the object part of the real lab (the setting `pure` keeps it)? */
+export function inLab(o) {
+  return !!o.physical || LAB_CATEGORIES.includes(o.constructor.category) || LAB_TYPES.includes(o.type);
+}
 
 /**
  * Is an object off the table modules? The problem as a text, or null. What is placed at a point
@@ -90,7 +98,7 @@ export class World {
       trackSystems: "", // colour the tracks by one of their railway systems ("power", "train_control", …; rail/systems.js), "" = off
       ageYears: 0, // years added to the age of the infrastructure's assets (the maintenance story): how they age without renewals
       weatherStill: false, // rain and snow drawn standing still (the system's "reduce motion")
-      pure: false, // infrastructure only: no buildings, scenery or market, nobody and nothing that moves, no weather; only it can be clicked
+      pure: false, // only the real lab (inLab): its railway and tables; no streets, virtual tables, buildings, scenery, nobody and nothing that moves, no weather; only it can be clicked
     };
     /** Time of day (fast clock), see core/clock.js. */
     this.clock = new Clock();
@@ -445,14 +453,14 @@ export class World {
   }
 
   /**
-   * Is this object in the picture now: there (`shown()`) and, with the setting `pure` (View →
-   * Infrastructure only), no building, scenery or market (`SCENERY_CATEGORIES`). What is not in the
+   * Is this object in the picture now: there (`shown()`) and, with the setting `pure` (View → Pure:
+   * only the real lab), part of the real lab (`inLab`). What is not in the
    * picture is neither drawn nor picked; it stays in the layout.
    * @param {import("./object.js").LayoutObject} o
    */
   inPicture(o) {
     if (o.shown?.() === false) return false;
-    return !this.settings.pure || !SCENERY_CATEGORIES.includes(o.constructor.category);
+    return !this.settings.pure || inLab(o);
   }
 
   /** Darkness 0 (day) .. 1 (night) for drawing, 0 while the lighting is switched off. */
@@ -472,7 +480,7 @@ export class World {
    * picture of its own and draws only what moves in every frame): `objects` are the layout objects
    * drawn (default: all of them), `moving` whether what moves is drawn (services, transit, parking,
    * the control system's trains, the simulations, the disruptions, and what objects move themselves:
-   * `drawMoving`, the trains of the rail lines). With the setting `pure` only the infrastructure is
+   * `drawMoving`, the trains of the rail lines). With the setting `pure` only the real lab is
    * drawn (`inPicture`): nothing that moves, no weather.
    * @param {import("./view.js").View} view
    * @param {{selected?: import("./object.js").LayoutObject | null, objects?: Iterable<import("./object.js").LayoutObject> | null,
