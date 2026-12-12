@@ -280,6 +280,8 @@ test("pure: World#draw draws no simulation, service, vehicle or weather, and no 
     const draw = part.draw.bind(part), name = part === world.disruptions ? "disruptions" : "part";
     part.draw = (v) => { calls.push(name); draw(v); };
   }
+  // an object that moves something itself (drawMoving: a rail line's trains, a hump yard's cuts)
+  world.objects.push({ id: "mover", type: "mover", geometry: {}, draw() {}, drawMoving: () => calls.push("part") });
   const house = world.getObject("plattenbau-1");
   house.drawSelection = () => calls.push("selection");
   const drawn = (pure) => {
