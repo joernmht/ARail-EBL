@@ -66,7 +66,7 @@ export {
 } from "./core/modes.js";
 export { Walking, WALKING, NEAR_MISS_BRAKE, peopleAhead } from "./core/walking.js";
 export { ParkingSpaces, PARKED_CAR } from "./core/parking.js";
-export { DisruptionManager, BUILTIN_DISRUPTIONS, affectedAreas, dockOf } from "./core/disruptions.js";
+export { DisruptionManager, BUILTIN_DISRUPTIONS, affectedAreas, drawnAreas, dockOf } from "./core/disruptions.js";
 export { ScenarioPlayer } from "./core/scenarios.js";
 export { Story, storyOf, STORY_PAUSE_S, STORY_DISRUPTIONS } from "./core/story.js";
 export { introScenes, sceneSeconds, boundsOf, SCENE_SECONDS } from "./core/intro.js";

@@ -68,7 +68,7 @@ export const BUILTIN_DISRUPTIONS = [
     effects: (d, area, world) => ({ closed: true, leave: true, demand: 0, messages: [`Closed${remaining(d, world)}`] }),
     draw(view, d, world) {
       // one track of the stop (a dock): its band; the stop as a whole: hatched
-      for (const area of affectedAreas(d, world)) {
+      for (const area of drawnAreas(d, world)) {
         const dock = dockOf(area, d.target);
         if (dock) drawClosedTrack(view, area, dock);
         else drawHatch(view, area);
@@ -123,7 +123,7 @@ export const BUILTIN_DISRUPTIONS = [
     appliesTo: (area, d) => area.kind === "rail" && !!dockOf(area, d.target),
     effects: (d, area, world) => ({ closed: true, messages: [`${dockOf(area, d.target)?.label ?? "Track"} closed${remaining(d, world)}`] }),
     draw(view, d, world) {
-      for (const area of affectedAreas(d, world)) drawClosedTrack(view, area, dockOf(area, d.target));
+      for (const area of drawnAreas(d, world)) drawClosedTrack(view, area, dockOf(area, d.target));
     },
   },
 ];
@@ -133,10 +133,17 @@ export function dockOf(area, id) {
   return area?.docks?.find((k) => k.id === id) ?? null;
 }
 
-/** Stop areas affected by a disruption. */
+/** Stop areas affected by a disruption (whatever is shown). */
 export function affectedAreas(d, world) {
-  // (the stops pure leaves out, only the real lab, show nothing of it: World#inPicture)
-  return world.stopAreas().filter((a) => appliesTo(d, a, world) && (!a.owner || typeof world.inPicture !== "function" || world.inPicture(a.owner)));
+  return world.stopAreas().filter((a) => appliesTo(d, a, world));
+}
+
+/**
+ * The affected stop areas a disruption is drawn at: those in the picture (World#inPicture; with the
+ * setting pure, only the real lab, not the stops it leaves out). For drawing only.
+ */
+export function drawnAreas(d, world) {
+  return affectedAreas(d, world).filter((a) => !a.owner || typeof world.inPicture !== "function" || world.inPicture(a.owner));
 }
 
 function appliesTo(d, area, world) {
@@ -269,7 +276,7 @@ export class DisruptionManager {
     const signed = new Set();
     for (const d of this.active) {
       d.def.draw?.(view, d, world);
-      for (const area of affectedAreas(d, world)) {
+      for (const area of drawnAreas(d, world)) {
         const fx = this.effectsFor(area);
         // a quiet disruption (a story's train holding its track) puts up a sign only for a message
         if (d.def.quiet && !fx.messages.length) continue;

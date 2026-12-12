@@ -668,6 +668,11 @@ export class Editor {
     const change = (key, value) => {
       o.set({ [key]: value });
       this.app.saveLayout();
+      // a change that pure (only the real lab) hides it, e.g. "On the real layout" unticked: let go of it
+      if (o.geometry && !this.world.inPicture(o)) {
+        toast(`${o.name} is not shown any more: Pure shows only the real lab (Settings → View).`, 6000);
+        return this.select(null);
+      }
       if (key === "name" || key === "text") this.renderObjects();
       if (problemsOf().join("\n") !== problems.join("\n") || paramShape(cls.params, o.spec) !== shape) {
         // e.g. a footpath chosen as a bus stop's street, or a kind of street with other settings: the

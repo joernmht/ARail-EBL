@@ -80,3 +80,20 @@ test("kept per page: pure in the app does not empty the game's stage", async ({ 
   await expect(page.locator("#hud .chip", { hasText: "Pure: only the real lab" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("an edit that pure hides the selected object by lets go of it: an interlocking no longer on the real layout", async ({ page }) => {
+  const errors = await openApp(page, `${LAB}&layers=infrastructure&pure=1#build`);
+  const id = await page.evaluate(() => {
+    const a = window.__arail, box = a.world.objects.find((o) => o.type === "interlocking");
+    box.set({ real: true });
+    a.editor.select(box);
+    return box.id;
+  });
+  expect(await page.evaluate((i) => window.__arail.editor.selected?.id === i, id)).toBe(true);
+  // a click, not uncheck(): the inspector closes with it, so the box is gone to check afterwards
+  await page.getByRole("checkbox", { name: "On the real layout" }).click();
+  expect(await page.evaluate(() => window.__arail.editor.selected)).toBeNull();
+  const name = await page.evaluate((i) => window.__arail.world.getObject(i).name, id);
+  await expect(page.locator("ul.list button", { hasText: name }).first()).toBeDisabled();
+  expect(errors).toEqual([]);
+});

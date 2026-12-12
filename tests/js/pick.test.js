@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  Camera, FlyCamera, Registry, affectedAreas, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
+  Camera, FlyCamera, Registry, affectedAreas, drawnAreas, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
 } from "../../web/arail/index.js";
 import { readJSON } from "./helpers.js";
 
@@ -296,9 +296,11 @@ test("pure: World#draw draws no simulation, service, vehicle or weather, and no 
   // a closed track at a platform shows in pure, a closed bus stop does not: its stop is not in the picture
   const track = world.disruptions.start({ type: "track-closure", target: "platform-1:left" });
   const stop = world.disruptions.start({ type: "closure", target: "bus-stop-altmarkt" });
-  const areas = (d) => affectedAreas(world.disruptions.active.find((x) => x.id === d.id) ?? d, world).map((a) => a.id);
-  assert.deepEqual(areas(track), ["platform-1"]);
-  assert.deepEqual(areas(stop), []);
+  const ids = (areas) => areas.map((a) => a.id);
+  assert.deepEqual(ids(drawnAreas(track, world)), ["platform-1"]);
+  assert.deepEqual(ids(drawnAreas(stop, world)), []);
+  // what it affects does not depend on what is shown: the simulations go on as without pure
+  assert.ok(affectedAreas(stop, world).length > 0);
   world.settings.pure = false;
-  assert.ok(areas(stop).length > 0);
+  assert.deepEqual(ids(drawnAreas(stop, world)), ids(affectedAreas(stop, world)));
 });

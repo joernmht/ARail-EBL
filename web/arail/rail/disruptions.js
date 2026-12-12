@@ -6,7 +6,7 @@
  * @module arail/rail/disruptions
  */
 import { CD, rgba } from "../core/colors.js";
-import { affectedAreas, dockOf } from "../core/disruptions.js";
+import { drawnAreas, dockOf } from "../core/disruptions.js";
 import { RAIL_CONDITIONS, approachFactor, trainModel } from "./dynamics.js";
 import { trainConsist } from "./trains.js";
 
@@ -55,7 +55,7 @@ export const LOW_ADHESION = {
   /** A band along the track in the colour of its rails. */
   draw(view, d, world) {
     const cond = RAIL_CONDITIONS[d.params.condition] ? d.params.condition : "leaves";
-    for (const area of affectedAreas(d, world)) {
+    for (const area of drawnAreas(d, world)) {
       const dock = dockOf(area, d.target);
       if (!dock) continue;
       const t = (dock.side ?? 1) * (area.W / 2 + 1.75);
