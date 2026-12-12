@@ -121,6 +121,8 @@ export function objectPickable(o) {
  */
 export function movingPickables(world, view) {
   const out = [];
+  // only the real lab (the setting pure): nothing that moves is drawn, so nothing of it is picked
+  if (world.settings?.pure) return out;
   for (const source of [world.services, world.transit, world.parking, world.trains, ...world.simulations]) {
     if (typeof source?.pickables !== "function") continue;
     for (const p of source.pickables(view) || []) if (p?.outline?.length) out.push(p);
@@ -186,7 +188,7 @@ export function pickObject(world, view, [u, v], ground, tol) {
   const rank = (o) => (o.constructor.background ? 2 : o.constructor.placement === "point" ? 0 : 1);
   let best = null;
   for (const o of world.objects) {
-    if (!o.geometry || typeof o.footprint !== "function" || o.shown?.() === false) continue;
+    if (!o.geometry || typeof o.footprint !== "function" || !inPicture(world, o)) continue;
     if (o.physical && !view.virtual) continue;
     const fp = o.footprint();
     if (!fp?.length) continue;
@@ -205,6 +207,11 @@ export function pickObject(world, view, [u, v], ground, tol) {
     if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && score[1] < best.score[1])) best = { o, score };
   }
   return best ? objectPickable(best.o) : null;
+}
+
+/** Is the object in the picture (World#inPicture; for a world without it: is it there). */
+function inPicture(world, o) {
+  return typeof world.inPicture === "function" ? world.inPicture(o) : o.shown?.() !== false;
 }
 
 function onEdge(fp, p, tol) {
@@ -252,7 +259,7 @@ export function pickAt(world, view, pixel, { tolerance = PICK_TOLERANCE.mouse, g
 export function findPickable(world, view, key) {
   if (key.startsWith("object:")) {
     const o = world.getObject(key.slice(7));
-    return o?.geometry ? objectPickable(o) : null;
+    return o?.geometry && inPicture(world, o) ? objectPickable(o) : null;
   }
   if (!view) return null;
   return movingPickables(world, view).find((p) => p.key === key) || null;

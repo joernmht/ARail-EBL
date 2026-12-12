@@ -796,6 +796,8 @@ const USE_WORDS = { residential: "homes", work: "workplaces", school: "school", 
 export class BuildingBase extends LayoutObject {
   static category = "Buildings";
   static placement = "point";
+  /** A building (also those of other categories: an interlocking): left out of the pure view of the real lab (core/world.js `inLab`) unless it is real. */
+  static building = true;
   /** What the building is used for: "residential" | "work" | "school" | "shop" | "other". */
   static use = "residential";
 
