@@ -41,12 +41,14 @@ const NEAR_MM = 2;
 const CULL_MARGIN_PX = 4;
 
 /**
- * A light's glow grows as the camera comes near it. One right in front of the camera would be far
- * larger than the picture and, added up with its white middle, turn all of it white: the whole picture
- * flashed as the flyover's camera passed a street lamp at night. A glow fades out from this share of the
- * picture's diagonal (its radius) and is not drawn from the second one.
+ * What is drawn as one flat shape sized by its distance (a light's glow, a tree's crown, a bauble of the
+ * Christmas tree) grows as the camera comes near it. One right in front of the camera would be far larger
+ * than the picture: a glow, added up with its white middle, turned all of it white as the flyover's camera
+ * passed a street lamp at night, and a crown turned it green with the camera among the trees. Such a shape
+ * fades out from this share of the picture's diagonal (its radius) and is not drawn from the second one
+ * ({@link View#nearFade}).
  */
-const GLOW_FADE = [0.25, 0.5];
+const NEAR_FADE = [0.25, 0.5];
 
 /** Colour the night fades towards (Dunkelblau, corporate design) and how far. */
 const NIGHT_TINT = [0, 20, 80];
@@ -683,6 +685,20 @@ export class View {
   }
 
   /**
+   * How much is left of a flat shape of this radius (image px) that is sized by its distance, as the camera
+   * comes near it: 1 as ever, less while it fades out, 0 (or NaN) not to be drawn (NEAR_FADE: from a quarter
+   * to half of the picture's diagonal). For what an object draws as one circle or blob at a point: polygons
+   * and lines on the layout are cut off at the camera instead.
+   * @param {number} radiusPx
+   * @returns {number} the share of its opacity to draw it with
+   */
+  nearFade(radiusPx) {
+    const canvas = this.ctx?.canvas;
+    const diag = Math.hypot(Math.max(this.camera.width, canvas?.width || 0), Math.max(this.camera.height, canvas?.height || 0));
+    return Math.min(1, Math.max(0, (NEAR_FADE[1] * diag - radiusPx) / ((NEAR_FADE[1] - NEAR_FADE[0]) * diag)));
+  }
+
+  /**
    * A light seen as a soft glow (street lamps, headlights, lit signs); drawn only at night.
    * @param {number[]} at [x, y, z] in mm
    * @param {number} radiusMM size of the glow (model mm)
@@ -696,10 +712,8 @@ export class View {
     if (!p) return;
     const r = Math.max(1.5 * this.px, this.pxPerMM(at[0], at[1], at[2] || 0) * radiusMM);
     if (this.boxOffImage(p[0] - r, p[1] - r, p[0] + r, p[1] + r)) return;
-    // too near the camera: faded out (GLOW_FADE)
-    const canvas = this.ctx?.canvas;
-    const diag = Math.hypot(Math.max(this.camera.width, canvas?.width || 0), Math.max(this.camera.height, canvas?.height || 0));
-    const near = Math.min(1, Math.max(0, (GLOW_FADE[1] * diag - r) / ((GLOW_FADE[1] - GLOW_FADE[0]) * diag)));
+    // too near the camera: faded out
+    const near = this.nearFade(r);
     if (!(near > 0)) return;
     const k = a * near;
     const [cr, cg, cb] = parseColor(colour);
