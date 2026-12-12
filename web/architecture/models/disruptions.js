@@ -17,7 +17,7 @@ export const DISRUPTIONS = [
       {
         name: "disruptions", file: "web/arail/core/disruptions.js", kind: "module", role: "The built-in types and where a disruption applies.",
         attributes: ["BUILTIN_DISRUPTIONS — delay, cancellation, closure, replacement-bus, crowd, signal-failure, track-closure"],
-        operations: ["affectedAreas(d, world)", "appliesTo(d, area, world)", "dockOf(area, id) — the track (dock) of a stop area with this id"],
+        operations: ["affectedAreas(d, world) — the stop areas it applies to, whatever is shown", "drawnAreas(d, world) — of those, the ones in the picture (pure: only the lab's): drawing only", "appliesTo(d, area, world)", "dockOf(area, id) — the track (dock) of a stop area with this id"],
       },
       { name: "ops disruptions", file: "web/arail/ops/disruptions.js", kind: "module", role: "The operations' types: they inject an event into the operations engine.", attributes: ["OPS_DISRUPTIONS — crew-sick, unit-failure, drivers-leave, workshop-closed, units-damaged"] },
       { name: "infra disruptions", file: "web/arail/infra/disruptions.js", kind: "module", role: "The infrastructure's types: they act on its engine.", attributes: ["INFRA_DISRUPTIONS — asset-fault, cable-theft, storm, infra-fault (started by the simulation)"] },

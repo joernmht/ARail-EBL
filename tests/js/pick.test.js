@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  Camera, FlyCamera, Registry, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
+  Camera, FlyCamera, Registry, affectedAreas, drawnAreas, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
 } from "../../web/arail/index.js";
 import { readJSON } from "./helpers.js";
 
@@ -217,4 +217,96 @@ test("an object of a plugin that does not extend LayoutObject (no shown()) is dr
   assert.equal(plain.drawn, 1, "drawn in the full view (the simple view draws its outline)");
   const view = flyView(fly);
   assert.equal(world.pick(view, view.project(0, 0, 0))?.ref, plain);
+});
+
+/** A 2D context that draws nothing (World#draw renders into it). */
+function blankContext() {
+  return new Proxy({ canvas: { width: W, height: H } }, {
+    get(t, key) {
+      if (key in t) return t[key];
+      if (key === "measureText") return (text) => ({ width: 6 * String(text).length });
+      if (key === "createRadialGradient" || key === "createLinearGradient") return () => ({ addColorStop() {} });
+      if (key === "getLineDash") return () => [];
+      return () => {};
+    },
+    set(t, key, value) {
+      t[key] = value;
+      return true;
+    },
+  });
+}
+
+test("pure (only the real lab): its railway and real table are picked; streets, stops, virtual tables, buildings and what moves are not", () => {
+  const { world, view } = lab();
+  assert.ok(movingPickables(world, view).length > 0);
+  world.settings.pure = true;
+  assert.deepEqual(movingPickables(world, view), []);
+  // a house is not in the picture: neither on its roof nor by its key
+  const house = world.getObject("plattenbau-1"), c = house.anchorPoint();
+  assert.notEqual(world.pick(view, view.project(c[0], c[1], house.pickHeight()))?.key, "object:plattenbau-1");
+  assert.equal(world.findPickable(view, "object:plattenbau-1"), null);
+  // a platform is the lab's: picked where it is
+  const platform = world.objects.find((o) => o.type === "platform"), p = platform.anchorPoint();
+  assert.equal(world.pick(view, view.project(p[0], p[1], 0))?.key, `object:${platform.id}`);
+  // only the real table of all table modules
+  for (const o of world.objects.filter((x) => x.type === "tabletop")) assert.equal(world.inPicture(o), o.physical, `${o.id}: only the real table`);
+  world.settings.pure = false;
+  assert.ok(world.inPicture(house));
+});
+
+test("pure: by type, the lab's railway and its assets stay; the town, its streets and lines, and buildings of the railway go", () => {
+  const json = readJSON("web/layouts/ebl-lab.json");
+  for (const l of json.layers || []) l.enabled = true; // every module: the infrastructure's assets, operations, the market
+  const world = createWorld(json);
+  world.settings.pure = true;
+  const kept = new Set(world.objects.filter((o) => world.inPicture(o)).map((o) => o.type));
+  const types = new Set(world.objects.map((o) => o.type));
+  const keep = ["track", "platform", "tabletop", "signal", "switch", "balise", "level-crossing", "catenary", "gsmr-mast", "system-change"];
+  const leave = ["road", "bus-stop", "bus-line", "underpass", "bus-terminal", "plattenbau", "station-building", "tree", "forest", "area", "market-square", "market-stall",
+    "interlocking", "maintenance-base", "crossing-plant", "depot"];
+  for (const t of [...keep, ...leave]) assert.ok(types.has(t), `the lab example has a ${t}`);
+  for (const t of keep) assert.ok(kept.has(t), `${t} kept`);
+  for (const t of leave) assert.ok(!kept.has(t), `${t} left out`);
+  // a building marked as on the real layout is the lab's
+  const box = world.objects.find((o) => o.type === "interlocking");
+  box.spec.real = true;
+  assert.ok(world.inPicture(box));
+});
+
+test("pure: World#draw draws no simulation, service, vehicle or weather, and no selection of what it left out; the disruptions at the lab's platforms it does", () => {
+  const { world, view } = lab();
+  const calls = [];
+  for (const part of [world.services, world.transit, world.parking, world.trains, ...world.simulations, world.disruptions]) {
+    const draw = part.draw.bind(part), name = part === world.disruptions ? "disruptions" : "part";
+    part.draw = (v) => { calls.push(name); draw(v); };
+  }
+  // an object that moves something itself (drawMoving: a rail line's trains, a hump yard's cuts)
+  world.objects.push({ id: "mover", type: "mover", geometry: {}, draw() {}, drawMoving: () => calls.push("part") });
+  const house = world.getObject("plattenbau-1");
+  house.drawSelection = () => calls.push("selection");
+  const drawn = (pure) => {
+    world.settings.pure = pure;
+    calls.length = 0;
+    const v = new View({ ctx: blankContext(), camera: view.camera, H: view.H, pose: view.pose, scale: 87, virtual: true });
+    world.draw(v, { selected: house });
+    return { parts: calls.filter((c) => c === "part").length, disruptions: calls.includes("disruptions"), selection: calls.includes("selection"), weather: v.weather };
+  };
+  world.setWeather("rain");
+  const all = drawn(false);
+  assert.ok(all.parts > 0 && all.disruptions && all.selection && all.weather, "everything is drawn without pure");
+  assert.deepEqual(drawn(true), { parts: 0, disruptions: true, selection: false, weather: null });
+  // a still picture (moving: false, the live page's cache) gets no disruptions in pure either
+  calls.length = 0;
+  world.draw(new View({ ctx: blankContext(), camera: view.camera, H: view.H, pose: view.pose, scale: 87, virtual: true }), { moving: false });
+  assert.ok(!calls.includes("disruptions"));
+  // a closed track at a platform shows in pure, a closed bus stop does not: its stop is not in the picture
+  const track = world.disruptions.start({ type: "track-closure", target: "platform-1:left" });
+  const stop = world.disruptions.start({ type: "closure", target: "bus-stop-altmarkt" });
+  const ids = (areas) => areas.map((a) => a.id);
+  assert.deepEqual(ids(drawnAreas(track, world)), ["platform-1"]);
+  assert.deepEqual(ids(drawnAreas(stop, world)), []);
+  // what it affects does not depend on what is shown: the simulations go on as without pure
+  assert.ok(affectedAreas(stop, world).length > 0);
+  world.settings.pure = false;
+  assert.deepEqual(ids(drawnAreas(stop, world)), ids(affectedAreas(stop, world)));
 });

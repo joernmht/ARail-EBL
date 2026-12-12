@@ -179,10 +179,14 @@ export class Inspector {
     return now;
   }
 
-  /** Refresh the card (every few hundred milliseconds); it closes when its object is gone. */
+  /**
+   * Refresh the card (every few hundred milliseconds); it closes when its object is gone from the
+   * layout. An object only out of the picture (pure: only the real lab) keeps a card opened from
+   * outside the stage (Overview), without its outline.
+   */
   update() {
     if (!this.open) return;
-    if (this.open.key.startsWith("object:") && !this.current()) return this.close();
+    if (this.open.key.startsWith("object:") && !this.current() && !this.world.getObject(this.open.key.slice(7))?.geometry) return this.close();
     this.render();
   }
 

@@ -84,7 +84,8 @@ export class Editor {
     const rank = (o) => (o.constructor.background ? 2 : o.constructor.placement === "point" ? 0 : 1);
     const order = [...this.world.objects].reverse().sort((a, b) => rank(a) - rank(b));
     for (const o of order) {
-      if (!o.geometry) continue;
+      // what is not in the picture (pure: only the real lab) is not grabbed either
+      if (!o.geometry || !this.world.inPicture(o)) continue;
       // the outline of a real table is only drawn in the flyover: over the camera image it is not picked (by accident)
       if (o.physical && this.app.mode !== "flyover") continue;
       if (o.constructor.background && o !== this.selected ? this._onEdge(o, p, 1.5 * tol) : o.contains(p, tol)) return o;
@@ -392,12 +393,14 @@ export class Editor {
       const spec = { type: cls.type, ...Object.fromEntries(Object.entries(geo).filter(([, v]) => v !== undefined)) };
       if (cls.placement === "point" && this._rotatable(cls)) spec.rotation_deg = this._alignedRotation(geo.position);
       obj = this.world.addObject(spec);
-      toast(cls.placement === "stops" ? `${cls.label} added. Change it on the right.` : `${cls.label} added. Drag it to move it, or change it on the right.`);
+      // pure (only the real lab) hides it: said, so that it is not placed again and again
+      if (!this.world.inPicture(obj)) toast(`${cls.label} added, but not shown: Pure shows only the real lab (Settings → View).`, 6000);
+      else toast(cls.placement === "stops" ? `${cls.label} added. Change it on the right.` : `${cls.label} added. Drag it to move it, or change it on the right.`);
     }
     this.app.saveLayout();
     this.renderPlacing();
     this.renderPalette();
-    this.select(obj);
+    this.select(this.world.inPicture(obj) ? obj : null);
   }
 
   select(obj) {
@@ -435,7 +438,7 @@ export class Editor {
 
   duplicateSelected() {
     const o = this.selected;
-    if (!o) return;
+    if (!o || (o.geometry && !this.world.inPicture(o))) return; // (what pure hides is not selected)
     const spec = o.toJSON();
     delete spec.id;
     const copy = this.world.addObject(spec);
@@ -443,6 +446,10 @@ export class Editor {
     const [dx, dy] = o.duplicateOffset?.() ?? [copy.mm(5), copy.mm(5)];
     copy.translate(dx, dy);
     this.app.saveLayout();
+    if (!this.world.inPicture(copy)) {
+      toast(`${copy.constructor.label} added, but not shown: Pure shows only the real lab (Settings → View).`, 6000);
+      return this.select(null);
+    }
     this.select(copy);
   }
 
@@ -628,10 +635,15 @@ export class Editor {
     if (!this.el) return;
     const objs = this.world.objects;
     this.el.count.textContent = objs.length ? `(${objs.length})` : "";
+    // what pure (only the real lab) hides is listed, but not selected: it is neither drawn nor grabbed
+    const hidden = (o) => !!o.geometry && !this.world.inPicture(o);
     mount(this.el.objects, objs.length
       ? objs.map((o) => h("li", {}, h("button", {
-        type: "button", "aria-current": o === this.selected ? "true" : "false", onclick: () => this.select(o === this.selected ? null : o),
-      }, h("span", { translate: "no" }, o.name), h("span", { class: "meta", translate: "no" }, o.geometry ? o.type : `${o.type} · ${tr("not placed")}`))))
+        type: "button", "aria-current": o === this.selected ? "true" : "false", disabled: hidden(o),
+        title: hidden(o) ? tr("Hidden by Pure: only the real lab (Settings → View)") : null,
+        onclick: () => this.select(o === this.selected ? null : o),
+      }, h("span", { translate: "no" }, o.name),
+      h("span", { class: "meta", translate: "no" }, !o.geometry ? `${o.type} · ${tr("not placed")}` : hidden(o) ? `${o.type} · ${tr("hidden")}` : o.type))))
       : h("li", { class: "item" }, h("span", { class: "hint" }, "Nothing placed yet. Pick an object type above and tap on the layout.")));
   }
 
@@ -656,6 +668,11 @@ export class Editor {
     const change = (key, value) => {
       o.set({ [key]: value });
       this.app.saveLayout();
+      // a change that pure (only the real lab) hides it, e.g. "On the real layout" unticked: let go of it
+      if (o.geometry && !this.world.inPicture(o)) {
+        toast(`${o.name} is not shown any more: Pure shows only the real lab (Settings → View).`, 6000);
+        return this.select(null);
+      }
       if (key === "name" || key === "text") this.renderObjects();
       if (problemsOf().join("\n") !== problems.join("\n") || paramShape(cls.params, o.spec) !== shape) {
         // e.g. a footpath chosen as a bus stop's street, or a kind of street with other settings: the
