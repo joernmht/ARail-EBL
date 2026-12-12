@@ -73,6 +73,17 @@ test("edits saved without a stamp: what the file gained is added, nothing taken 
   assert.ok(layout.layers.some((l) => l.id === "market"));
 });
 
+test("edits without a stamp that are no copy of the file: only its new layers come", () => {
+  const edited = { name: "Mine", objects: [tree("mine", [0, 0])], layers: structuredClone(FILE.layers) };
+  const file = structuredClone(FILE);
+  file.layers.push({ id: "market", name: "Market", enabled: true, objects: [tree("m1", [0, 900])] });
+  const { layout } = mergeLayoutEdits(edited, file, null);
+  assert.deepEqual(ids(layout.objects), ["mine"]);
+  assert.deepEqual(layout.layers.map((l) => l.id), ["park", "market"]);
+  assert.deepEqual(ids(layout.layers[1].objects), ["m1"]);
+  assert.equal(layout.name, "Mine");
+});
+
 test("the fingerprint does not depend on the order of keys", () => {
   assert.equal(layoutHash({ a: 1, b: [1, { c: 2, d: 3 }] }), layoutHash({ b: [1, { d: 3, c: 2 }], a: 1 }));
   assert.notEqual(layoutHash({ a: 1 }), layoutHash({ a: 2 }));

@@ -543,7 +543,8 @@ export function layoutStamp(json) {
  * - taken out there (it is in the stamp): stays out;
  * - new in the file (not in the stamp): added, a new layer with its objects.
  * Without a stamp (edits saved before the app kept one), every part edited counts as changed there:
- * what the file has gained is added, nothing is taken out or replaced. Whether a layer is on stays as
+ * what the file has gained is added, nothing is taken out or replaced; and only new layers are added
+ * when the edits are no copy of this file (they lack more than half of the objects of its base). Whether a layer is on stays as
  * the edits have it. The layouts given are not changed.
  * @param {object} edited the layout as edited
  * @param {object} file the file now, as the world writes it (the same form as `edited`)
@@ -552,13 +553,19 @@ export function layoutStamp(json) {
  */
 export function mergeLayoutEdits(edited, file, base) {
   const mine = layoutParts(edited), theirs = layoutParts(file), stamp = isObject(base) ? base : null;
+  // without a stamp: is the layout edited a copy of this file (it has at least half of its base's
+  // objects)? Else it is no copy of it (one's own, or one of long ago): only new layers come
+  const fileBase = [...theirs.keys()].filter((k) => k.startsWith("obj::"));
+  const copy = !!stamp || fileBase.filter((k) => mine.has(k)).length * 2 >= fileBase.length;
   let updated = 0;
+  /** An object of a layer the edits do not have. */
+  const newLayer = (key) => key.startsWith("obj:") && !key.startsWith("obj::") && !mine.has(`layer:${key.split(":")[1]}`);
   /** The part under `key` in the result, or undefined: it is left out. */
   const choose = (key) => {
     const e = mine.get(key), f = theirs.get(key);
     const known = !!stamp && Object.hasOwn(stamp, key), touched = !stamp || stamp[key] !== layoutHash(e);
     let out;
-    if (e === undefined) out = known ? undefined : f;
+    if (e === undefined) out = known || (!copy && !key.startsWith("layer:") && !newLayer(key)) ? undefined : f;
     else if (f === undefined) out = known && !touched ? undefined : e;
     else out = touched ? e : f;
     if (out !== e && (out === undefined || e === undefined || layoutHash(out) !== layoutHash(e))) updated++;
