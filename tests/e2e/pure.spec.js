@@ -116,3 +116,19 @@ test("an open card about what pure hides (a person, a vehicle) is closed when it
   await expect(page.locator("#infoCard")).toBeHidden({ timeout: 1000 });
   expect(errors).toEqual([]);
 });
+
+test("a card about a hidden object opened from outside the stage (Overview) stays open", async ({ page }) => {
+  const errors = await openApp(page, `${LAB}&pure=1`);
+  await page.evaluate(async () => {
+    const { objectPickable } = await import("/arail/index.js");
+    const a = window.__arail;
+    a.inspector.show(objectPickable(a.world.getObject("bus-stop-altmarkt")));
+  });
+  await expect(page.locator("#infoCard")).toBeVisible();
+  await page.waitForTimeout(1500); // a few refreshes of the card
+  await expect(page.locator("#infoCard")).toBeVisible();
+  // an object removed from the layout closes its card
+  await page.evaluate(() => window.__arail.world.removeObject("bus-stop-altmarkt"));
+  await expect(page.locator("#infoCard")).toBeHidden();
+  expect(errors).toEqual([]);
+});
