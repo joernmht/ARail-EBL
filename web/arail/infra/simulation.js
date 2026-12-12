@@ -7,7 +7,12 @@
  *   its known condition (or the true one, or the age of its last check: `display.mode`);
  * - the emergency vans and technicians' vans driving over the streets from the maintenance base to
  *   the assets and back (to the edge of the layout for assets beyond it), technicians at work,
- *   drones flying from the base's pad;
+ *   drones flying from the base's pad. Where the layout has road traffic running, a van is a car in
+ *   it (a `MaintenanceVan`, van.js, sent with `TrafficSimulation.send`): it sets off when the engine
+ *   sends its technician, drives like every car and is there when the traffic lets it be, and the
+ *   technician is seen at work once it stands there (`_runVans`). The engine keeps its own times
+ *   (the fast clock runs twelve times as fast as the streets): its work may be over before the van
+ *   is back. Without road traffic the van is drawn along its way by the engine's clock;
  * - the orders in the level crossing plant;
  * - faults at the station on the layout hold its trains or let them pass at caution (an
  *   "infra-fault" disruption on its platforms), which also holds the trains of rail operations.
@@ -29,11 +34,11 @@ import { Network } from "./network.js";
 import { DISCIPLINES, GENERATIONS, gradeColour, gradeLabel, gradeValue, healthOf } from "./catalog.js";
 import { STAGE_LABELS } from "./factory.js";
 import { DAY } from "../ops/util.js";
+import { roleLabel } from "./staff.js";
+import { MaintenanceVan, VAN_TRIES, drawVan, parkedAt } from "./van.js";
 
 /** Colours of the maintenance staff on foot: an orange high-visibility vest. */
 export const STAFF_COLOURS = { body: CD.orange, legs: CD.dunkelblau };
-/** Colour of the vans (DB-like white with an orange stripe is too much detail: white with orange roof). */
-const VAN = { body: "#f2f2ef", top: CD.orange };
 const DRIVE_KMH = 30, WALK_MPS = 1.2;
 
 export class InfrastructureSimulation extends Simulation {
@@ -64,6 +69,8 @@ export class InfrastructureSimulation extends Simulation {
     this._key = null;
     this._disruptions = new Map();
     this._paths = new Map();
+    /** The vans in the road traffic, by person: `{person, at, car, to, tries}` (see `_runVans`). */
+    this._fleet = new Map();
     this._offs = [
       world.events.on("object.removed", () => (this._dirty = true)),
       world.events.on("object.added", () => (this._dirty = true)),
@@ -86,6 +93,7 @@ export class InfrastructureSimulation extends Simulation {
     this._offs.forEach((off) => off());
     for (const id of this._disruptions.values()) this.world.disruptions.stop(id);
     this._disruptions.clear();
+    this._callOff();
   }
 
   /* ---------------------------------------------------------------- the engine */
@@ -152,6 +160,7 @@ export class InfrastructureSimulation extends Simulation {
     for (const id of this._disruptions.values()) this.world.disruptions.stop(id);
     this._disruptions.clear();
     this._paths.clear();
+    this._callOff();
     const base = this._baseObject();
     const basePos = base ? net.fromLayout(base.geometry.center) : null;
     const scenario = saved?.scenario ? scenariosOf(this.config).find((s) => s.id === saved.scenario) ?? null : null;
@@ -215,7 +224,10 @@ export class InfrastructureSimulation extends Simulation {
   }
 
   step(dt) {
-    if (!this.active) return;
+    if (!this.active) {
+      this._callOff();
+      return;
+    }
     this._ensure();
     const e = this.engine;
     if (!e || e.finished) return;
@@ -225,6 +237,85 @@ export class InfrastructureSimulation extends Simulation {
       t = e.now;
     }
     e.runTo(t);
+    this._runVans();
+  }
+
+  /* ---------------------------------------------------------------- the vans in the road traffic */
+
+  /** The road traffic of the layout while it runs (the vans drive in it as cars), or null. */
+  _traffic() {
+    return this.world.simulations?.find((x) => x.enabled !== false && x.constructor.type === "traffic" && typeof x.send === "function") ?? null;
+  }
+
+  /** The asset a person's van is to be at now (they drive there or work there), or null: at the base. */
+  _vanGoal(p, t) {
+    if (p.role === "alv") return null;
+    const act = this.engine.activity(p, t);
+    return act.asset && !act.drone && (act.phase === "out" || act.phase === "work") && this.engine.assets.has(act.asset) ? act.asset : null;
+  }
+
+  /** The place of a van on the streets (layout mm): at an asset (beyond the layout: where its street leaves it), or at the base (null). */
+  _vanPlace(assetId) {
+    if (assetId == null) return this._baseObject()?.entrances?.()[0]?.pos ?? null;
+    const a = this.engine.assets.get(assetId);
+    return (a && this._pathTo(a)?.park) ?? null;
+  }
+
+  /**
+   * The vans as cars in the road traffic: a van whose technician the engine sends to an asset (or
+   * on to the next one, or back) sets off from where it stands, as soon as there is room to pull
+   * out, and stands at its goal when it has driven there. A technician found at work when the
+   * simulation first looks (a game loaded, the clock set) has the van standing there already.
+   * Without road traffic there are no such vans (`_vanPose` draws them by the engine's clock).
+   */
+  _runVans() {
+    const traffic = this._traffic(), e = this.engine, t = e.now;
+    if (!traffic || !this._baseObject()) return this._callOff();
+    for (const p of e.people) {
+      const goal = this._vanGoal(p, t);
+      let v = this._fleet.get(p.id);
+      if (!v) {
+        if (goal == null) continue;
+        v = { person: p, at: e.activity(p, t).phase === "work" ? goal : null, car: null, to: null, tries: 0 };
+        this._fleet.set(p.id, v);
+      }
+      // (Clear passengers empties the streets: the van is where it was going)
+      if (v.car && !traffic.cars.includes(v.car)) this._vanThere(v);
+      if (!v.car && v.at !== goal) this._sendVan(v, goal, traffic);
+      if (!v.car && v.at == null) this._fleet.delete(p.id);
+    }
+  }
+
+  /**
+   * Send a van on from where it stands. Where it cannot drive there at all (no way, the same street, a way
+   * shorter than two cars: `drivable`) it is there at once; where it only waits for room to pull out, it is
+   * there after `VAN_TRIES` world steps.
+   */
+  _sendVan(v, goal, traffic) {
+    const from = this._vanPlace(v.at), to = this._vanPlace(goal), p = v.person, a = goal == null ? null : this.engine.assets.get(goal);
+    if (from && to) {
+      v.car = traffic.send({
+        type: MaintenanceVan, people: [p], from, to,
+        fields: {
+          emergency: p.role === "emergency", crew: roleLabel(p), job: this.engine.activity(p).text ?? "",
+          destName: a ? a.name : this._baseObject()?.name ?? "the maintenance base",
+        },
+        onArrive: () => this._vanThere(v),
+      });
+    }
+    if (v.car) Object.assign(v, { to: goal, tries: 0 });
+    else if (!from || !to || (v.tries === 0 && !traffic.drivable(from, to)) || ++v.tries > VAN_TRIES) Object.assign(v, { at: goal, tries: 0 });
+  }
+
+  /** A van has driven to its goal (or was taken off the streets on its way): it stands there. */
+  _vanThere(v) {
+    Object.assign(v, { at: v.to, car: null, to: null, tries: 0 });
+  }
+
+  /** Take all vans off the streets (the engine is built anew, the simulation or the road traffic switched off). */
+  _callOff() {
+    for (const v of this._fleet.values()) if (v.car) this.world.simulations?.find((x) => x.cars?.includes(v.car))?.withdraw?.(v.car);
+    this._fleet.clear();
   }
 
   /**
@@ -313,7 +404,8 @@ export class InfrastructureSimulation extends Simulation {
   /**
    * The drive from the base to an asset on the layout: the route over the streets (to the street
    * node nearest the asset; the last bit on foot), or to the edge of the layout for assets beyond it.
-   * Cached until the layout changes. Returns {points, lengths, length (mm), walk (mm), end} or null.
+   * Cached until the layout changes. Returns {points, lengths, length (mm), walk (mm), end, park (the
+   * street node there), stand (where the van stands there: {point, dir}), away} or null.
    */
   _pathTo(a) {
     const key = `${this.world.objectsVersion}:${this.world.map.version}:${a.id}`;
@@ -341,7 +433,9 @@ export class InfrastructureSimulation extends Simulation {
       if (route?.points?.length >= 2) {
         const points = [from, ...route.points];
         const lengths = polylineLengths(points);
-        path = { points, lengths, length: lengths[lengths.length - 1], walk: end ? Math.hypot(end[0] - target.pos[0], end[1] - target.pos[1]) : 0, end, park: target.pos, away: !a.on_layout };
+        // where the van stands there: beside its lane, at the kerb
+        const stand = parkedAt(net.drivingLine(route), net.mm(1));
+        path = { points, lengths, length: lengths[lengths.length - 1], walk: end ? Math.hypot(end[0] - target.pos[0], end[1] - target.pos[1]) : 0, end, park: target.pos, stand, away: !a.on_layout };
       }
     }
     this._paths.set(key, path);
@@ -417,6 +511,9 @@ export class InfrastructureSimulation extends Simulation {
     }
     const base = this._baseObject();
     if (!base) return;
+    // (the vans on their way in the road traffic are drawn there; here those that stand at an asset)
+    const live = !!this._traffic();
+    if (live) for (const v of this._fleet.values()) this._drawVan(view, null, e.activity(v.person, t), t, v.person);
     for (const p of e.people) {
       if (p.role === "alv") continue;
       const act = e.activity(p, t);
@@ -424,16 +521,23 @@ export class InfrastructureSimulation extends Simulation {
       const a = e.assets.get(act.asset);
       if (!a) continue;
       if (act.drone) this._drawDrone(view, base, a, act, t);
-      else this._drawVan(view, a, act, t, p);
+      else if (!live) this._drawVan(view, a, act, t, p);
     }
   }
 
   /**
-   * Where a van is (layout mm) and which way it faces: on its way, or parked at the asset with its
-   * technician at work (`staff`); null while it is beyond the layout.
+   * Where a van is for this simulation to draw (layout mm) and which way it faces: parked at the
+   * asset with its technician at work (`staff`), or, without road traffic, on its way by the engine's
+   * clock; null while it is beyond the layout, at the base, or a car in the road traffic (drawn there).
    * @returns {{at: number[], dir: number[], staff: number[] | null} | null}
    */
-  _vanPose(a, act, t) {
+  _vanPose(a, act, t, p = null) {
+    if (this._traffic()) {
+      const v = this._fleet.get(p?.id), at = v && !v.car && v.at != null ? this.engine.assets.get(v.at) : null;
+      const stand = at?.on_layout ? this._pathTo(at) : null;
+      if (!stand) return null;
+      return { at: stand.stand.point, dir: stand.stand.dir, staff: act.asset === v.at && act.phase === "work" ? stand.end ?? null : null };
+    }
     const path = this._pathTo(a);
     if (!path) return null;
     if (act.state === "driving") {
@@ -447,12 +551,12 @@ export class InfrastructureSimulation extends Simulation {
       return { at: at.point, dir: act.phase === "back" ? [-at.dir[0], -at.dir[1]] : at.dir, staff: null };
     }
     if (!a.on_layout) return null;
-    return { at: path.park, dir: polylineAt(path.points, path.length, path.lengths).dir, staff: path.end ?? null };
+    return { at: path.stand.point, dir: path.stand.dir, staff: path.end ?? null };
   }
 
   /** A van on its way (or parked at the asset, with its technician at work). */
   _drawVan(view, a, act, t, p) {
-    const pose = this._vanPose(a, act, t);
+    const pose = this._vanPose(a, act, t, p);
     if (!pose) return;
     drawVan(view, pose.at, pose.dir, p.role === "emergency");
     if (pose.staff) drawPerson(view, pose.staff, { dir: [1, 0], height: 1.8, colour: STAFF_COLOURS.body, legs: STAFF_COLOURS.legs, phase: t * 3, speed: 0.4 });
@@ -495,6 +599,10 @@ export class InfrastructureSimulation extends Simulation {
     if (!this.active || !this.engine) return [];
     const e = this.engine, t = e.now, base = this._baseObject(), out = [];
     if (!base) return out;
+    const van = (p, pose) => pose && out.push({ key: `staff:${p.id}`, kind: "van", label: p.name, outline: rectAround(pose.at, view.m(5.5), view.m(2.1), pose.dir), z0: 0, z1: view.m(2.6), owner: this, ref: p });
+    // (a van on its way in the road traffic is pointed at there)
+    const live = !!this._traffic();
+    if (live) for (const v of this._fleet.values()) van(v.person, this._vanPose(null, e.activity(v.person, t), t, v.person));
     for (const p of e.people) {
       if (p.role === "alv") continue;
       const act = e.activity(p, t);
@@ -504,11 +612,7 @@ export class InfrastructureSimulation extends Simulation {
       if (act.drone) {
         const pose = this._dronePose(base, a, act, t);
         if (pose) out.push({ key: `staff:${p.id}`, kind: "drone", label: "Drone", outline: rectAround(pose.at, view.m(2.5), view.m(2.5)), z0: pose.z - view.m(0.6), z1: pose.z + view.m(0.6), owner: this, ref: p });
-        continue;
-      }
-      const pose = this._vanPose(a, act, t);
-      if (!pose) continue;
-      out.push({ key: `staff:${p.id}`, kind: "van", label: p.name, outline: rectAround(pose.at, view.m(5.5), view.m(2.1), pose.dir), z0: 0, z1: view.m(2.6), owner: this, ref: p });
+      } else if (!live) van(p, this._vanPose(a, act, t, p));
     }
     return out;
   }
@@ -640,17 +744,6 @@ function drawBand(view, o, points, st, widthM) {
     const mid = polylineAt(points, L[L.length - 1] * 0.35, L).point;
     view.label([mid[0], mid[1], o.mm(2)], st.label, { size: 10, anchor: "bottom", order: st.fault ? 6 : 2, optional: !st.fault && !st.selected, badge: st.badge, badgeColor: st.fault ? OVERLAY.danger : st.colour, background: st.fault ? OVERLAY.dangerLabel : OVERLAY.label });
   }
-}
-
-/** A maintenance van (5.5 m) at a layout point, heading `dir`. */
-export function drawVan(view, at, dir, emergency = false) {
-  if (!view.inImage(at[0], at[1], 0, 60)) return;
-  const m = (x) => view.m(x);
-  const l = Math.hypot(dir[0], dir[1]) || 1, u = [dir[0] / l, dir[1] / l];
-  const rear = [at[0] - u[0] * m(2.75), at[1] - u[1] * m(2.75)], front = [at[0] + u[0] * m(2.75), at[1] + u[1] * m(2.75)];
-  const faces = boxFaces(rear, front, m(2), m(0.3), m(2.4), { side: VAN.body, top: emergency ? CD.orange : grey(0.85), end: shade(VAN.body, 0.9) });
-  view.faces(faces, [at[0], at[1], m(1.2)]);
-  if (emergency) view.glow([at[0], at[1], m(2.5)], m(0.6), CD.orange, 0.9);
 }
 
 /** A quadcopter drone at height z (mm) over a layout point; at work its camera looks at `target`. */
