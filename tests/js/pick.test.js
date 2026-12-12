@@ -293,6 +293,10 @@ test("pure: World#draw draws no simulation, service, vehicle or weather, and no 
   const all = drawn(false);
   assert.ok(all.parts > 0 && all.disruptions && all.selection && all.weather, "everything is drawn without pure");
   assert.deepEqual(drawn(true), { parts: 0, disruptions: true, selection: false, weather: null });
+  // a still picture (moving: false, the live page's cache) gets no disruptions in pure either
+  calls.length = 0;
+  world.draw(new View({ ctx: blankContext(), camera: view.camera, H: view.H, pose: view.pose, scale: 87, virtual: true }), { moving: false });
+  assert.ok(!calls.includes("disruptions"));
   // a closed track at a platform shows in pure, a closed bus stop does not: its stop is not in the picture
   const track = world.disruptions.start({ type: "track-closure", target: "platform-1:left" });
   const stop = world.disruptions.start({ type: "closure", target: "bus-stop-altmarkt" });

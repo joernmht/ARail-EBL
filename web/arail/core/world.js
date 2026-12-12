@@ -491,7 +491,10 @@ export class World {
    *   moving?: boolean}} [options]
    */
   draw(view, { selected = null, objects = null, moving = true } = {}) {
-    if (this.settings.pure) moving = false;
+    // pure: nothing that moves; the disruptions only where the caller asked for what moves (the live
+    // page keeps a still picture drawn with moving false: they are not to be cached in it)
+    const pure = !!this.settings.pure, disruptions = moving;
+    if (pure) moving = false;
     if (view.night == null) view.night = this.night();
     // the weather's look (snow cover, wet ground, the season's leaves) for everything drawn; the
     // simple view (Map, 2.5D) shows no weather
@@ -520,7 +523,7 @@ export class World {
       }
     }
     // pure: of what moves, nothing; the disruptions' bands and warnings at the lab's platforms are drawn (affectedAreas)
-    const parts = moving ? [this.services, this.transit, this.parking, this.trains, ...this.simulations, this.disruptions] : this.settings.pure ? [this.disruptions] : [];
+    const parts = moving ? [this.services, this.transit, this.parking, this.trains, ...this.simulations, this.disruptions] : pure && disruptions ? [this.disruptions] : [];
     for (const part of parts) {
       view.lift = lift(part);
       part.draw(view);

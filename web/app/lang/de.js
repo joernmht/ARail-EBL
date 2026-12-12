@@ -439,6 +439,8 @@ const APP_DE = {
   "Pure: only the real lab": "Pur: nur das echte Labor",
   "Hidden by Pure: only the real lab (Settings → View)": "Ausgeblendet von Pur: nur das echte Labor (Einstellungen → Ansicht)",
   "hidden": "ausgeblendet",
+  "{label} added, but not shown: Pure shows only the real lab (Settings → View).": "{label} hinzugefügt, aber nicht gezeigt: Pur zeigt nur das echte Labor (Einstellungen → Ansicht).",
+  "{name} is not shown any more: Pure shows only the real lab (Settings → View).": "{name} wird nicht mehr gezeigt: Pur zeigt nur das echte Labor (Einstellungen → Ansicht).",
   "Opacity of virtual objects": "Deckkraft virtueller Objekte",
   "Colour the tracks by": "Gleise färben nach",
   "nothing": "nichts",
