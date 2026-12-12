@@ -25,6 +25,8 @@ export class Platform extends LayoutObject {
   static elevation = "ground";
   static label = "Rail platform";
   static category = "Transport";
+  /** Part of the real lab: kept by the setting pure (core/world.js `inLab`), though its category is Transport. */
+  static lab = true;
   static placement = "segment";
   static description = "Platform between two markers or points. Trains stop along its long edges.";
   static params = [

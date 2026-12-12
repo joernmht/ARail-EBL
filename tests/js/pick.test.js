@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  Camera, FlyCamera, Registry, affectedAreas, drawnAreas, SimpleView, View, World, createWorld, findPickable, movingPickables, rectFootprint, registerBuiltins, toRad,
+  Camera, FlyCamera, Registry, affectedAreas, drawnAreas, SimpleView, View, World, createWorld, findPickable, inLab, movingPickables, rectFootprint, registerBuiltins, toRad,
 } from "../../web/arail/index.js";
 import { readJSON } from "./helpers.js";
 
@@ -271,6 +271,11 @@ test("pure: by type, the lab's railway and its assets stay; the town, its street
   const box = world.objects.find((o) => o.type === "interlocking");
   box.spec.real = true;
   assert.ok(world.inPicture(box));
+  // a type joins the lab, or leaves it, by saying so (static lab), whatever its category
+  class Kiosk { static category = "Scenery"; static lab = true; }
+  class Sign { static category = "Infrastructure"; static lab = false; }
+  assert.ok(inLab(Object.assign(new Kiosk(), { spec: {} })));
+  assert.ok(!inLab(Object.assign(new Sign(), { spec: {} })));
 });
 
 test("pure: World#draw draws no simulation, service, vehicle or weather, and no selection of what it left out; the disruptions at the lab's platforms it does", () => {
@@ -307,6 +312,14 @@ test("pure: World#draw draws no simulation, service, vehicle or weather, and no 
   assert.deepEqual(ids(drawnAreas(stop, world)), []);
   // what it affects does not depend on what is shown: the simulations go on as without pure
   assert.ok(affectedAreas(stop, world).length > 0);
+  // a type's own draw that asks affectedAreas (a plugin's, older than drawnAreas) is given a world
+  // without the hidden stops
+  const marked = [];
+  stop.def = { ...stop.def, draw: (v, d, w) => marked.push(...ids(affectedAreas(d, w))) };
+  world.disruptions.draw(new View({ ctx: blankContext(), camera: view.camera, H: view.H, pose: view.pose, scale: 87, virtual: true }));
+  assert.deepEqual(marked, []);
   world.settings.pure = false;
   assert.deepEqual(ids(drawnAreas(stop, world)), ids(affectedAreas(stop, world)));
+  world.disruptions.draw(new View({ ctx: blankContext(), camera: view.camera, H: view.H, pose: view.pose, scale: 87, virtual: true }));
+  assert.ok(marked.length > 0);
 });

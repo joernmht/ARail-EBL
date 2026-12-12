@@ -400,7 +400,8 @@ export class Editor {
     this.app.saveLayout();
     this.renderPlacing();
     this.renderPalette();
-    this.select(this.world.inPicture(obj) ? obj : null);
+    // (also what pure hides: selected, to be changed or removed right away; the list marks it hidden)
+    this.select(obj);
   }
 
   select(obj) {
@@ -438,7 +439,7 @@ export class Editor {
 
   duplicateSelected() {
     const o = this.selected;
-    if (!o || (o.geometry && !this.world.inPicture(o))) return; // (what pure hides is not selected)
+    if (!o) return;
     const spec = o.toJSON();
     delete spec.id;
     const copy = this.world.addObject(spec);
@@ -446,10 +447,7 @@ export class Editor {
     const [dx, dy] = o.duplicateOffset?.() ?? [copy.mm(5), copy.mm(5)];
     copy.translate(dx, dy);
     this.app.saveLayout();
-    if (!this.world.inPicture(copy)) {
-      toast(`${copy.constructor.label} added, but not shown: Pure shows only the real lab (Settings → View).`, 6000);
-      return this.select(null);
-    }
+    if (!this.world.inPicture(copy)) toast(`${copy.constructor.label} added, but not shown: Pure shows only the real lab (Settings → View).`, 6000);
     this.select(copy);
   }
 
@@ -635,11 +633,12 @@ export class Editor {
     if (!this.el) return;
     const objs = this.world.objects;
     this.el.count.textContent = objs.length ? `(${objs.length})` : "";
-    // what pure (only the real lab) hides is listed, but not selected: it is neither drawn nor grabbed
+    // what pure (only the real lab) hides is listed as hidden: selected here (to change or remove it),
+    // it is neither drawn nor grabbed on the stage
     const hidden = (o) => !!o.geometry && !this.world.inPicture(o);
     mount(this.el.objects, objs.length
       ? objs.map((o) => h("li", {}, h("button", {
-        type: "button", "aria-current": o === this.selected ? "true" : "false", disabled: hidden(o),
+        type: "button", "aria-current": o === this.selected ? "true" : "false",
         title: hidden(o) ? tr("Hidden by Pure: only the real lab (Settings → View)") : null,
         onclick: () => this.select(o === this.selected ? null : o),
       }, h("span", { translate: "no" }, o.name),
@@ -668,10 +667,11 @@ export class Editor {
     const change = (key, value) => {
       o.set({ [key]: value });
       this.app.saveLayout();
-      // a change that pure (only the real lab) hides it, e.g. "On the real layout" unticked: let go of it
+      // a change that pure (only the real lab) hides it, e.g. "On the real layout" unticked: said; it
+      // stays selected (to change it back), the list marks it hidden
       if (o.geometry && !this.world.inPicture(o)) {
         toast(`${o.name} is not shown any more: Pure shows only the real lab (Settings → View).`, 6000);
-        return this.select(null);
+        this.renderObjects();
       }
       if (key === "name" || key === "text") this.renderObjects();
       if (problemsOf().join("\n") !== problems.join("\n") || paramShape(cls.params, o.spec) !== shape) {

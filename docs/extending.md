@@ -69,6 +69,7 @@ export default function register(arail) {
     static category = "Scenery";           // palette group
     static placement = "point";            // how the editor places it, see below
     // static solid = false;               // for the ground, a way or a marking: nothing that stands in the way (the default is true)
+    // static lab = true;                  // part of the real lab: kept by View → Pure (else its category decides: Infrastructure, Hump yard)
     static description = "A small newspaper kiosk.";
     static params = [
       { key: "name", label: "Name", type: "text", default: "" },
@@ -540,8 +541,10 @@ arail.registry.registerDisruption({
 });
 ```
 
-A `draw` of its own draws at the stop areas of `drawnAreas(d, world)`, not of `affectedAreas`: they are
-those in the picture, and *Pure: only the real lab* (Settings → View) hides the stops of the town.
+A `draw` of its own draws at the stop areas of `drawnAreas(d, world)`: those in the picture, as
+*Pure: only the real lab* (Settings → View) hides the stops of the town. The `world` it is given
+already leaves those stops out of `stopAreas()`, so a type that asks `affectedAreas` draws at the
+right ones too.
 
 Two more fields: `requires: "<simulation type>"` offers the type in Examples → Disruptions only
 when the layout has that simulation, and `targets: "none"` is for disruptions without a place (the

@@ -37,8 +37,8 @@ export const WORLD = [
       },
       {
         name: "world", file: "web/arail/core/world.js", kind: "module", role: "Building on the table modules.",
-        attributes: ["MODULE_TOLERANCE_MM — 2: how far an object may reach over the edge of the modules", "LAB_CATEGORIES — Infrastructure, Hump yard: the categories the setting pure keeps", "LAB_TYPES — platform: the types it keeps besides"],
-        operations: ["offModules(world, o) — the problem of an object off the table modules, or null", "inLab(o) — part of the real lab: physical (the real tables) or real, else of LAB_CATEGORIES or LAB_TYPES and no building"],
+        attributes: ["MODULE_TOLERANCE_MM — 2: how far an object may reach over the edge of the modules", "LAB_CATEGORIES — Infrastructure, Hump yard: the categories the setting pure keeps"],
+        operations: ["offModules(world, o) — the problem of an object off the table modules, or null", "inLab(o) — part of the real lab: physical (the real tables) or real; else as its type says (static lab: the platforms); else of LAB_CATEGORIES and no building"],
       },
       {
         name: "index", file: "web/arail/index.js", kind: "module", role: "The public API: the default registry, createWorld, plugins.",

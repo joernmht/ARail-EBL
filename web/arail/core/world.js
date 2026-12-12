@@ -36,20 +36,22 @@ import { cardOf, findPickable, pickAt } from "./pick.js";
 const MODULE_TOLERANCE_MM = 2;
 /**
  * What the setting `pure` (View → Pure: only the real lab) keeps: the lab's railway. What is real in
- * the lab (`physical`: the real tables; `real`: an asset marked "On the real layout"), and objects of
- * these categories (`static category`, the Build tab's groups: tracks, signals, switches, balises,
- * catenary, masts, level crossings, labels, the hump yard) and types (the platforms) that are no
- * buildings (`static building`: an interlocking, a maintenance base). Streets, stops, lines, the
- * virtual table modules, buildings, scenery and the market are left out.
+ * the lab (`physical`: the real tables; `real`: an asset marked "On the real layout"), types that say
+ * so (`static lab`: true, the platforms; false, never), and objects of these categories (`static
+ * category`, the Build tab's groups: tracks, signals, switches, balises, catenary, masts, level
+ * crossings, labels, the hump yard) that are no buildings (`static building`: an interlocking, a
+ * maintenance base). Streets, stops, lines, the virtual table modules, buildings, scenery and the
+ * market are left out.
  */
 export const LAB_CATEGORIES = ["Infrastructure", "Hump yard"];
-export const LAB_TYPES = ["platform"];
 
 /** Is the object part of the real lab (the setting `pure` keeps it)? */
 export function inLab(o) {
   if (o.physical || o.spec?.real === true) return true;
+  const own = o.constructor.lab;
+  if (typeof own === "boolean") return own;
   if (o.constructor.building) return false;
-  return LAB_CATEGORIES.includes(o.constructor.category) || LAB_TYPES.includes(o.type);
+  return LAB_CATEGORIES.includes(o.constructor.category);
 }
 
 /**

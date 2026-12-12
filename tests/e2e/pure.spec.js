@@ -56,18 +56,20 @@ test("the box in Settings → View switches it, and lets go of a selected house 
   expect(errors).toEqual([]);
 });
 
-test("a chip on the stage says it is on; the Build list marks what it hides and does not select it", async ({ page }) => {
+test("a chip on the stage says it is on; the Build list marks what it hides and selects it to change it", async ({ page }) => {
   const errors = await openApp(page, `${LAB}&pure=1#build`);
   const chip = page.locator("#hud .chip", { hasText: "Pure: only the real lab" });
   await expect(chip).toBeVisible();
   // the list of the layout's objects (Build → Objects), not the palette
   const name = await page.evaluate(() => window.__arail.world.getObject("plattenbau-1").name);
   const house = page.locator("ul.list button", { hasText: name }).first();
-  await expect(house).toBeDisabled();
   await expect(house).toContainText("hidden");
+  // selected from the list (to change or remove it), though it is not on the stage
+  await house.click();
+  expect(await page.evaluate(() => window.__arail.editor.selected?.id)).toBe("plattenbau-1");
   await page.evaluate(() => window.__arail.setPure(false));
   await expect(chip).toHaveCount(0);
-  await expect(house).toBeEnabled();
+  await expect(house).not.toContainText("hidden");
   expect(errors).toEqual([]);
 });
 
@@ -81,7 +83,7 @@ test("kept per page: pure in the app does not empty the game's stage", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("an edit that pure hides the selected object by lets go of it: an interlocking no longer on the real layout", async ({ page }) => {
+test("an edit that pure hides the selected object by says so and keeps it selected: an interlocking no longer on the real layout", async ({ page }) => {
   const errors = await openApp(page, `${LAB}&layers=infrastructure&pure=1#build`);
   const id = await page.evaluate(() => {
     const a = window.__arail, box = a.world.objects.find((o) => o.type === "interlocking");
@@ -90,11 +92,12 @@ test("an edit that pure hides the selected object by lets go of it: an interlock
     return box.id;
   });
   expect(await page.evaluate((i) => window.__arail.editor.selected?.id === i, id)).toBe(true);
-  // a click, not uncheck(): the inspector closes with it, so the box is gone to check afterwards
-  await page.getByRole("checkbox", { name: "On the real layout" }).click();
-  expect(await page.evaluate(() => window.__arail.editor.selected)).toBeNull();
+  await page.getByRole("checkbox", { name: "On the real layout" }).uncheck();
+  // still selected, to tick it again; the list marks it hidden and a message says so
+  expect(await page.evaluate((i) => window.__arail.editor.selected?.id === i, id)).toBe(true);
+  await expect(page.locator("#toast")).toContainText("is not shown any more");
   const name = await page.evaluate((i) => window.__arail.world.getObject(i).name, id);
-  await expect(page.locator("ul.list button", { hasText: name }).first()).toBeDisabled();
+  await expect(page.locator("ul.list button", { hasText: name }).first()).toContainText("hidden");
   expect(errors).toEqual([]);
 });
 
