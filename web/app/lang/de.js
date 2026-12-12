@@ -437,6 +437,8 @@ const APP_DE = {
   "Cover the markers": "Marker abdecken",
   "Tracks": "Gleise",
   "Pure: only the real lab": "Pur: nur das echte Labor",
+  "Hidden by Pure: only the real lab (Settings → View)": "Ausgeblendet von Pur: nur das echte Labor (Einstellungen → Ansicht)",
+  "hidden": "ausgeblendet",
   "Opacity of virtual objects": "Deckkraft virtueller Objekte",
   "Colour the tracks by": "Gleise färben nach",
   "nothing": "nichts",

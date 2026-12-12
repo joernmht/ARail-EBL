@@ -55,3 +55,28 @@ test("the box in Settings → View switches it, and lets go of a selected house 
   expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test("a chip on the stage says it is on; the Build list marks what it hides and does not select it", async ({ page }) => {
+  const errors = await openApp(page, `${LAB}&pure=1#build`);
+  const chip = page.locator("#hud .chip", { hasText: "Pure: only the real lab" });
+  await expect(chip).toBeVisible();
+  // the list of the layout's objects (Build → Objects), not the palette
+  const name = await page.evaluate(() => window.__arail.world.getObject("plattenbau-1").name);
+  const house = page.locator("ul.list button", { hasText: name }).first();
+  await expect(house).toBeDisabled();
+  await expect(house).toContainText("hidden");
+  await page.evaluate(() => window.__arail.setPure(false));
+  await expect(chip).toHaveCount(0);
+  await expect(house).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test("kept per page: pure in the app does not empty the game's stage", async ({ page }) => {
+  const errors = await openApp(page, `${LAB}&pure=1`);
+  expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(true);
+  await page.goto("/game/?layout=../layouts/ebl-lab.json");
+  await page.waitForFunction(() => window.__arail?.tracker.state.H, null, { timeout: 30_000 });
+  expect(await page.evaluate(() => window.__arail.world.settings.pure)).toBe(false);
+  await expect(page.locator("#hud .chip", { hasText: "Pure: only the real lab" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

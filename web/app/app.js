@@ -1100,7 +1100,8 @@ export class App {
       addTexts(); // the plugins' texts in other languages
     }
     const problems = ARail.validateLayout(json, this.world.registry);
-    const settings = { ...this.world.settings, ...storage.get("arail.settings", {}) };
+    // pure is kept per page (this.key): it empties a game's case of what it is about (the terminal, the trains)
+    const settings = { ...this.world.settings, ...storage.get("arail.settings", {}), pure: !!storage.get(this.key("pure"), false) };
     this.editor.reset();
     this.inspector?.reset();
     this.crossfade(); // another layout or other modules: the stage fades over
@@ -1178,22 +1179,26 @@ export class App {
   }
 
   /**
-   * Pure: only the real lab (Settings → View, ?pure=1). An object selected in Build that it hides is
-   * let go: it is neither drawn nor grabbed any more.
+   * Pure: only the real lab (Settings → View, ?pure=1), kept per page (the app's and the game's apart).
+   * An object selected in Build that it hides is let go: it is neither drawn nor grabbed any more. A
+   * chip on the stage says it is on, and the Build list marks what it hides.
    * @param {boolean} on
    */
   setPure(on) {
     this.world.settings.pure = !!on;
     const sel = this.editor.selected;
     if (sel && !this.world.inPicture(sel)) this.editor.select(null);
+    else this.editor.renderObjects();
     this.savePrefs();
+    this.updateHud();
   }
 
   savePrefs() {
     storage.set("arail.display", this.display);
     const { labels, stopBoards, trails, spaceCircles, showTracks, feedVehicles, lighting, peopleColour, coverMarkers, trackSystems, pure } = this.world.settings;
     // where a train may run belongs to that train: not kept
-    storage.set("arail.settings", { labels, stopBoards, trails, spaceCircles, showTracks, feedVehicles, lighting, peopleColour, coverMarkers, trackSystems: trackSystems === "compatibility" ? "" : trackSystems, pure: !!pure });
+    storage.set("arail.settings", { labels, stopBoards, trails, spaceCircles, showTracks, feedVehicles, lighting, peopleColour, coverMarkers, trackSystems: trackSystems === "compatibility" ? "" : trackSystems });
+    storage.set(this.key("pure"), !!pure);
   }
 
   /**
@@ -1845,6 +1850,8 @@ export class App {
     if (disrupted) chips.push(["bad", `${disrupted} disruption${disrupted > 1 ? "s" : ""}`]);
     if (this.tourNav && !this.flyover.active) chips.unshift(...this.tourNav.hudChips());
     if (this.recorder) chips.push(["bad", "Recording"]);
+    // pure: only the real lab (Settings → View): what is left out of the picture is not missing
+    if (this.world.settings.pure) chips.push(["info", "Pure: only the real lab"]);
     // the clock with the weekday and the weather, when the layout or a scenario has a date or a
     // weather: "Sun 6 Dec · 15:46 · −2 °C · snow"
     const clock = this.world.clock, weather = this.world.weather.describe();

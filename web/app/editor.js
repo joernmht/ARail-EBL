@@ -438,7 +438,7 @@ export class Editor {
 
   duplicateSelected() {
     const o = this.selected;
-    if (!o) return;
+    if (!o || (o.geometry && !this.world.inPicture(o))) return; // (what pure hides is not selected)
     const spec = o.toJSON();
     delete spec.id;
     const copy = this.world.addObject(spec);
@@ -446,6 +446,10 @@ export class Editor {
     const [dx, dy] = o.duplicateOffset?.() ?? [copy.mm(5), copy.mm(5)];
     copy.translate(dx, dy);
     this.app.saveLayout();
+    if (!this.world.inPicture(copy)) {
+      toast(`${copy.constructor.label} added, but not shown: Pure shows only the real lab (Settings → View).`, 6000);
+      return this.select(null);
+    }
     this.select(copy);
   }
 
@@ -631,10 +635,15 @@ export class Editor {
     if (!this.el) return;
     const objs = this.world.objects;
     this.el.count.textContent = objs.length ? `(${objs.length})` : "";
+    // what pure (only the real lab) hides is listed, but not selected: it is neither drawn nor grabbed
+    const hidden = (o) => !!o.geometry && !this.world.inPicture(o);
     mount(this.el.objects, objs.length
       ? objs.map((o) => h("li", {}, h("button", {
-        type: "button", "aria-current": o === this.selected ? "true" : "false", onclick: () => this.select(o === this.selected ? null : o),
-      }, h("span", { translate: "no" }, o.name), h("span", { class: "meta", translate: "no" }, o.geometry ? o.type : `${o.type} · ${tr("not placed")}`))))
+        type: "button", "aria-current": o === this.selected ? "true" : "false", disabled: hidden(o),
+        title: hidden(o) ? tr("Hidden by Pure: only the real lab (Settings → View)") : null,
+        onclick: () => this.select(o === this.selected ? null : o),
+      }, h("span", { translate: "no" }, o.name),
+      h("span", { class: "meta", translate: "no" }, !o.geometry ? `${o.type} · ${tr("not placed")}` : hidden(o) ? `${o.type} · ${tr("hidden")}` : o.type))))
       : h("li", { class: "item" }, h("span", { class: "hint" }, "Nothing placed yet. Pick an object type above and tap on the layout.")));
   }
 
