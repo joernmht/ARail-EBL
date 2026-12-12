@@ -14,7 +14,8 @@
  *     duration(params) -> seconds | null,   // default duration (null = until stopped)
  *     appliesTo(area, d, world) -> bool,    // optional; default: target is "*", the area's object or a dock
  *     effects(d, area, world) -> Effects,   // how the disruption changes services and passengers
- *     draw(view, d, world),                 // optional extra drawing (default: warning sign)
+ *     draw(view, d, world),                 // optional extra drawing (default: warning sign); draw at drawnAreas(d, world),
+ *                                           // not affectedAreas: pure (only the real lab) hides the other stops
  *     onStart(d, world), onStop(d, world),  // optional
  *     hidden: true,                         // optional: started by a simulation, not offered in the app
  *     quiet: true,                          // optional: a warning sign only while there is a message

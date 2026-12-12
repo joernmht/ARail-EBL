@@ -97,3 +97,22 @@ test("an edit that pure hides the selected object by lets go of it: an interlock
   await expect(page.locator("ul.list button", { hasText: name }).first()).toBeDisabled();
   expect(errors).toEqual([]);
 });
+
+test("an open card about what pure hides (a person, a vehicle) is closed when it is switched on", async ({ page }) => {
+  const errors = await openApp(page, LAB);
+  // (a card about an object closes by itself once findPickable no longer finds it; one about what moves would stay)
+  await page.waitForFunction(async () => {
+    const { movingPickables } = await import("/arail/index.js");
+    const a = window.__arail;
+    return !!a.lastView && movingPickables(a.world, a.lastView).length > 0;
+  }, null, { timeout: 30_000 });
+  await page.evaluate(async () => {
+    const { movingPickables } = await import("/arail/index.js");
+    const a = window.__arail;
+    a.inspector.show(movingPickables(a.world, a.lastView)[0]);
+  });
+  await expect(page.locator("#infoCard")).toBeVisible();
+  await page.evaluate(() => window.__arail.setPure(true));
+  await expect(page.locator("#infoCard")).toBeHidden({ timeout: 1000 });
+  expect(errors).toEqual([]);
+});

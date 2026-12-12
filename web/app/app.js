@@ -1180,7 +1180,8 @@ export class App {
 
   /**
    * Pure: only the real lab (Settings → View, ?pure=1), kept per page (the app's and the game's apart).
-   * An object selected in Build that it hides is let go: it is neither drawn nor grabbed any more. A
+   * An object selected in Build that it hides is let go, and an open card about it is closed: it is
+   * neither drawn nor grabbed nor pointed at any more. A
    * chip on the stage says it is on, and the Build list marks what it hides.
    * @param {boolean} on
    */
@@ -1189,6 +1190,9 @@ export class App {
     const sel = this.editor.selected;
     if (sel && !this.world.inPicture(sel)) this.editor.select(null);
     else this.editor.renderObjects();
+    // an open card about what it hides (a house, a person, a bus) is closed too: its subject is gone from the picture
+    const card = this.inspector.open;
+    if (card && !this.world.findPickable(this.lastView, card.key)) this.inspector.close();
     this.savePrefs();
     this.updateHud();
   }

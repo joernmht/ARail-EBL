@@ -540,6 +540,9 @@ arail.registry.registerDisruption({
 });
 ```
 
+A `draw` of its own draws at the stop areas of `drawnAreas(d, world)`, not of `affectedAreas`: they are
+those in the picture, and *Pure: only the real lab* (Settings → View) hides the stops of the town.
+
 Two more fields: `requires: "<simulation type>"` offers the type in Examples → Disruptions only
 when the layout has that simulation, and `targets: "none"` is for disruptions without a place (the
 panel shows no *Where*; they are started with target `"*"`). The rail operations' types use both and
