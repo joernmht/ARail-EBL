@@ -100,6 +100,8 @@ const APP_DE = {
   "Passengers": "Fahrgäste",
   "Freight": "Güterverkehr",
   "Not in this layout": "Nicht in dieser Anlage",
+  "This layout has been updated since your changes: the updates were added, your changes kept. Use Build → Reset to original to discard them.": "Diese Anlage wurde seit Ihren Änderungen aktualisiert: Die Neuerungen sind hinzugekommen, Ihre Änderungen geblieben. Bauen → Auf das Original zurücksetzen verwirft sie.",
+  "Your changes to this layout were restored. Use Build → Reset to original to discard them.": "Ihre Änderungen an dieser Anlage wurden wiederhergestellt. Bauen → Auf das Original zurücksetzen verwirft sie.",
   "Start": "Starten",
   "Railway undertaking": "EVU",
   "The infrastructure manager: tracks, signals, the station": "Das Eisenbahninfrastrukturunternehmen: Gleise, Signale, der Bahnhof",

@@ -479,3 +479,114 @@ export function layerProblems(json) {
   });
   return problems;
 }
+
+/*
+ * Edits kept in a browser, and the layout file updated since. The app keeps a layout as edited
+ * (App: arail.layout:<url>), with the stamp of the file it was edited from (App: arail.layoutBase:<url>):
+ * a fingerprint of each part as the world wrote the file then. When the file has changed since,
+ * {@link mergeLayoutEdits} brings its updates in where the edits left a part as it was, and keeps
+ * what was changed here.
+ */
+
+/** JSON with the keys of every object sorted: equal values write equal text. */
+const canonical = (v) => JSON.stringify(v, (_k, x) => (isObject(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+
+/** FNV-1a (32 bits) of a value's canonical JSON, as 8 hex digits: a fingerprint, no protection. */
+export function layoutHash(value) {
+  const s = canonical(value) ?? "";
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
+ * The parts of a layout, each under its key: `top:<key>` a top-level entry (not objects and layers),
+ * `layer:<id>` a layer without its objects and without whether it is on, `obj:<layer id>:<id>` an
+ * object (the base's under an empty layer id).
+ * @param {object} json
+ * @returns {Map<string, *>}
+ */
+function layoutParts(json) {
+  const parts = new Map();
+  if (!isObject(json)) return parts;
+  for (const [k, v] of Object.entries(json)) if (k !== "objects" && k !== "layers" && v !== undefined) parts.set(`top:${k}`, v);
+  for (const o of list(json.objects, (o) => isObject(o) && typeof o.id === "string")) parts.set(`obj::${o.id}`, o);
+  for (const l of list(json.layers, (l) => isObject(l) && typeof l.id === "string")) {
+    const { objects, enabled, ...meta } = l;
+    parts.set(`layer:${l.id}`, meta);
+    for (const o of list(objects, (o) => isObject(o) && typeof o.id === "string")) parts.set(`obj:${l.id}:${o.id}`, o);
+  }
+  return parts;
+}
+
+/**
+ * The stamp of a layout: the fingerprint ({@link layoutHash}) of each of its parts, by key (see
+ * {@link mergeLayoutEdits}). Whether a layer is on is no part: that is the choice of modules.
+ * @param {object} json
+ * @returns {Record<string, string>}
+ */
+export function layoutStamp(json) {
+  const stamp = {};
+  for (const [k, v] of layoutParts(json)) stamp[k] = layoutHash(v);
+  return stamp;
+}
+
+/**
+ * A layout edited in a browser, with the updates of its file since. Each part (a top-level entry, a
+ * layer, an object of the base or of a layer) is compared with the stamp of the file the edits were
+ * made from (`base`, {@link layoutStamp}):
+ * - left as it was there: the file's part now (changed, or gone when the file took it out);
+ * - changed there, or made there: kept;
+ * - taken out there (it is in the stamp): stays out;
+ * - new in the file (not in the stamp): added, a new layer with its objects.
+ * Without a stamp (edits saved before the app kept one), every part edited counts as changed there:
+ * what the file has gained is added, nothing is taken out or replaced. Whether a layer is on stays as
+ * the edits have it. The layouts given are not changed.
+ * @param {object} edited the layout as edited
+ * @param {object} file the file now, as the world writes it (the same form as `edited`)
+ * @param {Record<string, string> | null} base the stamp of the file the edits were made from
+ * @returns {{layout: object, updated: number}} the layout, and how many parts came from the file
+ */
+export function mergeLayoutEdits(edited, file, base) {
+  const mine = layoutParts(edited), theirs = layoutParts(file), stamp = isObject(base) ? base : null;
+  let updated = 0;
+  /** The part under `key` in the result, or undefined: it is left out. */
+  const choose = (key) => {
+    const e = mine.get(key), f = theirs.get(key);
+    const known = !!stamp && Object.hasOwn(stamp, key), touched = !stamp || stamp[key] !== layoutHash(e);
+    let out;
+    if (e === undefined) out = known ? undefined : f;
+    else if (f === undefined) out = known && !touched ? undefined : e;
+    else out = touched ? e : f;
+    if (out !== e && (out === undefined || e === undefined || layoutHash(out) !== layoutHash(e))) updated++;
+    return out === undefined ? undefined : clone(out);
+  };
+  const objectsOf = (layerId, a, b) => {
+    const ids = [...new Set([...list(b).map((o) => o.id), ...list(a).map((o) => o.id)].filter((id) => typeof id === "string"))];
+    return ids.map((id) => choose(`obj:${layerId}:${id}`)).filter((o) => o !== undefined);
+  };
+  const out = {};
+  const topKeys = new Set([...Object.keys(isObject(file) ? file : {}), ...Object.keys(isObject(edited) ? edited : {})]);
+  for (const k of topKeys) {
+    if (k === "objects" || k === "layers") continue;
+    const v = choose(`top:${k}`);
+    if (v !== undefined) out[k] = v;
+  }
+  out.objects = objectsOf("", edited?.objects, file?.objects);
+  const eLayers = list(edited?.layers), fLayers = list(file?.layers);
+  if (eLayers.length || fLayers.length) {
+    const ids = [...new Set([...fLayers.map((l) => l.id), ...eLayers.map((l) => l.id)].filter((id) => typeof id === "string"))];
+    out.layers = [];
+    for (const id of ids) {
+      const e = eLayers.find((l) => l.id === id), f = fLayers.find((l) => l.id === id);
+      const meta = choose(`layer:${id}`);
+      if (meta === undefined) continue;
+      const objects = objectsOf(id, e?.objects, f?.objects);
+      out.layers.push({ ...meta, enabled: (e ?? f).enabled === true, ...(objects.length ? { objects } : {}) });
+    }
+  }
+  return { layout: out, updated };
+}

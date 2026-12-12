@@ -176,7 +176,9 @@ neighbours.
 
 **Open in the app** opens the layout in the app as the website has it: pushed changes once the
 website shows them, not the unpushed ones. If you changed the same layout in the app's Build tab on
-this device, the app keeps showing those edits until **Build → Reset to original**.
+this device, the app keeps those edits until **Build → Reset to original**, with what the file has
+gained since: wherever your edits left something as it was (an object, a module, a setting), the
+file's new version shows; what you changed stays yours.
 
 If someone changed a file on GitHub since you opened it, the push stops and says so. **Open the
 version on GitHub** opens that version; your changes stay as a draft. **Push anyway, over it**

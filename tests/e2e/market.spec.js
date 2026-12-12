@@ -68,6 +68,44 @@ test("Bf Neustadt: the Wintermarkt is on by default, also where a choice of modu
   expect(errors).toEqual([]);
 });
 
+test("Bf Neustadt edited in a browser before the Wintermarkt came: the market comes, the edit stays, the situation can be set", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const url = "/app/?layout=../layouts/ebl-neustadt.json#simulate";
+  await page.goto(url);
+  await page.waitForFunction(() => window.__arail?.world?.objects?.length, null, { timeout: 30_000 });
+  // the layout as a browser kept it then: edited (a tree moved), without the market, and without a stamp
+  const moved = await page.evaluate(() => {
+    localStorage.clear();
+    const a = window.__arail, json = a.world.toJSON();
+    json.layers = json.layers.filter((l) => !["wintermarkt", "market-visitors"].includes(l.id));
+    json.objects = json.objects.filter((o) => !["market-square", "table-markt-am-wall"].includes(o.id));
+    const tree = json.objects.find((o) => o.type === "tree");
+    tree.position = [tree.position[0] + 100, tree.position[1]];
+    localStorage.setItem(`arail.layout:${a.layoutUrl}`, JSON.stringify(json));
+    return { id: tree.id, position: tree.position };
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__arail?.world?.objects?.length, null, { timeout: 30_000 });
+  await expect(page.locator("#toast")).toContainText("This layout has been updated since your changes");
+  const state = () => page.evaluate((id) => {
+    const a = window.__arail;
+    return { on: a.layersOn(), square: !!a.world.getObject("market-square"), tree: a.world.getObject(id).spec.position, stamped: !!localStorage.getItem(`arail.layoutBase:${a.layoutUrl}`) };
+  }, moved.id);
+  expect(await state()).toMatchObject({ square: true, tree: moved.position, stamped: true });
+  expect((await state()).on).toEqual(expect.arrayContaining(["wintermarkt", "market-visitors"]));
+  // the situation Christmas market can be set
+  await expect(page.locator("#situation-christmas-market")).toBeEnabled();
+  await page.locator("#situation-christmas-market").click();
+  await expect(page.locator("#situation-christmas-market")).toHaveAttribute("aria-pressed", "true");
+  // opened again: the edits come back as they are, with the market
+  await page.reload();
+  await page.waitForFunction(() => window.__arail?.world?.objects?.length, null, { timeout: 30_000 });
+  await expect(page.locator("#toast")).toContainText("Your changes to this layout were restored");
+  expect(await state()).toMatchObject({ square: true, tree: moved.position });
+  expect(errors).toEqual([]);
+});
+
 test("Bf Neustadt: an example brings back no module switched off by hand; a choice of Breakdown alone gets the Wintermarkt when it is left", async ({ page }) => {
   test.setTimeout(150_000);
   const errors = [];

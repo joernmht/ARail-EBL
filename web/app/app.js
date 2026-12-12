@@ -1022,12 +1022,34 @@ export class App {
     let edited = ARail.renameLayoutLayers(storage.get(this._layoutKey())); // renamed modules under their new ids
     // changes saved before the layout had layers: they keep the file's layers
     if (edited && edited.layers == null && Array.isArray(json.layers)) edited = { ...edited, layers: json.layers };
-    let restored = false;
+    // the file the edits were made from ({file, stamp}); none: edits saved before the app kept it
+    const fileHash = ARail.layoutHash(json), base = storage.get(this._layoutBaseKey());
+    this._editBase = null;
+    let restored = false, updated = 0;
+    if (edited && base?.file !== fileHash) {
+      // the file has changed since the edits were saved: its updates come in where nothing was changed
+      // here (ARail.mergeLayoutEdits), compared as the world writes the file now
+      try {
+        await this._applyLayout(pick(json));
+        const now = this.world.toJSON();
+        ({ layout: edited, updated } = ARail.mergeLayoutEdits(edited, now, base?.stamp ?? null));
+        this._editBase = { file: fileHash, stamp: ARail.layoutStamp(now) };
+      } catch (err) {
+        console.warn("The layout's updates could not be merged with the saved changes:", err);
+      }
+    }
     if (edited) {
       try {
         await this._applyLayout(pick(edited));
         restored = true;
-        toast("Your changes to this layout were restored. Use Build → Reset to original to discard them.");
+        if (this._editBase) {
+          // kept with the stamp of the file now: the next update is merged from here
+          storage.set(this._layoutKey(), this.world.toJSON());
+          storage.set(this._layoutBaseKey(), this._editBase);
+        } else this._editBase = base;
+        toast(updated
+          ? "This layout has been updated since your changes: the updates were added, your changes kept. Use Build → Reset to original to discard them."
+          : "Your changes to this layout were restored. Use Build → Reset to original to discard them.", updated ? 7000 : 4500);
       } catch (err) {
         console.warn("Saved changes could not be applied:", err);
       }
@@ -1035,6 +1057,7 @@ export class App {
     if (!restored) {
       try {
         await this._applyLayout(pick(json));
+        this._editBase = { file: fileHash, stamp: ARail.layoutStamp(this.world.toJSON()) };
       } catch (err) {
         toast(`The layout ${url} could not be loaded: ${err.message}`, 7000);
         await this._applyLayout({});
@@ -1053,6 +1076,11 @@ export class App {
 
   _layoutKey() {
     return `arail.layout:${this.layoutUrl}`;
+  }
+
+  /** Where the file the saved edits were made from is kept: its hash and its stamp (ARail.layoutStamp). */
+  _layoutBaseKey() {
+    return `arail.layoutBase:${this.layoutUrl}`;
   }
 
   /**
@@ -1148,18 +1176,22 @@ export class App {
   async resetLayout() {
     this.cancelSave();
     storage.remove(this._layoutKey());
+    storage.remove(this._layoutBaseKey());
     const on = this.layersOn();
     await this._applyLayout(ARail.withLayers(this.originalLayout || {}, on));
+    this._editBase = { file: ARail.layoutHash(this.originalLayout || {}), stamp: ARail.layoutStamp(this.world.toJSON()) };
     toast("Layout reset to the original file.");
   }
 
   /** Save the layout in this browser (shortly after the last change). */
   saveLayout() {
     clearTimeout(this._saveTimer);
-    const key = this._layoutKey(); // the layout being edited now, even if another one is loaded meanwhile
+    const key = this._layoutKey(), baseKey = this._layoutBaseKey(), base = this._editBase; // the layout being edited now, even if another one is loaded meanwhile
     this._pendingSave = () => {
       this._pendingSave = null;
       storage.set(key, this.world.toJSON());
+      // the file the edits are made from, for its updates (none known: as before, nothing kept)
+      if (base) storage.set(baseKey, base);
     };
     this._saveTimer = setTimeout(this._pendingSave, 300);
   }
