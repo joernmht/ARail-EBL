@@ -22,20 +22,21 @@ tells the story in twelve steps:
 | 1. The station in normal service | Trains at both platforms; every asset's ring in the colour of its condition by its age (grade 1 Türkis … 5 Rot). Exit signal N2 dates from 1993. |
 | 2. Exit signal N2 fails | Its ring pulses red; the electronic interlocking reports the fault; trains leave track G2 on a written order (a message at platform 2). |
 | 3. The signaller closes track G2 | No train stops at track G2 (a *track closure*); track G3 of the same platform runs as usual. |
-| 4. The repair team drives out | The emergency van leaves the maintenance base and drives over Bahnhofstraße to the station. |
+| 4. The repair team drives out | The emergency van leaves the maintenance base and drives through the town to the station, as a car in the road traffic: the step lasts until it is there. Where it cannot drive there (its way shorter than two cars) or finds no room to pull out for a minute, the step runs by its clock. |
 | 5. The team repairs the signal | A technician walks over (through the underpass), both work at the signal: it works again, but it is old. |
 | 6. …and exchanges the old signal | The old signal head comes off, a new one goes on: grade 1. |
-| 7. Track G2 reopens | The van drives back; trains stop at track G2 again. |
+| 7. Track G2 reopens | The van sets off for the base (it drives on while the story goes on); trains stop at track G2 again. |
 | 8. A planned renewal: track G3 is closed | Track G3 (1984) is worn out; it is closed, the trains of platform 2 use track G2. |
-| 9. The construction train arrives | A yellow construction train comes in from the far end of the track, the road-rail excavator ahead; the site is fenced off. |
+| 9. The construction train arrives | A yellow construction train comes in over the line that leads to the track (Strecke 13), the road-rail excavator ahead, and brakes to a stand before the works; the site is fenced off. |
 | 10. The old track comes out | The excavator takes out the old track section by section (bare ballast behind it). |
 | 11. The new track goes in | New sleepers and rails behind the excavator, then a tamping machine. |
-| 12. Acceptance: track G3 reopens | The supervision accepts the works; the train leaves, the track reopens: grade 1. |
+| 12. Acceptance: track G3 reopens | The supervision accepts the works; the train leaves the way it came. The track reopens once the train is off it: grade 1. |
 
 **Back**, **Next**, a step on the bar of the steps (a segment per step; above it only the step
 shown), **Play** (each step to its end, a pause, the next one) and
 **Restart**; a presenter's clicker works too (Page Down, Page Up). Every step looks the same each
-time it is shown, so a presenter can go back and forth. Start opens the flyover, and while the example runs its
+time it is shown, so a presenter can go back and forth; only the van's drive differs, with the traffic
+it meets. Start opens the flyover, and while the example runs its
 camera always follows the story (a photo chosen by hand stays) where it happens: the van on its way, the signal from above, the works on track G3.
 Over the photo of the station (the camera view) the story is drawn on the real table, but the van and
 the base are beside it.
@@ -54,9 +55,27 @@ The story is the simulation `maintenance-story` in the layer's `simulations`:
 | `steps` | | The steps retold: `[{"id": "fault", "title": "…", "text": "…"}]` over the built-in ones (ids `normal`, `fault`, `close`, `drive`, `repair`, `exchange`, `reopen`, `possession`, `arrive`, `remove`, `build`, `done`). |
 
 The signal names in the layout (N1–N3) and their years are invented for the story, as are the base and
-the interlocking building. The repair van needs streets from the maintenance base to the station; the
-construction train needs a track of at least about 60 m. The track closure is a disruption of its own
+the interlocking building. The track closure is a disruption of its own
 (see [Disruptions](disruptions-and-scenarios.md)); the layer's scenario *Track G2 closed* starts one.
+
+**The repair van** needs streets from the maintenance base to the station. Where the layout's road
+traffic runs, the van is a car in it (a `MaintenanceVan`, a subclass of the traffic's `Car`): it keeps
+its lane and its distance, waits at lights, junctions, zebra and level crossings, and can be pointed
+at like every car. Its drive out takes what the traffic lets it take (on Bf Neustadt in the morning
+rush about three simulated minutes for a kilometre, a minute and a half at the app's speed), and the
+step lasts until the van stands at the kerb near the signal; **Next** takes it off the street and
+puts it there. On its way back it drives on to the base while the story goes on. Without road traffic
+(the simulation switched off, a layout without one) the van drives its lane by the step's clock, in
+16 s.
+
+**The construction train** needs a track of at least about 60 m. It comes in over the tracks that
+lead to the renewed track's far end, from where they begin: followed outwards over the tracks that
+meet end to end and go straight on, a kilometre at most (on Bf Neustadt 464 m of Strecke 13; a track
+nothing leads to: from its far end). It comes into view at 40 km/h, brakes at 0.5 m/s² to a stand
+before the works, and leaves the way it came, starting off at 0.3 m/s². The two steps in which it runs
+take as long as its run (on Bf Neustadt about a minute each, half that at the app's speed). The
+renewed track stays closed until the train, with the excavator it pushes, is 20 m beyond the track:
+no train of the platform comes while it is still there.
 
 **How the assets age.** The app's **Sandbox** (Examples) shows the station years ahead: its slider
 *Infrastructure aging* adds up to 50 years to the story's year (the world setting `ageYears`, not kept
@@ -300,10 +319,19 @@ Drone pilots fly the drone inspections. Hiring takes `hire_days` (120); people l
 months. Salaries are paid monthly from the maintenance money, call-outs beyond a shift as overtime
 (130 %), contractors by the hour.
 
-On the layout the vans leave the maintenance base's yard (the emergency team's van has an orange
-roof and a beacon), drive over the streets to the street node nearest the asset, and the technician
-(orange vest) works at the asset; vans for assets beyond the layout drive to the edge of the layout.
-Drones take off from the base's pad and circle over the asset with their camera.
+On the layout the vans leave the street at the maintenance base (the emergency team's van has an orange
+roof and a beacon), drive over the streets to the street nearest the asset and stand there at the
+kerb, and the technician (orange vest) works at the asset; vans for assets beyond the layout drive to
+the edge of the layout. Drones take off from the base's pad and circle over the asset with their camera.
+
+Where the layout's road traffic runs, **a van is a car in it** (a `MaintenanceVan`, a subclass of the
+traffic's `Car`, sent with `TrafficSimulation.send`): it sets off when the engine sends its
+technician, to an asset, on to the next one or back to the base, and drives like every car: its lane,
+its distance, lights, giving way, zebra and level crossings. It is there when the traffic lets it be,
+and the technician is seen at work once the van stands at the asset. The engine keeps its own times
+for the drive (30 km/h on the fast clock, which runs twelve times as fast as the streets), so on a
+busy morning the work may be over before the van is back; what the game counts does not change.
+Without road traffic the vans are drawn along their way by the engine's clock.
 
 ## Measures and projects
 
@@ -562,5 +590,6 @@ capacities are coarse; the money is for comparing decisions, not a budget of a r
 
 - One infrastructure simulation per layout; one station on the layout.
 - The vans drive over the layout's streets only; the drive beyond the layout is estimated.
+- A van in the road traffic has no priority (no blue light): an emergency van waits at a red light like every car. The engine's response times do not follow the traffic on the layout.
 - Possessions and construction do not hold the trains at the platforms on the layout (only faults do).
 - Players on one device: there is no game server for several devices yet.

@@ -97,7 +97,7 @@ export const PACKAGES = [
   {
     id: "sims", name: "sims", group: "framework", path: "web/arail/sims",
     summary: "Passengers at the stops, the town's residents with their households and their choice of the mode, road traffic with its drivers and parking, bikes and e-scooters, the visitors of a market; working out ahead what a town learns about its modes of transport.",
-    files: ["web/arail/sims/index.js", "web/arail/sims/passengers.js", "web/arail/sims/town.js", "web/arail/sims/traffic.js", "web/arail/sims/cycling.js", "web/arail/sims/market.js", "web/arail/sims/learning.js"],
+    files: ["web/arail/sims/index.js", "web/arail/sims/passengers.js", "web/arail/sims/town.js", "web/arail/sims/traffic.js", "web/arail/sims/car.js", "web/arail/sims/cycling.js", "web/arail/sims/market.js", "web/arail/sims/learning.js"],
     uses: ["core-math", "core-world", "core-transport", "core-drawing", "objects"],
   },
   {
@@ -115,8 +115,8 @@ export const PACKAGES = [
   {
     id: "infra", name: "infra", group: "framework", path: "web/arail/infra",
     summary: "Infrastructure: the maintenance story to click through; the asset management game over years (assets, faults, staff, inspections, projects through the HOAI phases).",
-    files: ["web/arail/infra/index.js", "web/arail/infra/catalog.js", "web/arail/infra/config.js", "web/arail/infra/network.js", "web/arail/infra/assets.js", "web/arail/infra/staff.js", "web/arail/infra/engine.js", "web/arail/infra/projects.js", "web/arail/infra/factory.js", "web/arail/infra/export.js", "web/arail/infra/simulation.js", "web/arail/infra/objects.js", "web/arail/infra/disruptions.js", "web/arail/infra/story.js"],
-    uses: ["core-math", "core-world", "core-transport", "core-disruptions", "core-drawing", "objects", "ops", "sims"],
+    files: ["web/arail/infra/index.js", "web/arail/infra/catalog.js", "web/arail/infra/config.js", "web/arail/infra/network.js", "web/arail/infra/assets.js", "web/arail/infra/staff.js", "web/arail/infra/engine.js", "web/arail/infra/projects.js", "web/arail/infra/factory.js", "web/arail/infra/export.js", "web/arail/infra/simulation.js", "web/arail/infra/objects.js", "web/arail/infra/disruptions.js", "web/arail/infra/story.js", "web/arail/infra/van.js"],
+    uses: ["core-math", "core-world", "core-transport", "core-disruptions", "core-drawing", "objects", "ops", "sims", "rail"],
   },
   {
     id: "journeys", name: "journeys", group: "framework", path: "web/arail/journeys",

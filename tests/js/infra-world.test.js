@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  Camera, INFRA_OBJECTS, View, composeLayout, createWorld, infraOf, layoutPlugins, loadPlugins, opsOf, registry, validateLayout, withLayers,
+  Camera, Car, INFRA_OBJECTS, MaintenanceVan, VAN_TRIES, View, composeLayout, createWorld, infraOf, layoutPlugins, loadPlugins, opsOf, registry, validateLayout, withLayers,
 } from "../../web/arail/index.js";
 import { readJSON, ROOT } from "./helpers.js";
 
@@ -108,6 +108,76 @@ test("a fault at the station: reported on the relay panel, trains held or at cau
   e.act("fail", "interlocking-bf");
   sim.runTo(e.now + 10, { pause: false });
   assert.ok(world.disruptions.active.some((x) => x.type === "infra-fault" && x.params.hold));
+});
+
+test("the vans are cars in the road traffic: sent when the engine sends the technician, at the asset when they have driven there, back afterwards", () => {
+  const world = createWorld(INFRA);
+  const sim = infraOf(world);
+  world.step(0.1);
+  const e = sim.engine, traffic = world.simulations.find((x) => x.constructor.type === "traffic");
+  assert.ok(sim._traffic() === traffic);
+  const vans = () => traffic.cars.filter((c) => c instanceof MaintenanceVan);
+  const until = (what, n) => {
+    for (let i = 0; i < n && !what(); i++) world.step(0.1);
+    return what();
+  };
+  assert.equal(vans().length, 0);
+  sim.failAsset("signal-n2");
+  // the technician called out: their van pulls out of the base's street as a car
+  assert.ok(until(() => vans().length > 0, 1500), "a van in the traffic");
+  const [van] = vans(), who = van.driver, v = sim._fleet.get(who.id), stand = sim._pathTo(e.assets.get("signal-n2"));
+  assert.ok(van instanceof Car);
+  assert.ok(v.car === van);
+  assert.equal(v.to, "signal-n2");
+  assert.equal(van.destName, "Exit signal N2");
+  assert.equal(traffic.card({ ref: van }).title, "Maintenance van");
+  assert.ok(Math.hypot(van.path.points.at(-1)[0] - stand.park[0], van.path.points.at(-1)[1] - stand.park[1]) < 400, "to the street at the signal");
+  // on its way the traffic draws it and it is pointed at there; this simulation shows no second one
+  const view = { m: (x) => (x * 1000) / world.scale };
+  assert.equal(sim._vanPose(null, e.activity(who), e.now, who), null);
+  assert.ok(!sim.pickables(view).some((x) => x.kind === "van"));
+  assert.ok(traffic.pickables(view).some((x) => x.ref === van && x.label === "Maintenance van"));
+  // there: it stands at the kerb, and the technician is at the signal while the engine has them at work
+  assert.ok(until(() => !v.car, 6000), "it arrives");
+  assert.equal(v.at, "signal-n2");
+  assert.ok(!vans().some((c) => c.driver === who));
+  const pose = sim._vanPose(null, e.activity(who), e.now, who);
+  assert.deepEqual(pose.at, stand.stand.point);
+  assert.equal(!!pose.staff, e.activity(who).phase === "work");
+  assert.ok(sim.pickables(view).some((x) => x.kind === "van" && x.ref === who));
+  // the work done, it drives back to the base and is gone from the streets
+  assert.ok(until(() => v.car, 6000), "it sets off again");
+  assert.equal(v.to, null);
+  assert.equal(v.car.destName, "Maintenance base Bahnhof");
+  assert.ok(traffic.cars.includes(v.car));
+  assert.ok(until(() => !sim._fleet.has(who.id), 6000), "back at the base");
+  // without road traffic the vans are drawn by the engine's clock, as before; those on the streets are taken off
+  sim.failAsset("signal-n2");
+  assert.ok(until(() => vans().length > 0, 1500));
+  traffic.enabled = false;
+  world.step(0.1);
+  assert.equal(sim._fleet.size, 0);
+  assert.equal(traffic.cars.filter((c) => c instanceof MaintenanceVan).length, 0);
+  // a technician sent on from one asset to another at the same street node: the van cannot drive there at all, so it is
+  // there at once (before: it was drawn at the first asset for VAN_TRIES world steps, about a minute, while they worked at the next)
+  traffic.enabled = true;
+  const place = sim._vanPlace("signal-n2");
+  sim._vanPlace = () => place;
+  assert.equal(traffic.drivable(place, place), false);
+  const on = { person: e.people[0], at: "signal-n2", car: null, to: null, tries: 0 };
+  sim._sendVan(on, "signal-n3", traffic);
+  assert.deepEqual([on.at, on.car, on.tries], ["signal-n3", null, 0]);
+  delete sim._vanPlace;
+  // one that only waits for room (back to the base, a way it can drive) still waits, and is there after VAN_TRIES tries
+  assert.equal(traffic.drivable(sim._vanPlace("signal-n2"), sim._vanPlace(null)), true);
+  const send = traffic.send;
+  traffic.send = () => null;
+  const wait = { person: e.people[0], at: "signal-n2", car: null, to: null, tries: 0 };
+  for (let i = 0; i < VAN_TRIES; i++) sim._sendVan(wait, null, traffic);
+  assert.deepEqual([wait.at, wait.tries], ["signal-n2", VAN_TRIES]);
+  sim._sendVan(wait, null, traffic);
+  assert.deepEqual([wait.at, wait.tries], [null, 0]);
+  traffic.send = send;
 });
 
 test("the disruptions of the infrastructure: offered only with it, they act on the engine", () => {
