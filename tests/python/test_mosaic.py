@@ -295,6 +295,24 @@ def test_the_flyover_does_not_flood_onto_the_table_through_a_grey_thing_at_its_r
     assert not changed[~table].any()
 
 
+def test_an_opening_in_the_table_is_cleared_and_a_grey_thing_on_it_is_not():
+    """A gap between two boards of the table shows the flat grey but has no way to the picture's border: the
+    flyover clears it when it is large and even (``clearUncovered``)."""
+    rng = np.random.default_rng(7)
+    picture = np.full((400, 900, 3), GREY, np.uint8)
+    picture[40:360, 50:850] = (90, 150, 70)
+    picture[100:140, 200:500] = GREY  # an opening
+    picture[200:215, 200:215] = GREY  # a small label of that very grey: 225 px
+    picture[250:320, 200:500] = (214 + rng.integers(-5, 6, (70, 300, 1))).astype(np.uint8)  # a platform
+    as_jpeg = cv2.imdecode(cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, 85])[1], 1)
+    for name, image in (("as made", picture), ("as a JPEG", as_jpeg)):
+        gone = mo.cleared(image)
+        assert gone[0, 0] and gone[-1, -1], name
+        assert gone[104:136, 204:496].all(), name
+        assert not gone[196:219, 196:219].any() and not gone[246:324, 196:504].any(), name
+        assert not gone[44:96, 54:846].any(), name  # and the table round it stays
+
+
 def test_the_seal_follows_the_grey_of_the_picture_s_own_border():
     """Seal and flood are measured against the grey the flyover will find on the border of the picture it is
     given, not against a constant: another background, and both follow it."""

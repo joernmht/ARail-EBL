@@ -325,7 +325,7 @@ test("drawing the operations story: every step at the station and the depot, by 
   const draw = () => {
     const { ctx, log } = recordingContext();
     world.draw(topView(ctx, [3000, 300], 3000));
-    return JSON.stringify(log.filter((l) => l.call === "lineTo" || l.call === "moveTo").slice(0, 4000));
+    return JSON.stringify(log.filter((l) => l.call === "lineTo" || l.call === "moveTo")); // (all of them: the table's own come first)
   };
   const start = draw();
   frames(world, 30);

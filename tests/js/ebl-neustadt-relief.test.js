@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { createWorld } from "../../web/arail/index.js";
+import { Camera, FlyCamera, View, createWorld, toRad } from "../../web/arail/index.js";
 
 const json = JSON.parse(readFileSync(new URL("../../web/layouts/ebl-neustadt.json", import.meta.url), "utf8"));
 
@@ -133,10 +133,90 @@ test("Bf Neustadt: at Waldhof south the two ramp tracks pass under the strip tha
   // the tracks ON the bridge stay on its deck
   for (const id of ["track-strecke-11-part12", "track-strecke-12-part9", "track-strecke-13-part5"]) assert.deepEqual(el.dives(world.getObject(id).geometry.points), [], id);
   // A track that lies where the table has two decks ALL along reaches out from under no bridge: nothing tells which
-  // deck it runs on, and it is on the top one. These are the pieces of Strecke 11 and 13 on the bridge. A new track
+  // deck it runs on, and it is on the top one. These are the pieces of Strecke 11 and 13 on the bridge (the deck below
+  // reaches west to x = 7.4 m, where the ramp's south edge goes under the front deck). A new track
   // of this kind fails here: is the top deck where it runs? (One for the deck below has to begin or end beside the bridge.)
   const within = world.objects.filter((o) => o.type === "track" && o.geometry).filter((o) => along(o.geometry.points).every(([x, y]) => !Number.isNaN(el.under(x, y)))).map((o) => o.id).sort();
-  assert.deepEqual(within, ["track-strecke-11-part12", "track-strecke-11-part13", "track-strecke-11-part15", "track-strecke-13-part5"]);
+  assert.deepEqual(within, ["track-strecke-11-part10", "track-strecke-11-part11", "track-strecke-11-part12", "track-strecke-11-part13", "track-strecke-11-part15", "track-strecke-13-part5"]);
+});
+
+test("Bf Neustadt: the ramp to Waldhof south is a board of its own: open gaps on both sides of it, and the decks beside it reach to their edges", () => {
+  // Measured in the photos (each edge seen from many places, its height solved for with it). The model had the ramp run
+  // from the front deck to the back deck with no gap, and the front deck's edge up to 80 mm inside the board.
+  const world = createWorld(json, { seed: 2 }), el = world.elevation.sync(), table = world.getObject("table-ebl");
+  // the gap between the front deck and the ramp, and the one behind the front deck east of the ramp (the first is at
+  // most 85 mm wide: every point of the 25 mm grid in it still serves a board beside it, so its rim alone tells)
+  for (const [x, y] of [[5000, 488], [5500, 463], [6000, 455], [6600, 445], [7000, 425], [8200, 560], [8500, 520], [8800, 530], [9000, 543], [9400, 552]]) assert.equal(table.inOutline(x, y), false, `outside the rim at ${x}, ${y}`);
+  for (const [x, y] of [[8400, 537], [8500, 525]]) assert.equal(table.covers(x, y), false, `no table at ${x}, ${y}`);
+  // the front deck is level up to 5 mm from its edge, the back deck as well; the ramp's board has the ramp's height up to its own edges
+  const level = [[5500, 418], [6600, 398], [7500, 382], [7800, 379], [8000, 383], [8200, 399], [8400, 424], [8800, 476], [9200, 520], [5500, 708], [7000, 663], [7500, 632], [8000, 602], [8800, 586]];
+  for (const [x, y] of level) assert.ok(Math.abs(el.ground(x, y)) <= 1, `a deck at ${x}, ${y}: ${el.ground(x, y).toFixed(1)} mm`);
+  const ramp = [[5500, 510, -47], [6000, 500, -53], [6600, 492, -63], [7100, 445, -81], [7300, 415, -88], [7600, 395, -96], [8000, 400, -108], [8200, 415, -112], [8200, 520, -112], [5500, 696, -47], [7000, 650, -78], [7500, 618, -93]];
+  for (const [x, y, z] of ramp) assert.ok(Math.abs(el.ground(x, y) - z) <= 6, `the ramp at ${x}, ${y}: ${el.ground(x, y).toFixed(1)} mm, not ${z}`);
+});
+
+test("Bf Neustadt: the drawn table is open at the two gaps beside the ramp, and no piece there climbs from one board to the other", () => {
+  const table = createWorld(json, { seed: 2 }).getObject("table-ebl"), pieces = [];
+  const visit = (n) => (n.kids ? n.kids.forEach(visit) : pieces.push(...[n.up, n.low].filter(Boolean)));
+  visit(table.topMesh());
+  const inside = (poly, x, y) => poly.reduce((c, [x1, y1], i) => {
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !c : c;
+  }, false);
+  for (const [x, y] of [[5000, 488], [5500, 463], [6000, 455], [6600, 445], [8200, 560], [8500, 520], [8800, 530], [9000, 543]]) {
+    assert.ok(!pieces.some((p) => inside(p, x, y)), `a piece of the top in the gap at ${x}, ${y}`);
+  }
+  for (const [x, y] of [[5500, 418], [6600, 398], [7500, 370], [8400, 424], [5500, 510], [7300, 415], [8200, 500], [8000, 612], [8800, 600]]) {
+    assert.ok(pieces.some((p) => inside(p, x, y)), `a board at ${x}, ${y}`);
+  }
+  // (beside the gaps, not at their pointed ends: there the boards meet within one piece)
+  const beside = ([x, y]) => (x > 4500 && x < 7300 && y > 370 && y < 530) || (x > 7960 && x < 8380 && y > 500 && y < 640) || (x > 8520 && x < 9500 && y > 430 && y < 640);
+  const spikes = pieces.filter((p) => p.every(beside) && Math.max(...p.map((q) => q[2])) - Math.min(...p.map((q) => q[2])) > 20);
+  assert.deepEqual(spikes.map((p) => p[0].map(Math.round)), []);
+});
+
+test("Bf Neustadt: the flyover's photo of the ramp is not painted over the front deck, which hides it", async () => {
+  // (the pieces were drawn by their depth in the view: a piece of the ramp, 95 mm down, could come after a piece of the
+  // deck in front of it, and its tracks showed through the deck)
+  const { drawGroundImage } = await import("../../web/app/flyover.js");
+  const world = createWorld(json, { seed: 2 }), el = world.elevation.sync();
+  const { bounds_mm: bounds } = json.view.ortho, W = 1440, H = 810, img = { width: 10060, height: 1006 };
+  const inside = (poly, X, Y) => poly.reduce((c, [x1, y1], i) => {
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    return y1 > Y !== y2 > Y && X < ((x2 - x1) * (Y - y1)) / (y2 - y1) + x1 ? !c : c;
+  }, false);
+  for (const [target, distance, pitch] of [[[7700, 380], 520, 40], [[7600, 380], 900, 60]]) {
+    const camera = new Camera(W, H), cam = new FlyCamera({ target, distance, yaw: Math.PI / 2, pitch: toRad(pitch) });
+    const { H: homography, focal, pose } = cam.homography(W, H);
+    camera.setManualFocal(focal);
+    const view = new View({ ctx: null, camera, H: homography, pose, scale: 87, virtual: true });
+    // what is painted, in order: the photo's pieces (with what they are clipped to) and the sides of the decks
+    const painted = [], stack = [];
+    let T = [1, 0, 0, 1, 0, 0], path = [], clip = null;
+    const ctx = {
+      canvas: { width: W, height: H }, save() { stack.push(clip); }, restore() { clip = stack.pop(); }, setTransform(...t) { T = t; },
+      beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, closePath() {}, stroke() {},
+      clip() { clip = path; }, fill() { painted.push({ side: path }); },
+      drawImage(_i, _sx, _sy, _sw, _sh, x, y, w, h) { painted.push({ T, clip, r: [x, y, x + w, y + h] }); },
+    };
+    drawGroundImage(ctx, view, img, bounds, [img], 0.5, { z: el.surfaceLift, walls: (...r) => el.walls(...r) });
+    const through = [];
+    for (let x = 7450; x <= 7850; x += 10) {
+      for (const y of [325, 340, 355, 370]) { // the front deck's edge lies at y = 379 and more here
+        const [X, Y] = view.project(x, y, 0);
+        const last = painted.findLast(({ side, T: t, clip: c, r }) => {
+          if (side) return inside(side, X, Y);
+          const [a, b, cc, d, e, f] = t, D = a * d - b * cc, u = (d * (X - e) - cc * (Y - f)) / D, v = (a * (Y - f) - b * (X - e)) / D;
+          return u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3] && (!c || inside(c, X, Y));
+        });
+        assert.ok(last, `painted at ${x}, ${y}`);
+        // the front deck's own piece: the photo of this place (its rows: 1.5 mm each, from the back)
+        const row = (bounds[3] - y) / 1.5;
+        if (last.side || last.r[1] > row + 2 || last.r[3] < row - 2) through.push([x, y]);
+      }
+    }
+    assert.deepEqual(through, [], `from ${distance} mm, ${pitch}° down: places of the front deck where something else shows`);
+  }
 });
 
 test("Bf Neustadt: between markers 32 and 33 the raised deck has no jump: its edge is one straight line, its top one slope", () => {
@@ -202,8 +282,11 @@ test("Bf Neustadt: the platforms are level table: no rim round a light thing on 
     for (let k = 0; k + 3 <= e.p.length; k += 3) xy.push([e.p[k] + x0, e.p[k + 1] + y0]);
     return xy;
   });
-  assert.equal(rims.length, 3);
-  for (const xy of rims) {
+  // (and the two openings between the boards at Waldhof south, each a closed loop: the test below)
+  const loop = (xy) => Math.hypot(xy[0][0] - xy.at(-1)[0], xy[0][1] - xy.at(-1)[1]) < 1;
+  assert.equal(rims.filter(loop).length, 2);
+  assert.equal(rims.length, 5);
+  for (const xy of rims.filter((r) => !loop(r))) {
     const len = xy.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - xy[i][0], p[1] - xy[i][1]), 0);
     assert.ok(len > 4000, `a stretch of the rim ${Math.round(len)} mm long: the table's outline, not a loop round something on it`);
   }

@@ -58,6 +58,11 @@ CLEAR_TOLERANCE = (
 )
 CLEAR_MARGIN = 8  # ... and the table's rim is moved this much farther from it (the JPEG moves colours back a little)
 SEAL_PX = 4  # how deep the rim is sealed
+# an opening in the table (a gap between two boards) shows the flat grey itself: whole blocks this even, side by side,
+OPENING_BLOCK = 8
+OPENING_TOLERANCE = 2
+OPENING_PX = 400  # at least this large in pixels
+OPENING_SHARE = 2e-4  # and as a share of the picture
 RAMP_MM = 200.0  # a piece's weight grows from its edge to this far inside
 SEAM = 0.04  # width of the blend at a seam, in units of the weight
 TABLE_HUE_TOL = 20  # hue within this of the table's (OpenCV units, 2° each) ...
@@ -212,16 +217,33 @@ def border_level(image: np.ndarray) -> int | None:
 
 
 def cleared(image: np.ndarray, tolerance: int = CLEAR_TOLERANCE) -> np.ndarray:
-    """What the flyover leaves transparent in a picture (bool): the pixels within ``tolerance`` of the
-    border's grey (``border_level``: the picture's own border says which) that are reached from the
-    border through such pixels (the flood fill of ``clearUncovered`` in ``web/app/flyover.js``)."""
+    """What the flyover leaves transparent in a picture (bool), as ``clearUncovered`` in
+    ``web/app/flyover.js`` finds it: the pixels within ``tolerance`` of the border's grey
+    (``border_level``: the picture's own border says which) that are reached from the border through
+    such pixels; and the openings in the table, whole blocks of OPENING_BLOCK pixels within
+    OPENING_TOLERANCE of the mean grey cleared around the table, side by side over a large area
+    (OPENING_PX, OPENING_SHARE of the picture), with what they reach."""
     level = border_level(image)
     if level is None:
         return np.zeros(image.shape[:2], bool)
-    near = (np.abs(image.astype(np.int16) - level).max(axis=2) <= tolerance).astype(np.uint8)
+    pixels = image.astype(np.float32)
+    near = (np.abs(pixels - level).max(axis=2) <= tolerance).astype(np.uint8)
     _, labels = cv2.connectedComponents(near, connectivity=4)
     border = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
-    return np.isin(labels, border[border > 0])
+    around = np.isin(labels, border[border > 0])
+    if not around.any():
+        return around
+    flat = float(pixels[around].mean())
+    k = OPENING_BLOCK
+    rows, cols = image.shape[0] // k, image.shape[1] // k
+    even = (np.abs(pixels - flat).max(axis=2) <= OPENING_TOLERANCE) & ~around
+    blocks = even[: rows * k, : cols * k].reshape(rows, k, cols, k).all(axis=(1, 3))
+    _, areas, stats, _ = cv2.connectedComponentsWithStats(blocks.astype(np.uint8), connectivity=4)
+    least = max(OPENING_PX, OPENING_SHARE * even.size)
+    large = [j for j in range(1, len(stats)) if stats[j, cv2.CC_STAT_AREA] * k * k >= least]
+    core = np.isin(areas, large).repeat(k, axis=0).repeat(k, axis=1)
+    inside = np.unique(labels[: rows * k, : cols * k][core])
+    return around | np.isin(labels, inside[inside > 0])
 
 
 def seal(image: np.ndarray, table: np.ndarray) -> np.ndarray:
