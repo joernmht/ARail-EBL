@@ -258,17 +258,24 @@ export function segmentInRect(a, b, xa, ya, xb, yb) {
 /**
  * The straight line that stands for an edge in a rectangle: from where its pieces ({@link Tabletop#reliefWalls})
  * come into the rectangle to where they leave it, the upper deck on its left. {p, q: its ends, dir, pieces,
- * main: the longest piece in it}
+ * main: the longest piece in it, facing: the edges that run the other way (another board, across a narrow
+ * opening): they have a line of their own}
  */
 function edgeChord(edges, xa, ya, xb, yb) {
-  const pieces = [];
+  const all = [];
   for (const g of edges) {
     const t = segmentInRect(g.a, g.b, xa, ya, xb, yb);
     if (!t) continue;
     const p = [g.a[0] + (g.b[0] - g.a[0]) * t[0], g.a[1] + (g.b[1] - g.a[1]) * t[0]], q = [g.a[0] + (g.b[0] - g.a[0]) * t[1], g.a[1] + (g.b[1] - g.a[1]) * t[1]];
-    pieces.push({ g, p, q, t, len: Math.hypot(q[0] - p[0], q[1] - p[1]) });
+    all.push({ g, p, q, t, len: Math.hypot(q[0] - p[0], q[1] - p[1]) });
   }
-  const main = pieces.reduce((m, x) => (x.len > m.len ? x : m), pieces[0]);
+  const main = all.reduce((m, x) => (x.len > m.len ? x : m), all[0]);
+  const along = (g) => [g.b[0] - g.a[0], g.b[1] - g.a[1]], [mx, my] = along(main.g);
+  const faces = ({ g }) => {
+    const [dx, dy] = along(g);
+    return dx * mx + dy * my < -0.5 * Math.hypot(dx, dy) * Math.hypot(mx, my);
+  };
+  const pieces = all.filter((x) => !faces(x));
   const dir = main.len > 1e-9 ? [(main.q[0] - main.p[0]) / main.len, (main.q[1] - main.p[1]) / main.len] : [1, 0];
   let p = main.p, q = main.q, lo = Infinity, hi = -Infinity;
   for (const x of pieces) {
@@ -278,7 +285,7 @@ function edgeChord(edges, xa, ya, xb, yb) {
       if (s > hi) [hi, q] = [s, e];
     }
   }
-  return { p, q, dir, pieces, main: main.g };
+  return { p, q, dir, pieces, main: main.g, facing: all.filter(faces).map((x) => x.g) };
 }
 
 /**
@@ -608,7 +615,7 @@ export class Tabletop extends LayoutObject {
    * the layout (halved or quartered down to the pieces): a node is {x0, y0, x1, y1, z0, z1: its box, kids} or a
    * leaf {…, up, low, walls}: `up`, a piece of the top ([[x, y, z], …] layout mm, flat within TOP.flat mm); at a
    * deck's edge or the rim the rectangle is at most TOP.edge mm and cut along the edge: `up` the part on the
-   * upper deck (inside the rim), `low` the part on the lower deck (none beyond the rim), `walls` the edge's
+   * upper deck (inside the rim), `low` the part on the lower deck (none beyond the rim; at a narrow opening the board across it), `walls` the edge's
    * pieces as far as they lie in it (as {@link Tabletop#reliefWalls} gives them), their sides to be drawn after the two.
    * Where a large piece meets smaller ones along a side it has their corners on that side as well: no gap between them.
    * Where no edge runs, a rectangle is table when its middle lies inside the rim's outline.
@@ -648,11 +655,16 @@ export class Tabletop extends LayoutObject {
       const segs = this.reliefWalls(x0, y0, x1, y1), edges = segs.filter((e) => segmentInRect(e.a, e.b, x0, y0, x1, y1));
       if (edges.length) {
         if (size > TOP.edge && depth < TOP.depth) return split();
-        const chord = edgeChord(edges, x0, y0, x1, y1);
+        const chord = edgeChord(edges, x0, y0, x1, y1), across = chord.facing.length ? edgeChord(chord.facing, x0, y0, x1, y1) : null;
         // (each edge's piece as far as it lies in this rectangle: its side is drawn with the rectangle's pieces of the top)
         const mix = (v, t) => v[0] + (v[1] - v[0]) * t;
-        const walls = chord.pieces.map(({ g: e, p, q, t }) => ({ ...e, a: p, b: q, zt: [mix(e.zt, t[0]), mix(e.zt, t[1])], zb: e.zb && [mix(e.zb, t[0]), mix(e.zb, t[1])], s: [mix(e.s, t[0]), mix(e.s, t[1])] }));
-        return leaf(x0, y0, x1, y1, edgeHalf(x0, y0, x1, y1, chord, 1, zAt), chord.main.cliff ? edgeHalf(x0, y0, x1, y1, chord, -1, zAt) : null, walls);
+        const walls = [...chord.pieces, ...(across?.pieces || [])].map(({ g: e, p, q, t }) => ({ ...e, a: p, b: q, zt: [mix(e.zt, t[0]), mix(e.zt, t[1])], zb: e.zb && [mix(e.zb, t[0]), mix(e.zb, t[1])], s: [mix(e.s, t[0]), mix(e.s, t[1])] }));
+        // (a deck's edge at an opening in the table is the rim there as well: no lower deck beyond it)
+        const opening = edges.some((e) => e.cliff) && edges.some((e) => !e.cliff), half = (line, side) => edgeHalf(x0, y0, x1, y1, line, side, zAt);
+        let low = chord.main.cliff ? half(chord, -1) : null;
+        if (low && opening && !this.inOutline(...[0, 1].map((k) => low.reduce((sum, q) => sum + q[k], 0) / low.length))) low = null;
+        if (!low && across) low = half(across, 1); // (the board across a narrow opening)
+        return leaf(x0, y0, x1, y1, half(chord, 1), low, walls);
       }
       if (!this.inOutline((x0 + x1) / 2, (y0 + y1) / 2)) return null;
       const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x, y, zAt(x, y)]);

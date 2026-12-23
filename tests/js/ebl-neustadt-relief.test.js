@@ -155,6 +155,26 @@ test("Bf Neustadt: the ramp to Waldhof south is a board of its own: open gaps on
   for (const [x, y, z] of ramp) assert.ok(Math.abs(el.ground(x, y) - z) <= 6, `the ramp at ${x}, ${y}: ${el.ground(x, y).toFixed(1)} mm, not ${z}`);
 });
 
+test("Bf Neustadt: the drawn table is open at the two gaps beside the ramp, and no piece there climbs from one board to the other", () => {
+  const table = createWorld(json, { seed: 2 }).getObject("table-ebl"), pieces = [];
+  const visit = (n) => (n.kids ? n.kids.forEach(visit) : pieces.push(...[n.up, n.low].filter(Boolean)));
+  visit(table.topMesh());
+  const inside = (poly, x, y) => poly.reduce((c, [x1, y1], i) => {
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !c : c;
+  }, false);
+  for (const [x, y] of [[5000, 488], [5500, 463], [6000, 455], [6600, 445], [8200, 560], [8500, 520], [8800, 530], [9000, 543]]) {
+    assert.ok(!pieces.some((p) => inside(p, x, y)), `a piece of the top in the gap at ${x}, ${y}`);
+  }
+  for (const [x, y] of [[5500, 418], [6600, 398], [7500, 370], [8400, 424], [5500, 510], [7300, 415], [8200, 500], [8000, 612], [8800, 600]]) {
+    assert.ok(pieces.some((p) => inside(p, x, y)), `a board at ${x}, ${y}`);
+  }
+  // (beside the gaps, not at their pointed ends: there the boards meet within one piece)
+  const beside = ([x, y]) => (x > 4500 && x < 7300 && y > 370 && y < 530) || (x > 7960 && x < 8380 && y > 500 && y < 640) || (x > 8520 && x < 9500 && y > 430 && y < 640);
+  const spikes = pieces.filter((p) => p.every(beside) && Math.max(...p.map((q) => q[2])) - Math.min(...p.map((q) => q[2])) > 20);
+  assert.deepEqual(spikes.map((p) => p[0].map(Math.round)), []);
+});
+
 test("Bf Neustadt: the flyover's photo of the ramp is not painted over the front deck, which hides it", async () => {
   // (the pieces were drawn by their depth in the view: a piece of the ramp, 95 mm down, could come after a piece of the
   // deck in front of it, and its tracks showed through the deck)
