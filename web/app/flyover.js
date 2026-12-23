@@ -1262,19 +1262,9 @@ export function drawTableTop(ctx, view, mesh, colour) {
     }
     return xb < 0 || xa > W || yb < 0 || ya > H;
   };
-  // where the camera stands over the layout: [x, y, z] with camera coordinates 0 (x a1 + y a2 + z n = −a3)
-  const { a1, a2, a3, n: up } = view.pose;
-  const det3 = (a, b, c) => a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
-  const D = det3(a1, a2, up), back = a3.map((v) => -v);
-  const eye = Math.abs(D) > 1e-12 ? [det3(back, a2, up) / D, det3(a1, back, up) / D] : null;
-  // how far a rectangle lies from the camera's foot (0: the camera stands over it). The rectangles a node is cut
-  // into are drawn in that order, the furthest first: what stands in one of them (the camera above it all) can
-  // only hide what lies in one further from the camera's foot
-  const far = (n) => {
-    if (!eye) return view.depth((n.x0 + n.x1) / 2, (n.y0 + n.y1) / 2, (n.z0 + n.z1) / 2);
-    const dx = Math.max(n.x0 - eye[0], 0, eye[0] - n.x1), dy = Math.max(n.y0 - eye[1], 0, eye[1] - n.y1);
-    return dx * dx + dy * dy;
-  };
+  // the rectangles a node is cut into are drawn the furthest first, from the camera's foot
+  const foot = cameraFoot(view);
+  const far = (n) => (foot ? footDistance(foot, n.x0, n.y0, n.x1, n.y1) : view.depth((n.x0 + n.x1) / 2, (n.y0 + n.y1) / 2, (n.z0 + n.z1) / 2));
   const visit = (n) => {
     if (n.kids) {
       if (off(n)) return;
@@ -1294,6 +1284,25 @@ export function drawTableTop(ctx, view, mesh, colour) {
     flush();
   });
   ctx.restore();
+}
+
+/** Where the camera stands over the layout ([x, y] mm: the point with camera coordinates 0, x a1 + y a2 + z n = −a3), or null. */
+function cameraFoot(view) {
+  const { a1, a2, a3, n: up } = view.pose;
+  const det3 = (a, b, c) => a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+  const D = det3(a1, a2, up), back = a3.map((v) => -v);
+  return Math.abs(D) > 1e-12 ? [det3(back, a2, up) / D, det3(a1, back, up) / D] : null;
+}
+
+/**
+ * How far a rectangle of the layout lies from the camera's foot, squared (0: the camera stands over it). Of the
+ * rectangles a piece of ground is cut into, the furthest is drawn first: what stands in one of them (the camera above
+ * it all) can only hide what lies in one further from the foot. Their depth in the view does not tell that: a sunk
+ * rectangle is deeper than a high one behind it.
+ */
+function footDistance(foot, x0, y0, x1, y1) {
+  const dx = Math.max(x0 - foot[0], 0, foot[0] - x1), dy = Math.max(y0 - foot[1], 0, foot[1] - y1);
+  return dx * dx + dy * dy;
 }
 
 /**
@@ -1326,7 +1335,7 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
   const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height;
   if (!IW || !IH) return;
   const W = ctx.canvas.width, H = ctx.canvas.height;
-  const surface = typeof z === "function", zAt = surface ? z : () => z;
+  const surface = typeof z === "function", zAt = surface ? z : () => z, foot = surface ? cameraFoot(view) : null;
   const NEAR = 2, MAX_DEPTH = surface ? 14 : 7;
   const LARGEST = rough ? 2 * SURFACE_PX : SURFACE_PX, SMALLEST = rough ? 4 * SURFACE_MIN_PX : SURFACE_MIN_PX, EDGE = EDGE_PX;
   const at = (u, v) => [x0 + ((x1 - x0) * u) / IW, y1 - ((y1 - y0) * v) / IH];
@@ -1349,7 +1358,9 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
       if (surface) {
         // the far ones first: what is nearer covers them
         const far = (c) => {
-          const [x, y] = at((c[0] + c[2]) / 2, (c[1] + c[3]) / 2);
+          const [xa, yb] = at(c[0], c[1]), [xb, ya] = at(c[2], c[3]);
+          if (foot) return footDistance(foot, xa, ya, xb, yb);
+          const x = (xa + xb) / 2, y = (ya + yb) / 2;
           return view.depth(x, y, zAt(x, y));
         };
         parts.sort((p, q) => far(q) - far(p));
@@ -1531,12 +1542,16 @@ export function drawGroundImage(ctx, view, img, bounds, levels = [img], toleranc
   ctx.restore();
 }
 
-/** The image and copies of half, quarter, ... its size (down to about 64 px), for {@link drawGroundImage}. */
+/** An opening in the orthophoto's table: whole blocks (px) this near to the uncovered grey, side by side, at least this many pixels and this share of the photo. */
+const OPENING = { block: 8, tolerance: 2, pixels: 400, share: 2e-4 };
+
 /**
  * The orthophoto with its uncovered surroundings made transparent: `arail-survey` fills what no
  * frame showed with one flat grey. Flood-fills from the border over pixels close to the border's
- * most common grey, so grey things inside the covered table stay. Returns a canvas (or the image
- * itself when there is no such border).
+ * most common grey, so grey things inside the covered table stay. An opening in the table (a gap
+ * between two boards) has the same grey but no way to the border: a large area of exactly that grey
+ * ({@link OPENING}) is cleared as well; a grey thing on the table has a texture, it is never that even. Returns a
+ * canvas (or the image itself when there is no such border).
  */
 export function clearUncovered(img, tolerance = 10) {
   const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
@@ -1568,30 +1583,51 @@ export function clearUncovered(img, tolerance = 10) {
   for (const [k, n] of counts) if (!best || n > best.n) best = { k, n };
   if (!best || best.n < border.length * 0.05) return img;
   const level = best.k * 4;
-  const empty = (i) => {
-    const r = px[4 * i], gg = px[4 * i + 1], b = px[4 * i + 2];
-    return Math.abs(r - level) <= tolerance && Math.abs(gg - level) <= tolerance && Math.abs(b - level) <= tolerance;
-  };
+  const near = (i, l, t) => Math.abs(px[4 * i] - l) <= t && Math.abs(px[4 * i + 1] - l) <= t && Math.abs(px[4 * i + 2] - l) <= t;
   const seen = new Uint8Array(w * h);
-  const stack = [];
-  for (const i of border) if (!seen[i] && empty(i)) {
-    seen[i] = 1;
-    stack.push(i);
-  }
-  while (stack.length) {
-    const i = stack.pop();
-    px[4 * i + 3] = 0;
-    const x = i % w;
-    for (const j of [i - w, i + w, x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1]) {
-      if (j < 0 || j >= w * h || seen[j] || !empty(j)) continue;
-      seen[j] = 1;
-      stack.push(j);
+  // everything the stack's pixels reach over pixels within `t` of the grey `l`, marked in `mark`
+  const flood = (stack, l, t, mark, each) => {
+    for (const i of stack) mark[i] = 1;
+    while (stack.length) {
+      const i = stack.pop(), x = i % w;
+      each(i);
+      for (const j of [i - w, i + w, x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1]) {
+        if (j < 0 || j >= w * h || mark[j] || !near(j, l, t)) continue;
+        mark[j] = 1;
+        stack.push(j);
+      }
     }
+  };
+  let sum = 0, n = 0;
+  flood(border.filter((i) => near(i, level, tolerance)), level, tolerance, seen, (i) => {
+    px[4 * i + 3] = 0;
+    sum += px[4 * i] + px[4 * i + 1] + px[4 * i + 2];
+    n += 3;
+  });
+  // the openings: blocks of the flat grey itself (its mean, not the step of 4 it was counted in), a large area of them
+  const flat = sum / n, B = OPENING.block, bw = Math.floor(w / B), bh = Math.floor(h / B), even = new Uint8Array(bw * bh);
+  const all = (k, test) => {
+    for (let y = Math.floor(k / bw) * B, y1 = y + B; y < y1; y++) for (let x = (k % bw) * B, x1 = x + B; x < x1; x++) if (!test(y * w + x)) return false;
+    return true;
+  };
+  for (let k = 0; k < even.length; k++) even[k] = all(k, (i) => !seen[i] && near(i, flat, OPENING.tolerance)) ? 1 : 0;
+  for (let k = 0; k < even.length; k++) {
+    if (!even[k]) continue;
+    const area = [k];
+    even[k] = 0;
+    for (const m of area) {
+      for (const j of [m - bw, m + bw, m % bw ? m - 1 : -1, m % bw < bw - 1 ? m + 1 : -1]) if (even[j]) area.push(j), (even[j] = 0);
+    }
+    if (area.length * B * B < Math.max(OPENING.pixels, OPENING.share * w * h)) continue;
+    const from = [];
+    for (const m of area) all(m, (i) => from.push(i));
+    flood(from.filter((i) => !seen[i]), level, tolerance, seen, (i) => (px[4 * i + 3] = 0));
   }
   g.putImageData(data, 0, 0);
   return c;
 }
 
+/** The image and copies of half, quarter, ... its size (down to about 64 px), for {@link drawGroundImage}. */
 export function mipmaps(img) {
   const out = [img];
   let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, prev = img;

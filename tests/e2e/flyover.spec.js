@@ -363,6 +363,33 @@ test("the orthophoto of the table is drawn in perspective; night darkens the fly
   expect(errors).toEqual([]);
 });
 
+test("the flyover clears the photo's flat grey round the table and in its openings, not a grey thing on the table", async ({ page }) => {
+  await openApp(page);
+  const alpha = await page.evaluate(async () => {
+    const { clearUncovered } = await import("/app/flyover.js");
+    const c = document.createElement("canvas");
+    c.width = 900;
+    c.height = 400;
+    const g = c.getContext("2d"), fill = (style, ...r) => ((g.fillStyle = style), g.fillRect(...r));
+    fill("rgb(214,214,214)", 0, 0, 900, 400);
+    fill("rgb(70,150,90)", 50, 40, 800, 320); // the table
+    fill("rgb(214,214,214)", 200, 100, 300, 40); // an opening between two boards
+    fill("rgb(214,214,214)", 200, 200, 15, 15); // a small label of that very grey
+    for (let y = 250; y < 320; y++) for (let x = 200; x < 500; x++) { // a grey platform with a texture
+      const v = 209 + ((x * 7 + y * 13 + ((x * y) % 5)) % 11);
+      fill(`rgb(${v},${v},${v})`, x, y, 1, 1);
+    }
+    const out = clearUncovered(c), d = out.getContext("2d").getImageData(0, 0, 900, 400).data;
+    const clear = (x0, y0, w, h) => {
+      let n = 0;
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) n += d[4 * (y * 900 + x) + 3] === 0;
+      return n / (w * h);
+    };
+    return { around: clear(0, 0, 900, 40), opening: clear(200, 100, 300, 40), label: clear(200, 200, 15, 15), platform: clear(200, 250, 300, 70), table: clear(50, 40, 800, 60) };
+  });
+  expect(alpha).toEqual({ around: 1, opening: 1, label: 0, platform: 0, table: 0 });
+});
+
 test("the real table drawn instead of photographed: Settings → View → Photo of the table in the flyover", async ({ page }) => {
   const errors = await openApp(page, "/app/?layout=../layouts/ebl-lab.json#view");
   // a red test photo, and a real table with a relief and its rim under it (level, in the lab's turquoise)
