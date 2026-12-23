@@ -320,9 +320,9 @@ test("drawing the maintenance story: every step at the station, the base and the
   const draw = () => {
     const { ctx, log } = recordingContext();
     world.draw(topView(ctx, [3000, -100], 4000));
-    return JSON.stringify(log.filter((l) => l.call === "lineTo" || l.call === "moveTo").slice(0, 4000));
+    return JSON.stringify(log.filter((l) => l.call === "lineTo" || l.call === "moveTo")); // (all of them: the table's own come first)
   };
   const start = draw();
   frames(world, 40);
-  assert.notEqual(draw(), start);
+  assert.ok(draw() !== start, "nothing moved in half the drive");
 });
